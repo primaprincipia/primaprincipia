@@ -13,15 +13,17 @@ content, optimized for visual learners. Opinionated.
 
 ## Prototype
 
-One lesson in two layouts, plus a module overview. Needs [Trunk](https://trunkrs.dev/) and
-the `wasm32-unknown-unknown` target.
+Two lessons and a module overview. Needs [Trunk](https://trunkrs.dev/) and the
+`wasm32-unknown-unknown` target.
 
     just serve   # or: trunk serve --open
     just test    # or: cargo test
 
-- `src/machine.rs`: simulated memory. Lessons run ops on it, views draw its snapshots.
-- `src/lesson.rs`: lesson text and the ops for each step.
-- `src/player.rs`: current step and playback.
-- `src/stage.rs`: draws the memory cards.
-- `src/pages.rs`: split and center stage layouts.
+- `content/*.md`: the lessons. Each file states its license and sources.
+- `src/content.rs`: reads them. The syntax for figures is described at the top.
+- `src/lesson.rs`: lesson page. Figures sit beside the text, or within it on small screens.
+- `src/figures/`: code, tables and interactive drawings.
+- `src/machine.rs`, `src/vm.rs`: the simulations behind them.
 - `src/map.rs`: module overview, with sample modules.
+
+Text should make sense with figures in either place, so it never refers to "the right".

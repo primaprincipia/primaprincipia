@@ -5,6 +5,8 @@ use std::collections::BTreeSet;
 use leptos::prelude::*;
 use leptos_router::components::A;
 
+use crate::content::LESSONS;
+
 struct Module {
     id: &'static str,
     title: &'static str,
@@ -28,11 +30,12 @@ const MODULES: &[Module] = &[
     module("lists", "Lists and loops", "Handle many things at once, and repeat work without repeating yourself.", true, &["python"], (0.6, 1)),
     module("processes", "Files and processes", "What is actually running when you run a command?", false, &["shell"], (2.7, 1)),
     module("c", "C basics", "A small language that hides very little from you.", true, &["lists", "shell"], (1.2, 2)),
-    module("pointers", "What is a pointer?", "Memory is numbered boxes. A pointer is a box that holds the number of another box.", false, &["c"], (1.2, 3)),
+    module("pointers", "Pointers", "Memory, addresses, and variables that hold addresses.", false, &["c"], (1.2, 3)),
     module("syscalls", "System calls", "How programs ask the operating system to do things for them.", false, &["c", "processes"], (2.7, 3)),
     module("memory", "Stack and heap", "Where variables live, and for how long.", false, &["pointers"], (0.8, 4)),
     module("assembly", "Reading assembly", "See the instructions your C code turns into.", true, &["pointers"], (1.9, 4)),
     module("rust", "Rust ownership", "Let the compiler catch memory mistakes for you.", true, &["memory"], (0.0, 5)),
+    module("virtual-memory", "Virtual memory", "Why two programs can use the same address without getting in each other's way.", false, &["syscalls", "memory"], (2.7, 5)),
     module("caches", "Caches", "Why two loops that do the same work can differ hugely in speed.", false, &["memory"], (1.3, 5)),
 ];
 
@@ -67,7 +70,7 @@ fn with_needs(id: &'static str, out: &mut BTreeSet<&'static str>) {
 pub fn ModuleMap() -> impl IntoView {
     let narrow = window().inner_width().ok().and_then(|w| w.as_f64()).is_some_and(|w| w < 860.0);
     let graph = RwSignal::new(!narrow);
-    let picked = RwSignal::new("pointers");
+    let picked = RwSignal::new("virtual-memory");
     let path = RwSignal::new(None::<usize>);
     let lit = Memo::new(move |_| match path.get() {
         Some(i) => PATHS[i].1.iter().copied().collect(),
@@ -93,7 +96,7 @@ pub fn ModuleMap() -> impl IntoView {
         <main class="map">
             <div class="intro">
                 <h1>"Start anywhere. Go as deep as you like."</h1>
-                <p>"Sample modules, to try out the overview. Only “What is a pointer?” opens."</p>
+                <p>"Sample modules, to try out the overview. Only “Pointers” and “Virtual memory” open."</p>
                 <div class="paths">
                     {PATHS.iter().enumerate().map(|(i, (name, _))| view! {
                         <button
@@ -212,11 +215,8 @@ fn Detail(
             <aside class="detail" aria-live="polite">
                 <h2>{m.title}</h2>
                 <p>{m.about}</p>
-                {(m.id == "pointers").then(|| view! {
-                    <div class="open">
-                        <A href="/pointers/split">"Open in split layout"</A>
-                        <A href="/pointers/center">"Open in center stage"</A>
-                    </div>
+                {LESSONS.iter().any(|l| l.id == m.id).then(|| view! {
+                    <div class="open"><A href=format!("/lessons/{}", m.id)>"Open lesson"</A></div>
                 })}
                 {(!m.needs.is_empty()).then(|| view! { <h3>"Builds on"</h3> <div class="links">{links(m.needs.to_vec())}</div> })}
                 {(!next.is_empty()).then(|| view! { <h3>"Leads to"</h3> <div class="links">{links(next)}</div> })}

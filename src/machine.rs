@@ -38,12 +38,14 @@ pub enum Op {
 }
 
 impl Machine {
+    /// Same memory, with nothing going on.
+    pub fn at_rest(&self) -> Machine {
+        Machine { cursor: None, output: String::new(), fault: None, ..self.clone() }
+    }
+
     /// Run one op and return every snapshot along the way (always at least one).
     pub fn run(&self, op: &Op) -> Vec<Machine> {
-        let mut m = self.clone();
-        m.cursor = None;
-        m.output.clear();
-        m.fault = None;
+        let mut m = self.at_rest();
         let mut frames = Vec::new();
 
         match *op {

@@ -1,9 +1,9 @@
+mod content;
+mod figures;
 mod lesson;
 mod machine;
 mod map;
-mod pages;
-mod player;
-mod stage;
+mod vm;
 
 use leptos::prelude::*;
 use leptos_router::{
@@ -13,14 +13,12 @@ use leptos_router::{
 
 #[component]
 fn App() -> impl IntoView {
-    // Lives above the router, so switching layouts keeps your place.
-    provide_context(player::Player::new());
+    provide_context(lesson::Beside(RwSignal::new(true)));
     view! {
         <Router>
             <Routes fallback=|| view! { <p>"Page not found. " <a href="/">"All modules"</a></p> }>
                 <Route path=path!("/") view=map::ModuleMap />
-                <Route path=path!("/pointers/split") view=pages::Split />
-                <Route path=path!("/pointers/center") view=pages::Center />
+                <Route path=path!("/lessons/:id") view=lesson::LessonPage />
             </Routes>
         </Router>
     }

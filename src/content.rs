@@ -1,0 +1,211 @@
+//! Lessons are Markdown files with two additions:
+//!
+//! - `::: figure <id>` … `:::` declares a figure: a code block, a table, or
+//!   a `widget:` implemented in Rust.
+//! - `::: show <id> step=1-3 lines=8-9 watch="a = 1; b = 2"` starts a passage.
+//!   Everything up to the next `show` is accompanied by that figure.
+
+use std::sync::LazyLock;
+
+use pulldown_cmark::{Options, Parser, html};
+
+pub static LESSONS: LazyLock<Vec<Lesson>> = LazyLock::new(|| {
+    vec![
+        parse("pointers", include_str!("../content/pointers.md")),
+        parse("virtual-memory", include_str!("../content/virtual-memory.md")),
+    ]
+});
+
+pub struct Lesson {
+    pub id: &'static str,
+    pub title: String,
+    pub license: String,
+    pub license_url: String,
+    /// Name and link of the work this is adapted from, and what we changed.
+    pub source: Option<(String, String, String)>,
+    pub figures: Vec<Figure>,
+    pub passages: Vec<Passage>,
+}
+
+pub struct Figure {
+    pub id: String,
+    pub caption: String,
+    pub kind: Kind,
+}
+
+pub enum Kind {
+    Code(Vec<String>),
+    Table(String),
+    Widget(String),
+}
+
+pub struct Passage {
+    pub html: String,
+    /// Index into [`Lesson::figures`].
+    pub figure: usize,
+    pub state: State,
+}
+
+/// What a figure should show for a passage.
+#[derive(Clone, Default, PartialEq, Debug)]
+pub struct State {
+    /// Play from this step…
+    pub from: usize,
+    /// …to this one.
+    pub to: usize,
+    /// Highlighted lines of code, counted from 1.
+    pub lines: Option<(usize, usize)>,
+    /// Values to show below the code.
+    pub watch: Vec<String>,
+}
+
+fn markdown(text: &str) -> String {
+    let mut out = String::new();
+    html::push_html(&mut out, Parser::new_ext(text, Options::ENABLE_TABLES));
+    superscript(&out)
+}
+
+/// `2^12` becomes 2¹² in text. Lessons need it often and Markdown lacks it.
+fn superscript(html: &str) -> String {
+    let mut out = String::new();
+    let mut rest = html;
+    while let Some(i) = rest.find('^') {
+        let digits = rest[i + 1..].bytes().take_while(u8::is_ascii_digit).count();
+        out.push_str(&rest[..i]);
+        if digits == 0 {
+            out.push('^');
+        } else {
+            out.push_str(&format!("<sup>{}</sup>", &rest[i + 1..i + 1 + digits]));
+        }
+        rest = &rest[i + 1 + digits..];
+    }
+    out + rest
+}
+
+fn range(s: &str) -> (usize, usize) {
+    let (a, b) = s.split_once('-').unwrap_or((s, s));
+    (a.parse().expect("range"), b.parse().expect("range"))
+}
+
+fn state(mut args: &str) -> State {
+    let mut state = State::default();
+    if let Some((before, after)) = args.split_once("watch=\"") {
+        let values = after.trim_end().trim_end_matches('"');
+        state.watch = values.split("; ").map(str::to_owned).collect();
+        args = before;
+    }
+    for arg in args.split_whitespace() {
+        match arg.split_once('=') {
+            Some(("step", v)) => (state.from, state.to) = range(v),
+            Some(("lines", v)) => state.lines = Some(range(v)),
+            _ => panic!("unknown argument {arg}"),
+        }
+    }
+    state
+}
+
+fn figure(id: &str, body: &str) -> Figure {
+    let field = |name: &str| {
+        body.lines().find_map(|l| l.strip_prefix(name)).map(|v| v.trim().to_owned())
+    };
+    let kind = if let Some(widget) = field("widget:") {
+        Kind::Widget(widget)
+    } else if body.contains("```") {
+        let code = body.split("```").nth(1).expect("code block");
+        Kind::Code(code.lines().skip(1).map(str::to_owned).collect())
+    } else {
+        let table: String =
+            body.lines().filter(|l| l.starts_with('|')).map(|l| format!("{l}\n")).collect();
+        Kind::Table(markdown(&table))
+    };
+    Figure { id: id.to_owned(), caption: field("caption:").expect("caption"), kind }
+}
+
+fn parse(id: &'static str, source: &str) -> Lesson {
+    let (_, rest) = source.split_once("---\n").expect("front matter");
+    let (meta, body) = rest.split_once("\n---\n").expect("front matter end");
+    let meta = |key: &str| {
+        meta.lines()
+            .filter_map(|l| l.split_once(": "))
+            .find(|(k, _)| *k == key)
+            .map(|(_, v)| v.to_owned())
+    };
+
+    let mut figures: Vec<Figure> = Vec::new();
+    let mut passages: Vec<(Passage, String)> = Vec::new();
+    let mut lines = body.lines();
+    while let Some(line) = lines.next() {
+        if let Some(id) = line.strip_prefix("::: figure ") {
+            let body: Vec<_> = lines.by_ref().take_while(|l| *l != ":::").collect();
+            figures.push(figure(id.trim(), &body.join("\n")));
+        } else if let Some(show) = line.strip_prefix("::: show ") {
+            let (id, args) = show.split_once(' ').unwrap_or((show, ""));
+            let figure = figures.iter().position(|f| f.id == id);
+            let figure = figure.unwrap_or_else(|| panic!("no figure named {id}"));
+            passages.push((
+                Passage { html: String::new(), figure, state: state(args) },
+                String::new(),
+            ));
+        } else if let Some((_, text)) = passages.last_mut() {
+            text.push_str(line);
+            text.push('\n');
+        } else {
+            assert!(line.is_empty(), "text before the first show: {line}");
+        }
+    }
+
+    Lesson {
+        id,
+        title: meta("title").expect("title"),
+        license: meta("license").expect("license"),
+        license_url: meta("license_url").expect("license_url"),
+        source: meta("source").map(|name| {
+            (name, meta("source_url").expect("source_url"), meta("changes").expect("changes"))
+        }),
+        figures,
+        passages: passages
+            .into_iter()
+            .map(|(p, text)| Passage { html: markdown(&text), ..p })
+            .collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::figures::last_step;
+
+    #[test]
+    fn cues_fit_their_figures() {
+        for lesson in LESSONS.iter() {
+            for p in &lesson.passages {
+                let f = &lesson.figures[p.figure];
+                match &f.kind {
+                    Kind::Code(code) => {
+                        let (a, b) = p.state.lines.unwrap_or((1, code.len()));
+                        assert!(1 <= a && a <= b && b <= code.len(), "{}: {a}-{b}", f.id);
+                    }
+                    Kind::Widget(w) => assert!(
+                        p.state.from <= p.state.to && p.state.to <= last_step(w),
+                        "{}: step {}", f.id, p.state.to
+                    ),
+                    Kind::Table(html) => assert!(html.contains("<table>")),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_figure_is_shown() {
+        for lesson in LESSONS.iter() {
+            for (i, f) in lesson.figures.iter().enumerate() {
+                assert!(lesson.passages.iter().any(|p| p.figure == i), "{} is unused", f.id);
+            }
+        }
+    }
+
+    #[test]
+    fn powers_become_superscript() {
+        assert_eq!(superscript("2^12 a^b"), "2<sup>12</sup> a^b");
+    }
+}
