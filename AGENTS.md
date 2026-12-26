@@ -8,6 +8,7 @@ Three modules with lessons, and placeholders for others. Needs
 
 - `content/modules/<id>/`: one folder per module, with a `module.md` and its
   lessons.
+- `content/files/<module>/`: files that lessons offer for download.
 - `content/subjects/<id>/`: a subject, with its topics and its courses.
 - `src/catalog.rs`: reads and checks all of that. The rules are described at
   the top.

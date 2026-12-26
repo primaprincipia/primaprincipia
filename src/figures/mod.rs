@@ -44,7 +44,7 @@ pub fn FigureView(
     live: bool,
 ) -> impl IntoView {
     let body = match &figure.kind {
-        Kind::Code(lines) => view! { <code::Code lines=lines state=state live=live /> }.into_any(),
+        Kind::Code(language, lines) => view! { <code::Code language=*language lines=lines state=state live=live /> }.into_any(),
         Kind::Table(html) => view! { <div class="table" inner_html=html.as_str()></div> }.into_any(),
         Kind::Terminal(commands) => view! { <terminal::Terminal commands=commands state=state live=live /> }.into_any(),
         Kind::Widget(name) => match name.as_str() {

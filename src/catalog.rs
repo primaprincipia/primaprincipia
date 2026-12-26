@@ -4,6 +4,7 @@
 //! content/
 //!   modules/<id>/module.md            title, needs, helps, lessons
 //!   modules/<id>/<lesson>.md
+//!   files/<module>/<file>             downloads for lessons
 //!   subjects/<id>/subject.md          title, courses and topics in order
 //!   subjects/<id>/topics/<id>.md      title, modules
 //!   subjects/<id>/courses/<id>.md     title, modules, optional

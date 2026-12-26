@@ -9,7 +9,10 @@
 //!   options (`- [ ]` and one `- [x]`), a `hint:` for wrong answers, a `why:`
 //!   for right ones, and the heading to go back to in `see:`.
 //!
-//! Links look like `[text](lesson:module/lesson)` or `[text](module:id)`.
+//! Links look like `[text](lesson:module/lesson)` or `[text](module:id)`, and
+//! `[text](file:module/name)` for downloads from `content/files`.
+//!
+//! In practical lessons, quotes (`> `) are what the reader should do.
 
 use std::sync::LazyLock;
 
@@ -89,10 +92,16 @@ pub struct Figure {
 }
 
 pub enum Kind {
-    Code(Vec<String>),
+    Code(Language, Vec<String>),
     Table(String),
     Terminal(Vec<Command>),
     Widget(String),
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub enum Language {
+    C,
+    Shell,
 }
 
 /// A command in a terminal, and the lines it prints.
@@ -125,7 +134,7 @@ fn lesson_url(module: &str, lesson: &str) -> String {
     format!("/module/{module}/lesson/{lesson}")
 }
 
-/// Point `lesson:` and `module:` links to their pages.
+/// Point `lesson:`, `module:` and `file:` links to the right place.
 fn links(text: &str) -> String {
     let mut parts = text.split("](lesson:");
     let mut out = parts.next().unwrap_or_default().to_owned();
@@ -134,14 +143,15 @@ fn links(text: &str) -> String {
         let (module, lesson) = link.split_once('/').expect("module/lesson");
         out.push_str(&format!("]({}){rest}", lesson_url(module, lesson)));
     }
-    out.replace("](module:", "](/module/")
+    out.replace("](module:", "](/module/").replace("](file:", "](/files/")
 }
 
 pub fn markdown(text: &str) -> String {
     let text = links(text);
     let mut out = String::new();
     html::push_html(&mut out, Parser::new_ext(&text, Options::ENABLE_TABLES));
-    superscript(&out)
+    // Without `download`, the router would look for a page.
+    superscript(&out.replace("<a href=\"/files/", "<a download href=\"/files/"))
 }
 
 /// `2^12` becomes 2¹² in text. Lessons need it often and Markdown lacks it.
@@ -204,10 +214,13 @@ fn figure(id: &str, body: &str) -> Figure {
     } else if body.contains("```") {
         let code = body.split("```").nth(1).expect("code block");
         let mut lines = code.lines();
-        if lines.next() == Some("console") {
-            Kind::Terminal(session(lines))
-        } else {
-            Kind::Code(lines.map(str::to_owned).collect())
+        let language = lines.next().expect("language");
+        let mut code = |language| Kind::Code(language, lines.by_ref().map(str::to_owned).collect());
+        match language {
+            "c" => code(Language::C),
+            "bash" => code(Language::Shell),
+            "console" => Kind::Terminal(session(lines)),
+            _ => panic!("unknown language {language}"),
         }
     } else {
         let table: String =
@@ -321,7 +334,7 @@ mod tests {
             for p in &lesson.passages {
                 let f = &lesson.figures[p.figure];
                 match &f.kind {
-                    Kind::Code(code) => {
+                    Kind::Code(_, code) => {
                         let (a, b) = p.state.lines.unwrap_or((1, code.len()));
                         assert!(1 <= a && a <= b && b <= code.len(), "{}: {a}-{b}", f.id);
                     }
