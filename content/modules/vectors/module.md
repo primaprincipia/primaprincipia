@@ -1,7 +1,8 @@
 ---
 title: Vectors
-about: Quantities with a direction, and how to add them.
+lessons:
+  - planned: Arrows and coordinates
+  - planned: Length and angle
 ---
 
-- planned: Arrows and coordinates
-- planned: Length and angle
+Quantities with a direction, and how to add them.

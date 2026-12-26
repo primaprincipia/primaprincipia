@@ -1,7 +1,8 @@
 ---
 title: Modular arithmetic
-about: Numbers that wrap around, like the hours on a clock.
+lessons:
+  - planned: Counting in circles
+  - planned: Remainders and inverses
 ---
 
-- planned: Counting in circles
-- planned: Remainders and inverses
+Numbers that wrap around, like the hours on a clock.

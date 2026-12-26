@@ -1,8 +1,9 @@
 ---
 title: Integrals
-about: Adding up infinitely many small pieces.
 needs: derivatives
+lessons:
+  - planned: Areas and sums
+  - planned: The fundamental theorem
 ---
 
-- planned: Areas and sums
-- planned: The fundamental theorem
+Adding up infinitely many small pieces.

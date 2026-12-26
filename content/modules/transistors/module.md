@@ -1,8 +1,9 @@
 ---
 title: Transistors
-about: A switch without moving parts, and why it changed everything.
 needs: circuits
+lessons:
+  - planned: The transistor as a switch
+  - planned: How a MOSFET works
 ---
 
-- planned: The transistor as a switch
-- planned: How a MOSFET works
+A switch without moving parts, and why it changed everything.

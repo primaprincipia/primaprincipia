@@ -1,7 +1,8 @@
 ---
 title: Derivatives
-about: How quickly something changes at a single moment.
+lessons:
+  - planned: Slopes and limits
+  - planned: Rules for derivatives
 ---
 
-- planned: Slopes and limits
-- planned: Rules for derivatives
+How quickly something changes at a single moment.

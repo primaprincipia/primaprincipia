@@ -129,7 +129,7 @@ fn links(text: &str) -> String {
     out.replace("](module:", "](/module/")
 }
 
-fn markdown(text: &str) -> String {
+pub fn markdown(text: &str) -> String {
     let text = links(text);
     let mut out = String::new();
     html::push_html(&mut out, Parser::new_ext(&text, Options::ENABLE_TABLES));

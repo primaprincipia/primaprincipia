@@ -7,8 +7,8 @@ use leptos_router::{
 };
 
 use crate::{
-    catalog::{Course, Entry, Module, Subject, Topic},
-    content::{CATALOG, lesson, written},
+    catalog::{Course, Entry, Module, Subject, Text, Topic},
+    content::{CATALOG, lesson, markdown, written},
     progress::Progress,
 };
 
@@ -57,6 +57,12 @@ pub fn NotFound() -> impl IntoView {
     }
 }
 
+/// A full description, at the top of the page it belongs to.
+#[component]
+fn Description(text: &'static Text) -> impl IntoView {
+    view! { <div class="lead" inner_html=markdown(&text.full)></div> }
+}
+
 /// "3 of 17 modules done", or just the number if none are.
 fn tally(modules: Vec<&'static str>) -> impl Fn() -> String + Clone {
     let progress = expect_context::<Progress>();
@@ -87,7 +93,7 @@ pub fn Landing() -> impl IntoView {
                 {CATALOG.subjects.iter().map(|s| view! {
                     <section>
                         <h2><A href=s.url()>{s.title.as_str()}</A></h2>
-                        <p>{s.about.as_str()}</p>
+                        <p>{s.about.summary.as_str()}</p>
                         <ul>
                             {s.topics.iter().map(|t| view! {
                                 <li><A href=s.topic_url(t)>{t.title.as_str()}</A></li>
@@ -116,7 +122,7 @@ pub fn SubjectPage() -> impl IntoView {
         Some(subject) => Either::Right(view! {
             <Bar crumbs=vec![(&subject.title, subject.url())] />
             <main class="sheet">
-                <div class="intro"><h1>{subject.title.as_str()}</h1> <p>{subject.about.as_str()}</p></div>
+                <div class="intro"><h1>{subject.title.as_str()}</h1> <Description text=&subject.about /></div>
                 {(!subject.courses.is_empty()).then(|| view! {
                     <h2>"Courses"</h2>
                     <Courses courses=courses_of(subject) />
@@ -126,7 +132,7 @@ pub fn SubjectPage() -> impl IntoView {
                     <section class="topic">
                         <div>
                             <h3><A href=subject.topic_url(t)>{t.title.as_str()}</A></h3>
-                            <p>{t.about.as_str()}</p>
+                            <p>{t.about.summary.as_str()}</p>
                             <p class="state">{tally(topic_modules(t))}</p>
                         </div>
                         <ul>
@@ -154,7 +160,7 @@ pub fn TopicPage() -> impl IntoView {
         Some((subject, topic)) => Either::Right(view! {
             <Bar crumbs=vec![(&subject.title, subject.url()), (&topic.title, subject.topic_url(topic))] />
             <main class="sheet">
-                <div class="intro"><h1>{topic.title.as_str()}</h1> <p>{topic.about.as_str()}</p></div>
+                <div class="intro"><h1>{topic.title.as_str()}</h1> <Description text=&topic.about /></div>
                 <Rows ids=topic_modules(topic) within=subject.id.as_str() />
             </main>
         }),
@@ -174,7 +180,7 @@ fn Courses(courses: Vec<&'static Course>, #[prop(optional)] labelled: bool) -> i
                         <span>
                             <b>{c.title.as_str()}</b>
                             <span class="state">{subject}</span>
-                            <span class="about">{c.about.as_str()}</span>
+                            <span class="about">{c.about.summary.as_str()}</span>
                         </span>
                         <span class="state">{tally(plan.required.iter().map(|m| m.id.as_str()).collect())}</span>
                     </A>
@@ -185,7 +191,7 @@ fn Courses(courses: Vec<&'static Course>, #[prop(optional)] labelled: bool) -> i
 }
 
 fn subject_of(course: &Course) -> &'static Subject {
-    CATALOG.subjects.iter().find(|s| s.courses.contains(&course.id)).expect("checked by the build")
+    CATALOG.subjects.iter().find(|s| s.id == course.subject).expect("checked by the build")
 }
 
 fn courses_of(subject: &Subject) -> Vec<&'static Course> {
@@ -225,7 +231,7 @@ fn CourseView(course: &'static Course) -> impl IntoView {
         <main class="sheet">
             <div class="intro">
                 <h1>{course.title.as_str()}</h1>
-                <p>{course.about.as_str()}</p>
+                <Description text=&course.about />
                 <Meter modules=plan.required.clone() />
                 {move || match next() {
                     Some(m) => Either::Left(view! {
@@ -319,7 +325,7 @@ fn Rows(
                         <span>
                             <b>{m.title.as_str()}</b>
                             {(home.id != within).then(|| view! { <span class="state">{home.title.as_str()}</span> })}
-                            <span class="about">{m.about.as_str()}</span>
+                            <span class="about">{m.about.summary.as_str()}</span>
                         </span>
                         <span class="state">{status(m)}</span>
                     </A>
@@ -352,7 +358,7 @@ fn ModuleView(module: &'static Module) -> impl IntoView {
         <main class="sheet module">
             <div>
                 <h1>{module.title.as_str()}</h1>
-                <p class="lead">{module.about.as_str()}</p>
+                <Description text=&module.about />
                 <p class="state">{status(module)}</p>
                 {move || next().map(|l| view! {
                     <A href=l.url() attr:class="action">

@@ -1,8 +1,9 @@
 ---
 title: Matrices
-about: Transforming whole spaces at once.
 needs: vectors
+lessons:
+  - planned: Matrices as transformations
+  - planned: Multiplying matrices
 ---
 
-- planned: Matrices as transformations
-- planned: Multiplying matrices
+Transforming whole spaces at once.

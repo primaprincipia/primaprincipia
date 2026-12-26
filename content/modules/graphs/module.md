@@ -1,7 +1,8 @@
 ---
 title: Graphs
-about: Points and the connections between them.
+lessons:
+  - planned: Vertices and edges
+  - planned: Paths and trees
 ---
 
-- planned: Vertices and edges
-- planned: Paths and trees
+Points and the connections between them.

@@ -1,8 +1,9 @@
 ---
 title: Binary and hexadecimal
-about: How numbers are written in bits, and why programmers count in sixteens.
+lessons:
+  - planned: Bits and bytes
+  - planned: Hexadecimal
+  - planned: Masks and flags
 ---
 
-- planned: Bits and bytes
-- planned: Hexadecimal
-- planned: Masks and flags
+How numbers are written in bits, and why programmers count in sixteens.

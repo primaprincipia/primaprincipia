@@ -1,8 +1,9 @@
 ---
 title: Voltage and current
-about: What flows through a wire, and what makes it flow.
+lessons:
+  - planned: Voltage, current and resistance
+  - planned: Reading a circuit diagram
+  - planned: Practical: light an LED
 ---
 
-- planned: Voltage, current and resistance
-- planned: Reading a circuit diagram
-- planned: Practical: light an LED
+What flows through a wire, and what makes it flow.

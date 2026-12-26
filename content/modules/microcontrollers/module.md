@@ -1,10 +1,11 @@
 ---
 title: Microcontrollers
-about: A whole computer on a chip, connected to the real world.
 needs: circuits, c
 helps:
   processor: what happens inside the chip
+lessons:
+  - planned: Pins, inputs and outputs
+  - planned: Practical: read a sensor
 ---
 
-- planned: Pins, inputs and outputs
-- planned: Practical: read a sensor
+A whole computer on a chip, connected to the real world.

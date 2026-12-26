@@ -1,13 +1,23 @@
 //! How the content is organised: subjects, topics, modules and lessons.
 //!
-//! - `content/modules/<id>/module.md` describes a module. The folder name is
-//!   its id, which is unique across all subjects and should never change. If it
-//!   has to, list the old one under `formerly:`.
-//! - `content/subjects/<id>.md` is a table of contents. Each topic starts with
-//!   `# <id>: <title>` and a description, followed by its modules. A module has one home; elsewhere it is listed as `- also: <id>`.
-//! - `content/courses/<id>.md` is a guided selection. It lists the modules it is
-//!   about, and `- optional: <id>` for extras. What those need is added
-//!   automatically. Each course is listed under `courses:` in one subject.
+//! ```text
+//! content/
+//!   modules/<id>/module.md            title, needs, helps, lessons
+//!   modules/<id>/<lesson>.md
+//!   subjects/<id>/subject.md          title, courses and topics in order
+//!   subjects/<id>/topics/<id>.md      title, modules
+//!   subjects/<id>/courses/<id>.md     title, modules, optional
+//! ```
+//!
+//! Each file has settings at the top and a description as its body. Lists only
+//! show the first paragraph of it, as plain text.
+//!
+//! Module ids are unique across all subjects and should never change. If one
+//! has to, list the old one under `formerly:`. A module has one home; other
+//! topics list it as `- also: <id>`.
+//!
+//! A course lists the modules it is about, and what those need is added
+//! automatically.
 //!
 //! Dependencies come in two kinds. A module `needs` another if it uses its
 //! ideas without explaining them. Another `helps` if it only leads to a deeper
@@ -25,11 +35,18 @@ pub struct Catalog {
     pub courses: Vec<Course>,
 }
 
+/// A description: its first paragraph for lists, and all of it as Markdown.
+#[derive(Default)]
+pub struct Text {
+    pub summary: String,
+    pub full: String,
+}
+
 #[derive(Default)]
 pub struct Subject {
     pub id: String,
     pub title: String,
-    pub about: String,
+    pub about: Text,
     pub courses: Vec<String>,
     pub topics: Vec<Topic>,
 }
@@ -39,7 +56,7 @@ pub struct Topic {
     /// Unique within its subject.
     pub id: String,
     pub title: String,
-    pub about: String,
+    pub about: Text,
     pub modules: Vec<Listing>,
 }
 
@@ -53,7 +70,7 @@ pub struct Listing {
 pub struct Module {
     pub id: String,
     pub title: String,
-    pub about: String,
+    pub about: Text,
     pub needs: Vec<String>,
     /// Ids, and what they help with.
     pub helps: Vec<(String, String)>,
@@ -70,9 +87,11 @@ pub enum Entry {
 }
 
 pub struct Course {
+    /// Unique across all subjects.
     pub id: String,
+    pub subject: String,
     pub title: String,
-    pub about: String,
+    pub about: Text,
     pub goals: Vec<String>,
     pub optional: Vec<String>,
 }
@@ -93,18 +112,32 @@ pub struct Problems {
 pub fn read(files: &[(&str, &str)]) -> (Catalog, Problems) {
     let mut catalog = Catalog::default();
     let mut problems = Problems::default();
+    let mut topics = Vec::new();
     for (path, text) in files {
         let parts: Vec<_> = path.trim_end_matches(".md").split('/').collect();
         let result = match parts[..] {
             ["modules", id, "module"] => module(id, text).map(|m| catalog.modules.push(m)),
             ["modules", _, _] => Ok(()),
-            ["subjects", id] => subject(id, text).map(|s| catalog.subjects.push(s)),
-            ["courses", id] => course(id, text).map(|c| catalog.courses.push(c)),
+            ["subjects", id, "subject"] => subject(id, text).map(|s| catalog.subjects.push(s)),
+            ["subjects", s, "topics", id] => topic(id, text).map(|t| topics.push((s, t))),
+            ["subjects", s, "courses", id] => course(s, id, text).map(|c| catalog.courses.push(c)),
             _ => Err("doesn't belong here".to_owned()),
         };
         if let Err(e) = result {
             problems.errors.push(format!("{path}: {e}"));
         }
+    }
+    // Put topics in the order given by their subject.
+    for s in &mut catalog.subjects {
+        for t in &mut s.topics {
+            match topics.iter().position(|(subject, topic)| *subject == s.id && topic.id == t.id) {
+                Some(i) => *t = topics.swap_remove(i).1,
+                None => problems.errors.push(format!("subjects/{}/subject.md: there is no topic “{}”", s.id, t.id)),
+            }
+        }
+    }
+    for (s, t) in topics {
+        problems.errors.push(format!("subjects/{s}/topics/{}.md: isn't listed in subject.md", t.id));
     }
     // Only look at how things connect once all of them could be read.
     if problems.errors.is_empty() {
@@ -113,133 +146,126 @@ pub fn read(files: &[(&str, &str)]) -> (Catalog, Problems) {
     (catalog, problems)
 }
 
-/// Split front matter from the rest. Indented lines belong to the key above.
-fn front_matter(text: &str) -> Result<(BTreeMap<&str, Vec<&str>>, &str), String> {
-    let rest = text.strip_prefix("---\n").ok_or("should start with ---")?;
-    let (head, body) = rest.split_once("\n---\n").ok_or("has no closing ---")?;
-    let mut fields: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-    let mut last = "";
-    for line in head.lines() {
-        if let Some(item) = line.strip_prefix("  ") {
-            fields.get_mut(last).ok_or("starts with an indented line")?.push(item.trim());
-        } else {
-            let (key, value) = line.split_once(':').ok_or(format!("cannot read “{line}”"))?;
-            let values = if value.trim().is_empty() { Vec::new() } else { vec![value.trim()] };
-            if fields.insert(key, values).is_some() {
-                return Err(format!("has “{key}” twice"));
+/// Settings at the top of a file, and the description below.
+struct Source<'a> {
+    fields: BTreeMap<&'a str, Field<'a>>,
+    body: &'a str,
+}
+
+/// `key: value`, or a key followed by indented items.
+#[derive(Default)]
+struct Field<'a> {
+    value: Option<&'a str>,
+    items: Vec<&'a str>,
+}
+
+impl<'a> Source<'a> {
+    fn new(text: &'a str) -> Result<Self, String> {
+        let rest = text.strip_prefix("---\n").ok_or("should start with ---")?;
+        let (head, body) = rest.split_once("\n---\n").ok_or("has no closing ---")?;
+        let mut fields: BTreeMap<&str, Field> = BTreeMap::new();
+        let mut last = "";
+        for line in head.lines() {
+            if let Some(item) = line.strip_prefix("  ") {
+                let item = item.trim();
+                let field = fields.get_mut(last).ok_or("starts with an indented line")?;
+                field.items.push(item.strip_prefix("- ").unwrap_or(item));
+            } else {
+                let (key, value) = line.split_once(':').ok_or(format!("cannot read “{line}”"))?;
+                let value = Some(value.trim()).filter(|v| !v.is_empty());
+                if fields.insert(key, Field { value, items: Vec::new() }).is_some() {
+                    return Err(format!("has “{key}” twice"));
+                }
+                last = key;
             }
-            last = key;
         }
+        Ok(Self { fields, body: body.trim() })
     }
-    Ok((fields, body))
-}
 
-fn list(values: Option<Vec<&str>>) -> Vec<String> {
-    let values = values.unwrap_or_default();
-    values.iter().flat_map(|v| v.split(',')).map(|v| v.trim().to_owned()).collect()
-}
-
-fn text(fields: &mut BTreeMap<&str, Vec<&str>>, key: &str) -> Result<String, String> {
-    let value = fields.remove(key).and_then(|v| v.first().map(|v| v.to_string()));
-    value.ok_or(format!("has no “{key}”"))
-}
-
-fn nothing_left(fields: BTreeMap<&str, Vec<&str>>) -> Result<(), String> {
-    fields.keys().next().map_or(Ok(()), |k| Err(format!("has an unknown field “{k}”")))
-}
-
-/// Lines of a list, without the blank ones.
-fn lines(body: &str) -> impl Iterator<Item = &str> {
-    body.lines().map(str::trim).filter(|l| !l.is_empty())
-}
-
-/// `<id>: <title>`
-fn heading(line: &str) -> Result<(String, String), String> {
-    let (id, title) = line.split_once(": ").ok_or(format!("“# {line}” should be “# id: Title”"))?;
-    Ok((id.to_owned(), title.to_owned()))
-}
-
-/// The one line of text below a heading.
-fn describe(about: &mut String, line: &str) -> Result<(), String> {
-    if !about.is_empty() {
-        return Err(format!("cannot read “{line}”"));
+    fn title(&mut self) -> Result<String, String> {
+        let title = self.fields.remove("title").and_then(|f| f.value);
+        title.map(str::to_owned).ok_or("has no title".to_owned())
     }
-    line.clone_into(about);
-    Ok(())
+
+    /// Indented items, or a short list on one line, separated by commas.
+    fn list(&mut self, key: &str) -> Vec<String> {
+        let field = self.fields.remove(key).unwrap_or_default();
+        let inline = field.value.into_iter().flat_map(|v| v.split(','));
+        inline.chain(field.items).map(|v| v.trim().to_owned()).collect()
+    }
+
+    /// The description, once all settings have been taken out.
+    fn finish(self) -> Result<Text, String> {
+        if let Some(key) = self.fields.keys().next() {
+            return Err(format!("has an unknown setting “{key}”"));
+        }
+        let first = self.body.split("\n\n").next().unwrap_or_default();
+        if first.is_empty() {
+            return Err("has no description".to_owned());
+        }
+        Ok(Text { summary: first.replace('\n', " "), full: self.body.to_owned() })
+    }
 }
 
 fn module(id: &str, source: &str) -> Result<Module, String> {
-    let (mut fields, body) = front_matter(source)?;
-    let mut lessons = Vec::new();
-    for line in lines(body) {
-        let item = line.strip_prefix("- ").ok_or(format!("cannot read “{line}”"))?;
-        lessons.push(match item.strip_prefix("planned: ") {
-            Some(title) => Entry::Planned(title.to_owned()),
-            None => Entry::Written(item.to_owned()),
-        });
-    }
+    let mut source = Source::new(source)?;
     let mut helps = Vec::new();
-    for line in fields.remove("helps").unwrap_or_default() {
+    for line in source.fields.remove("helps").unwrap_or_default().items {
         let (id, why) = line.split_once(": ").ok_or(format!("should say how “{line}” helps"))?;
         helps.push((id.to_owned(), why.to_owned()));
     }
-    let module = Module {
+    let lessons = source.list("lessons").into_iter().map(|l| match l.strip_prefix("planned: ") {
+        Some(title) => Entry::Planned(title.to_owned()),
+        None => Entry::Written(l),
+    });
+    Ok(Module {
         id: id.to_owned(),
-        title: text(&mut fields, "title")?,
-        about: text(&mut fields, "about")?,
-        needs: list(fields.remove("needs")),
+        lessons: lessons.collect(),
+        title: source.title()?,
+        needs: source.list("needs"),
         helps,
-        formerly: list(fields.remove("formerly")),
-        lessons,
-    };
-    nothing_left(fields).map(|_| module)
+        formerly: source.list("formerly"),
+        about: source.finish()?,
+    })
 }
 
 fn subject(id: &str, source: &str) -> Result<Subject, String> {
-    let (mut fields, body) = front_matter(source)?;
-    let mut topics: Vec<Topic> = Vec::new();
-    for line in lines(body) {
-        if let Some(title) = line.strip_prefix("# ") {
-            let (id, title) = heading(title)?;
-            topics.push(Topic { id, title, ..Topic::default() });
-            continue;
-        }
-        let topic = topics.last_mut().ok_or("has text before the first topic")?;
-        if let Some(item) = line.strip_prefix("- ") {
-            let also = item.strip_prefix("also: ");
-            topic.modules.push(Listing { id: also.unwrap_or(item).to_owned(), home: also.is_none() });
-        } else {
-            describe(&mut topic.about, line)?;
-        }
-    }
-    let subject = Subject {
+    let mut source = Source::new(source)?;
+    // Filled in once all topics have been read.
+    let topics = source.list("topics").into_iter().map(|id| Topic { id, ..Topic::default() });
+    Ok(Subject {
         id: id.to_owned(),
-        title: text(&mut fields, "title")?,
-        about: text(&mut fields, "about")?,
-        courses: list(fields.remove("courses")),
-        topics,
-    };
-    nothing_left(fields).map(|_| subject)
+        topics: topics.collect(),
+        title: source.title()?,
+        courses: source.list("courses"),
+        about: source.finish()?,
+    })
 }
 
-fn course(id: &str, source: &str) -> Result<Course, String> {
-    let (mut fields, body) = front_matter(source)?;
-    let (mut goals, mut optional) = (Vec::new(), Vec::new());
-    for line in lines(body) {
-        let item = line.strip_prefix("- ").ok_or(format!("cannot read “{line}”"))?;
-        match item.strip_prefix("optional: ") {
-            Some(id) => optional.push(id.to_owned()),
-            None => goals.push(item.to_owned()),
-        }
-    }
-    let course = Course {
+fn topic(id: &str, source: &str) -> Result<Topic, String> {
+    let mut source = Source::new(source)?;
+    let modules = source.list("modules").into_iter().map(|l| match l.strip_prefix("also: ") {
+        Some(id) => Listing { id: id.to_owned(), home: false },
+        None => Listing { id: l, home: true },
+    });
+    Ok(Topic {
         id: id.to_owned(),
-        title: text(&mut fields, "title")?,
-        about: text(&mut fields, "about")?,
-        goals,
-        optional,
-    };
-    nothing_left(fields).map(|_| course)
+        modules: modules.collect(),
+        title: source.title()?,
+        about: source.finish()?,
+    })
+}
+
+fn course(subject: &str, id: &str, source: &str) -> Result<Course, String> {
+    let mut source = Source::new(source)?;
+    Ok(Course {
+        id: id.to_owned(),
+        subject: subject.to_owned(),
+        title: source.title()?,
+        goals: source.list("modules"),
+        optional: source.list("optional"),
+        about: source.finish()?,
+    })
 }
 
 impl Catalog {
@@ -356,28 +382,24 @@ impl Catalog {
         }
 
         for s in &self.subjects {
-            for (i, t) in s.topics.iter().enumerate() {
-                if s.topics[..i].iter().any(|o| o.id == t.id) {
-                    errors.push(format!("subjects/{}.md: has the topic “{}” twice", s.id, t.id));
-                }
-            }
+            let at = format!("subjects/{}/subject.md", s.id);
             for c in &s.courses {
-                if !self.courses.iter().any(|o| o.id == *c) {
-                    errors.push(format!("subjects/{}.md: there is no course “{c}”", s.id));
+                if !self.courses.iter().any(|o| o.id == *c && o.subject == s.id) {
+                    errors.push(format!("{at}: there is no course “{c}”"));
                 }
             }
             let mut seen = BTreeSet::new();
             for l in s.modules() {
                 if !exists(&l.id) {
-                    errors.push(format!("subjects/{}.md: there is no module “{}”", s.id, l.id));
+                    errors.push(format!("{at}: a topic lists “{}”, which doesn't exist", l.id));
                 } else if !seen.insert(&l.id) {
-                    errors.push(format!("subjects/{}.md: lists “{}” twice", s.id, l.id));
+                    errors.push(format!("{at}: “{}” is in several topics", l.id));
                 }
             }
         }
 
-        for c in &self.courses {
-            let at = format!("courses/{}.md", c.id);
+        for (i, c) in self.courses.iter().enumerate() {
+            let at = format!("subjects/{}/courses/{}.md", c.subject, c.id);
             let listed: Vec<_> = c.goals.iter().chain(&c.optional).collect();
             for (i, id) in listed.iter().enumerate() {
                 if !exists(id) {
@@ -394,21 +416,21 @@ impl Catalog {
                     warnings.push(format!("{at}: “{id}” can't be optional, since “{goal}” needs it"));
                 }
             }
-            match self.subjects.iter().filter(|s| s.courses.contains(&c.id)).count() {
-                0 => errors.push(format!("{at}: isn't listed in any subject")),
-                1 => {}
-                _ => errors.push(format!("{at}: is listed in several subjects")),
+            if !self.subjects.iter().any(|s| s.id == c.subject && s.courses.contains(&c.id)) {
+                errors.push(format!("{at}: isn't listed in subject.md"));
+            }
+            if self.courses[..i].iter().any(|o| o.id == c.id) {
+                errors.push(format!("{at}: another subject has a course with this id"));
             }
         }
 
         for (path, text) in files {
-            let ["modules", module, file] = path.split('/').collect::<Vec<_>>()[..] else { continue };
-            let id = file.trim_end_matches(".md");
-            if id == "module" {
-                continue;
-            }
-            if !self.find(module).is_some_and(|m| m.lessons.contains(&Entry::Written(id.to_owned()))) {
-                errors.push(format!("{path}: isn't listed in the module's module.md"));
+            if let ["modules", module, file] = path.split('/').collect::<Vec<_>>()[..] {
+                let id = file.trim_end_matches(".md");
+                let listed = |m: &Module| m.lessons.contains(&Entry::Written(id.to_owned()));
+                if id != "module" && !self.find(module).is_some_and(listed) {
+                    errors.push(format!("{path}: isn't listed in the module's module.md"));
+                }
             }
             for link in text.split("](lesson:").skip(1).filter_map(|l| l.split(')').next()) {
                 if !files.iter().any(|(p, _)| *p == format!("modules/{link}.md")) {
@@ -454,71 +476,101 @@ impl Subject {
 mod tests {
     use super::*;
 
-    /// Modules as (id, extra front matter, body), all at home in one subject.
-    fn problems(modules: &[(&str, &str, &str)], extra: &[(&str, &str)]) -> Problems {
+    /// Modules as (id, settings), all in one topic, plus other files.
+    fn problems(modules: &[(&str, &str)], extra: &[(&str, &str)]) -> Problems {
         let mut files: Vec<(String, String)> = modules
             .iter()
-            .map(|(id, head, body)| {
-                (format!("modules/{id}/module.md"), format!("---\ntitle: T\nabout: A\n{head}---\n{body}"))
-            })
+            .map(|(id, head)| (format!("modules/{id}/module.md"), format!("---\ntitle: T\n{head}---\nText")))
             .collect();
-        let ids: String = modules.iter().map(|m| format!("- {}\n", m.0)).collect();
-        files.push(("subjects/s.md".into(), format!("---\ntitle: S\nabout: A\n---\n# t: Topic\nAbout\n{ids}")));
-        files.extend(extra.iter().map(|(p, t)| (p.to_string(), t.to_string())));
+        let ids: String = modules.iter().map(|m| format!("  - {}\n", m.0)).collect();
+        files.push(("subjects/s/subject.md".into(), "---\ntitle: S\ntopics:\n  - t\n---\nText".into()));
+        files.push(("subjects/s/topics/t.md".into(), format!("---\ntitle: T\nmodules:\n{ids}---\nText")));
+        for (path, text) in extra {
+            files.retain(|(p, _)| p != path);
+            files.push((path.to_string(), text.to_string()));
+        }
         let files: Vec<_> = files.iter().map(|(p, t)| (p.as_str(), t.as_str())).collect();
         read(&files).1
     }
 
-    const COURSE_B: &str = "---\ntitle: K\nabout: A\n---\n- b\n";
-    const SUBJECT_K: &str = "---\ntitle: S\nabout: A\ncourses: k\n---\n";
-
     #[track_caller]
-    fn error(modules: &[(&str, &str, &str)], extra: &[(&str, &str)], expected: &str) {
+    fn error(modules: &[(&str, &str)], extra: &[(&str, &str)], expected: &str) {
         let errors = problems(modules, extra).errors;
         assert!(errors.iter().any(|e| e.contains(expected)), "{errors:?}");
     }
 
+    const WITH_COURSE: (&str, &str) =
+        ("subjects/s/subject.md", "---\ntitle: S\ncourses:\n  - k\ntopics:\n  - t\n---\nText");
+    const COURSE_B: (&str, &str) = ("subjects/s/courses/k.md", "---\ntitle: K\nmodules: b\n---\nText");
+
     #[test]
     fn accepts_good_content() {
         let p = problems(
-            &[("a", "", ""), ("b", "needs: a\nhelps:\n  c: for fun\n", "- one\n- planned: Two"), ("c", "helps:\n  b: too\n", "")],
-            &[("modules/b/one.md", "[x](lesson:b/one)"), ("courses/k.md", COURSE_B), ("subjects/t.md", SUBJECT_K)],
+            &[
+                ("a", ""),
+                ("b", "needs: a\nhelps:\n  c: for fun\nlessons:\n  - one\n  - planned: Two, three\n"),
+                ("c", "helps:\n  b: too\n"),
+            ],
+            &[("modules/b/one.md", "[x](lesson:b/one)"), WITH_COURSE, COURSE_B],
         );
         assert!(p.errors.is_empty() && p.warnings.is_empty(), "{:?} {:?}", p.errors, p.warnings);
     }
 
     #[test]
+    fn reads_lists_and_descriptions() {
+        let source = "---\ntitle: T\nneeds: a, b\nlessons:\n  - planned: Fetch, decode\n---\n\nOne\ntwo.\n\nThree.\n";
+        let m = module("m", source).unwrap();
+        assert_eq!(m.needs, ["a", "b"]);
+        assert!(m.lessons == [Entry::Planned("Fetch, decode".into())]);
+        assert_eq!(m.about.summary, "One two.");
+        assert_eq!(m.about.full, "One\ntwo.\n\nThree.");
+    }
+
+    #[test]
     fn finds_broken_dependencies() {
-        error(&[("a", "needs: x\n", "")], &[], "no module “x”");
-        error(&[("a", "helps:\n  x: why\n", "")], &[], "no module “x”");
-        error(&[("a", "helps:\n  a\n", "")], &[], "should say how");
-        error(&[("a", "needs: b\n", ""), ("b", "needs: c\n", ""), ("c", "needs: a\n", "")], &[], "needs itself");
-        error(&[("a", "", ""), ("b", "needs: a\nhelps:\n  a: why\n", "")], &[], "twice");
+        error(&[("a", "needs: x\n")], &[], "no module “x”");
+        error(&[("a", "helps:\n  x: why\n")], &[], "no module “x”");
+        error(&[("a", "helps:\n  a\n")], &[], "should say how");
+        error(&[("a", "needs: b\n"), ("b", "needs: c\n"), ("c", "needs: a\n")], &[], "needs itself");
+        error(&[("a", ""), ("b", "needs: a\nhelps:\n  a: why\n")], &[], "twice");
     }
 
     #[test]
     fn finds_broken_structure() {
-        error(&[("a", "", ""), ("b", "formerly: a\n", "")], &[], "former id “a” is in use");
-        error(&[("a", "nedes: b\n", "")], &[], "unknown field “nedes”");
-        error(&[("a", "", "- gone")], &[], "no lesson “gone”");
-        error(&[("a", "", "")], &[("modules/a/stray.md", "")], "isn't listed in the module");
-        error(&[("a", "", "")], &[("modules/b/module.md", "---\ntitle: T\nabout: A\n---\n")], "isn't listed in any subject");
-        error(&[("a", "", "")], &[("subjects/t.md", "---\ntitle: S\nabout: A\n---\n# t: T\n- a\n")], "several homes");
-        error(&[("a", "", "- one")], &[("modules/a/one.md", "[x](lesson:a/two)")], "links to “a/two”");
-        error(&[("a", "", "- one")], &[("modules/a/one.md", "[x](module:b)")], "links to “b”");
-        error(&[("a", "", "")], &[("subjects/t.md", "---\ntitle: S\nabout: A\n---\n# T\n")], "should be “# id: Title”");
-        error(&[("a", "", "")], &[("subjects/t.md", "---\ntitle: S\nabout: A\n---\n# t: T\n# t: U\n")], "topic “t” twice");
+        let topic = "---\ntitle: T\nmodules: a\n---\nText";
+        error(&[("a", ""), ("b", "formerly: a\n")], &[], "former id “a” is in use");
+        error(&[("a", "nedes: b\n")], &[], "unknown setting “nedes”");
+        error(&[("a", "lessons: gone\n")], &[], "no lesson “gone”");
+        error(&[("a", "")], &[("modules/a/stray.md", "")], "isn't listed in the module");
+        error(&[("a", "")], &[("modules/a/module.md", "---\ntitle: T\n---\n")], "has no description");
+        error(&[("a", "")], &[("modules/b/module.md", "---\ntitle: T\n---\nText")], "isn't listed in any subject");
+        error(&[("a", "")], &[("subjects/s/topics/u.md", topic)], "u.md: isn't listed in subject.md");
+        error(&[("a", "")], &[("subjects/s/topics/t.md", &topic.replace(": a", ": a, x"))], "lists “x”, which doesn't exist");
+        error(&[("a", "")], &[("subjects/s/subject.md", "---\ntitle: S\ntopics: t, u\n---\nText")], "no topic “u”");
+        error(
+            &[("a", "")],
+            &[("subjects/z/subject.md", "---\ntitle: Z\ntopics: t\n---\nText"), ("subjects/z/topics/t.md", topic)],
+            "several homes",
+        );
+        error(&[("a", "")], &[("subjects/s.md", "")], "doesn't belong here");
+    }
+
+    #[test]
+    fn finds_broken_links() {
+        error(&[("a", "lessons: one\n")], &[("modules/a/one.md", "[x](lesson:a/two)")], "links to “a/two”");
+        error(&[("a", "lessons: one\n")], &[("modules/a/one.md", "[x](module:b)")], "links to “b”");
+        let topic = "---\ntitle: T\nmodules: a\n---\n[x](module:b)";
+        error(&[("a", "")], &[("subjects/s/topics/t.md", topic)], "links to “b”");
     }
 
     #[test]
     fn finds_broken_courses() {
-        error(&[("a", "", "")], &[("courses/k.md", COURSE_B), ("subjects/t.md", SUBJECT_K)], "no module “b”");
-        error(&[("b", "", "")], &[("courses/k.md", COURSE_B)], "isn't listed in any subject");
-        error(&[("b", "", "")], &[("subjects/t.md", SUBJECT_K)], "no course “k”");
-        let optional = "---\ntitle: K\nabout: A\n---\n- b\n- optional: a\n";
+        error(&[("a", "")], &[WITH_COURSE, COURSE_B], "no module “b”");
+        error(&[("b", "")], &[COURSE_B], "isn't listed in subject.md");
+        error(&[("b", "")], &[WITH_COURSE], "no course “k”");
         let p = problems(
-            &[("a", "", ""), ("b", "needs: a\n", "")],
-            &[("courses/k.md", optional), ("subjects/t.md", SUBJECT_K)],
+            &[("a", ""), ("b", "needs: a\n")],
+            &[WITH_COURSE, (COURSE_B.0, "---\ntitle: K\nmodules: b\noptional: a\n---\nText")],
         );
         assert!(p.errors.is_empty(), "{:?}", p.errors);
         assert!(p.warnings[0].contains("“a” can't be optional"));
@@ -526,7 +578,7 @@ mod tests {
 
     #[test]
     fn plans_add_what_is_needed_in_order() {
-        let module = |needs: &str| format!("---\ntitle: T\nabout: A\n{needs}---\n");
+        let module = |needs: &str| format!("---\ntitle: T\n{needs}---\nText");
         let files = [
             ("modules/a/module.md", module("")),
             ("modules/b/module.md", module("needs: a\n")),
@@ -534,7 +586,7 @@ mod tests {
             ("modules/d/module.md", module("needs: b, c\n")),
             ("modules/e/module.md", module("needs: a, x\n")),
             ("modules/x/module.md", module("")),
-            ("courses/k.md", "---\ntitle: K\nabout: A\n---\n- d\n- optional: e\n".to_owned()),
+            ("subjects/s/courses/k.md", "---\ntitle: K\nmodules: d\noptional: e\n---\nText".to_owned()),
         ];
         let files: Vec<_> = files.iter().map(|(p, t)| (*p, t.as_str())).collect();
         let (catalog, _) = read(&files);
@@ -546,7 +598,7 @@ mod tests {
 
     #[test]
     fn warns_about_redundant_dependencies() {
-        let p = problems(&[("a", "", ""), ("b", "needs: a\n", ""), ("c", "needs: a, b\n", "")], &[]);
+        let p = problems(&[("a", ""), ("b", "needs: a\n"), ("c", "needs: a, b\n")], &[]);
         assert!(p.errors.is_empty());
         assert_eq!(p.warnings.len(), 1);
         assert!(p.warnings[0].contains("“a” is redundant, since “b” needs it"));
@@ -554,7 +606,7 @@ mod tests {
 
     #[test]
     fn former_ids_still_resolve() {
-        let source = "---\ntitle: T\nabout: A\nformerly: cpu\n---\n";
+        let source = "---\ntitle: T\nformerly: cpu\n---\nText";
         let (catalog, _) = read(&[("modules/processor/module.md", source)]);
         assert_eq!(catalog.resolve("cpu").unwrap().id, "processor");
     }

@@ -1,9 +1,10 @@
 ---
 title: Python basics
-about: Write your first programs: variables, decisions and functions.
+lessons:
+  - planned: Values and variables
+  - planned: Decisions and loops
+  - planned: Functions
+  - planned: Practical: a small command-line tool
 ---
 
-- planned: Values and variables
-- planned: Decisions and loops
-- planned: Functions
-- planned: Practical: a small command-line tool
+Write your first programs: variables, decisions and functions.
