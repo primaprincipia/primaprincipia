@@ -1,6 +1,7 @@
 ---
 title: Mathematics
 about: The ideas that the other subjects are built on.
+courses: mathematics-for-programmers
 ---
 
 # logic: Logic

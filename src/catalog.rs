@@ -5,8 +5,9 @@
 //!   has to, list the old one under `formerly:`.
 //! - `content/subjects/<id>.md` is a table of contents. Each topic starts with
 //!   `# <id>: <title>` and a description, followed by its modules. A module has one home; elsewhere it is listed as `- also: <id>`.
-//! - `content/paths.md` has suggested orders in the same format. They may cross
-//!   subjects.
+//! - `content/courses/<id>.md` is a guided selection. It lists the modules it is
+//!   about, and `- optional: <id>` for extras. What those need is added
+//!   automatically. Each course is listed under `courses:` in one subject.
 //!
 //! Dependencies come in two kinds. A module `needs` another if it uses its
 //! ideas without explaining them. Another `helps` if it only leads to a deeper
@@ -21,7 +22,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub struct Catalog {
     pub subjects: Vec<Subject>,
     pub modules: Vec<Module>,
-    pub paths: Vec<Path>,
+    pub courses: Vec<Course>,
 }
 
 #[derive(Default)]
@@ -29,6 +30,7 @@ pub struct Subject {
     pub id: String,
     pub title: String,
     pub about: String,
+    pub courses: Vec<String>,
     pub topics: Vec<Topic>,
 }
 
@@ -67,11 +69,18 @@ pub enum Entry {
     Planned(String),
 }
 
-pub struct Path {
+pub struct Course {
     pub id: String,
     pub title: String,
     pub about: String,
-    pub modules: Vec<String>,
+    pub goals: Vec<String>,
+    pub optional: Vec<String>,
+}
+
+/// A course with everything it needs, in an order that works.
+pub struct Plan<'a> {
+    pub required: Vec<&'a Module>,
+    pub optional: Vec<&'a Module>,
 }
 
 #[derive(Default)]
@@ -90,7 +99,7 @@ pub fn read(files: &[(&str, &str)]) -> (Catalog, Problems) {
             ["modules", id, "module"] => module(id, text).map(|m| catalog.modules.push(m)),
             ["modules", _, _] => Ok(()),
             ["subjects", id] => subject(id, text).map(|s| catalog.subjects.push(s)),
-            ["paths"] => paths(text).map(|p| catalog.paths = p),
+            ["courses", id] => course(id, text).map(|c| catalog.courses.push(c)),
             _ => Err("doesn't belong here".to_owned()),
         };
         if let Err(e) = result {
@@ -207,26 +216,30 @@ fn subject(id: &str, source: &str) -> Result<Subject, String> {
         id: id.to_owned(),
         title: text(&mut fields, "title")?,
         about: text(&mut fields, "about")?,
+        courses: list(fields.remove("courses")),
         topics,
     };
     nothing_left(fields).map(|_| subject)
 }
 
-fn paths(source: &str) -> Result<Vec<Path>, String> {
-    let mut paths: Vec<Path> = Vec::new();
-    for line in lines(source) {
-        if let Some(title) = line.strip_prefix("# ") {
-            let (id, title) = heading(title)?;
-            paths.push(Path { id, title, about: String::new(), modules: Vec::new() });
-            continue;
-        }
-        let path = paths.last_mut().ok_or("has text before the first path")?;
-        match line.strip_prefix("- ") {
-            Some(id) => path.modules.push(id.to_owned()),
-            None => describe(&mut path.about, line)?,
+fn course(id: &str, source: &str) -> Result<Course, String> {
+    let (mut fields, body) = front_matter(source)?;
+    let (mut goals, mut optional) = (Vec::new(), Vec::new());
+    for line in lines(body) {
+        let item = line.strip_prefix("- ").ok_or(format!("cannot read “{line}”"))?;
+        match item.strip_prefix("optional: ") {
+            Some(id) => optional.push(id.to_owned()),
+            None => goals.push(item.to_owned()),
         }
     }
-    Ok(paths)
+    let course = Course {
+        id: id.to_owned(),
+        title: text(&mut fields, "title")?,
+        about: text(&mut fields, "about")?,
+        goals,
+        optional,
+    };
+    nothing_left(fields).map(|_| course)
 }
 
 impl Catalog {
@@ -270,6 +283,29 @@ impl Catalog {
     /// Modules that need this one directly.
     pub fn leads_to(&self, id: &str) -> Vec<&Module> {
         self.modules.iter().filter(|m| m.needs.iter().any(|n| n == id)).collect()
+    }
+
+    /// Work out what a course consists of. Modules come right before the first
+    /// one that needs them, and otherwise in the order in which they are listed.
+    pub fn plan(&self, course: &Course) -> Plan<'_> {
+        fn add<'a>(catalog: &'a Catalog, id: &str, done: &[&'a Module], out: &mut Vec<&'a Module>) {
+            let module = catalog.module(id);
+            if done.iter().chain(out.iter()).any(|m| m.id == id) {
+                return;
+            }
+            for need in &module.needs {
+                add(catalog, need, done, out);
+            }
+            out.push(module);
+        }
+        let (mut required, mut optional) = (Vec::new(), Vec::new());
+        for id in &course.goals {
+            add(self, id, &[], &mut required);
+        }
+        for id in &course.optional {
+            add(self, id, &required, &mut optional);
+        }
+        Plan { required, optional }
     }
 
     fn check(&self, files: &[(&str, &str)], problems: &mut Problems) {
@@ -325,6 +361,11 @@ impl Catalog {
                     errors.push(format!("subjects/{}.md: has the topic “{}” twice", s.id, t.id));
                 }
             }
+            for c in &s.courses {
+                if !self.courses.iter().any(|o| o.id == *c) {
+                    errors.push(format!("subjects/{}.md: there is no course “{c}”", s.id));
+                }
+            }
             let mut seen = BTreeSet::new();
             for l in s.modules() {
                 if !exists(&l.id) {
@@ -335,20 +376,28 @@ impl Catalog {
             }
         }
 
-        for (i, p) in self.paths.iter().enumerate() {
-            if self.paths[..i].iter().any(|o| o.id == p.id) {
-                errors.push(format!("paths.md: has the path “{}” twice", p.id));
-            }
-            for (i, id) in p.modules.iter().enumerate() {
-                match self.find(id) {
-                    None => errors.push(format!("paths.md: there is no module “{id}”")),
-                    Some(m) => errors.extend(
-                        m.needs
-                            .iter()
-                            .filter(|n| !p.modules[..i].contains(n))
-                            .map(|n| format!("paths.md: in “{}”, {id} should come after {n}", p.title)),
-                    ),
+        for c in &self.courses {
+            let at = format!("courses/{}.md", c.id);
+            let listed: Vec<_> = c.goals.iter().chain(&c.optional).collect();
+            for (i, id) in listed.iter().enumerate() {
+                if !exists(id) {
+                    errors.push(format!("{at}: there is no module “{id}”"));
+                } else if listed[..i].contains(id) {
+                    errors.push(format!("{at}: lists “{id}” twice"));
                 }
+            }
+            if c.goals.is_empty() {
+                errors.push(format!("{at}: has no required modules"));
+            }
+            for id in &c.optional {
+                if let Some(goal) = c.goals.iter().find(|g| self.foundations(g).contains(id.as_str())) {
+                    warnings.push(format!("{at}: “{id}” can't be optional, since “{goal}” needs it"));
+                }
+            }
+            match self.subjects.iter().filter(|s| s.courses.contains(&c.id)).count() {
+                0 => errors.push(format!("{at}: isn't listed in any subject")),
+                1 => {}
+                _ => errors.push(format!("{at}: is listed in several subjects")),
             }
         }
 
@@ -381,9 +430,9 @@ impl Module {
     }
 }
 
-impl Path {
+impl Course {
     pub fn url(&self) -> String {
-        format!("/path/{}", self.id)
+        format!("/course/{}", self.id)
     }
 }
 
@@ -420,6 +469,9 @@ mod tests {
         read(&files).1
     }
 
+    const COURSE_B: &str = "---\ntitle: K\nabout: A\n---\n- b\n";
+    const SUBJECT_K: &str = "---\ntitle: S\nabout: A\ncourses: k\n---\n";
+
     #[track_caller]
     fn error(modules: &[(&str, &str, &str)], extra: &[(&str, &str)], expected: &str) {
         let errors = problems(modules, extra).errors;
@@ -430,7 +482,7 @@ mod tests {
     fn accepts_good_content() {
         let p = problems(
             &[("a", "", ""), ("b", "needs: a\nhelps:\n  c: for fun\n", "- one\n- planned: Two"), ("c", "helps:\n  b: too\n", "")],
-            &[("modules/b/one.md", "[x](lesson:b/one)"), ("paths.md", "# p: P\n- a\n- b\n")],
+            &[("modules/b/one.md", "[x](lesson:b/one)"), ("courses/k.md", COURSE_B), ("subjects/t.md", SUBJECT_K)],
         );
         assert!(p.errors.is_empty() && p.warnings.is_empty(), "{:?} {:?}", p.errors, p.warnings);
     }
@@ -456,8 +508,40 @@ mod tests {
         error(&[("a", "", "- one")], &[("modules/a/one.md", "[x](module:b)")], "links to “b”");
         error(&[("a", "", "")], &[("subjects/t.md", "---\ntitle: S\nabout: A\n---\n# T\n")], "should be “# id: Title”");
         error(&[("a", "", "")], &[("subjects/t.md", "---\ntitle: S\nabout: A\n---\n# t: T\n# t: U\n")], "topic “t” twice");
-        error(&[("a", "", "")], &[("paths.md", "# p: P\n# p: Q\n")], "path “p” twice");
-        error(&[("a", "", ""), ("b", "needs: a\n", "")], &[("paths.md", "# p: P\n- b\n- a\n")], "b should come after a");
+    }
+
+    #[test]
+    fn finds_broken_courses() {
+        error(&[("a", "", "")], &[("courses/k.md", COURSE_B), ("subjects/t.md", SUBJECT_K)], "no module “b”");
+        error(&[("b", "", "")], &[("courses/k.md", COURSE_B)], "isn't listed in any subject");
+        error(&[("b", "", "")], &[("subjects/t.md", SUBJECT_K)], "no course “k”");
+        let optional = "---\ntitle: K\nabout: A\n---\n- b\n- optional: a\n";
+        let p = problems(
+            &[("a", "", ""), ("b", "needs: a\n", "")],
+            &[("courses/k.md", optional), ("subjects/t.md", SUBJECT_K)],
+        );
+        assert!(p.errors.is_empty(), "{:?}", p.errors);
+        assert!(p.warnings[0].contains("“a” can't be optional"));
+    }
+
+    #[test]
+    fn plans_add_what_is_needed_in_order() {
+        let module = |needs: &str| format!("---\ntitle: T\nabout: A\n{needs}---\n");
+        let files = [
+            ("modules/a/module.md", module("")),
+            ("modules/b/module.md", module("needs: a\n")),
+            ("modules/c/module.md", module("")),
+            ("modules/d/module.md", module("needs: b, c\n")),
+            ("modules/e/module.md", module("needs: a, x\n")),
+            ("modules/x/module.md", module("")),
+            ("courses/k.md", "---\ntitle: K\nabout: A\n---\n- d\n- optional: e\n".to_owned()),
+        ];
+        let files: Vec<_> = files.iter().map(|(p, t)| (*p, t.as_str())).collect();
+        let (catalog, _) = read(&files);
+        let plan = catalog.plan(&catalog.courses[0]);
+        let ids = |m: &[&Module]| m.iter().map(|m| m.id.clone()).collect::<Vec<_>>();
+        assert_eq!(ids(&plan.required), ["a", "b", "c", "d"]);
+        assert_eq!(ids(&plan.optional), ["x", "e"]);
     }
 
     #[test]

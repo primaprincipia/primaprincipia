@@ -1,6 +1,7 @@
 ---
 title: Electrical Engineering
 about: From a single wire to circuits that compute.
+courses: transistors-to-programs
 ---
 
 # circuits: Circuits

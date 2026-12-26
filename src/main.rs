@@ -22,7 +22,7 @@ fn App() -> impl IntoView {
         <Router>
             <Routes fallback=pages::NotFound>
                 <Route path=path!("/") view=pages::Landing />
-                <Route path=path!("/path/:path") view=pages::PathPage />
+                <Route path=path!("/course/:course") view=pages::CoursePage />
                 <Route path=path!("/subject/:subject") view=pages::SubjectPage />
                 <Route path=path!("/subject/:subject/topic/:topic") view=pages::TopicPage />
                 <Route path=path!("/module/:module") view=pages::ModulePage />

@@ -1,4 +1,4 @@
-//! Everything around the lessons: landing page, subjects, topics, paths, modules.
+//! Everything around the lessons: landing page, subjects, topics, courses, modules.
 
 use leptos::{either::Either, prelude::*};
 use leptos_router::{
@@ -7,7 +7,7 @@ use leptos_router::{
 };
 
 use crate::{
-    catalog::{Entry, Module, Path, Subject, Topic},
+    catalog::{Course, Entry, Module, Subject, Topic},
     content::{CATALOG, lesson, written},
     progress::Progress,
 };
@@ -97,16 +97,9 @@ pub fn Landing() -> impl IntoView {
                     </section>
                 }).collect_view()}
             </div>
-            <h2>"Suggested paths"</h2>
-            <p class="soft">"Not sure where to start? A path is a selection of modules in a sensible order."</p>
-            <div class="rows">
-                {CATALOG.paths.iter().map(|p| view! {
-                    <A href=p.url() attr:class="row">
-                        <span><b>{p.title.as_str()}</b> <span class="about">{p.about.as_str()}</span></span>
-                        <span class="state">{tally(p.modules.iter().map(String::as_str).collect())}</span>
-                    </A>
-                }).collect_view()}
-            </div>
+            <h2>"Courses"</h2>
+            <p class="soft">"Not sure where to start? A course picks modules that belong together, and puts them in order."</p>
+            <Courses courses=CATALOG.subjects.iter().flat_map(courses_of).collect() labelled=true />
         </main>
     }
 }
@@ -124,10 +117,15 @@ pub fn SubjectPage() -> impl IntoView {
             <Bar crumbs=vec![(&subject.title, subject.url())] />
             <main class="sheet">
                 <div class="intro"><h1>{subject.title.as_str()}</h1> <p>{subject.about.as_str()}</p></div>
+                {(!subject.courses.is_empty()).then(|| view! {
+                    <h2>"Courses"</h2>
+                    <Courses courses=courses_of(subject) />
+                    <h2 class="more">"All topics"</h2>
+                })}
                 {subject.topics.iter().map(|t| view! {
                     <section class="topic">
                         <div>
-                            <h2><A href=subject.topic_url(t)>{t.title.as_str()}</A></h2>
+                            <h3><A href=subject.topic_url(t)>{t.title.as_str()}</A></h3>
                             <p>{t.about.as_str()}</p>
                             <p class="state">{tally(topic_modules(t))}</p>
                         </div>
@@ -163,25 +161,106 @@ pub fn TopicPage() -> impl IntoView {
     }
 }
 
+/// Courses as a list, with the subject they belong to if `labelled`.
 #[component]
-pub fn PathPage() -> impl IntoView {
+fn Courses(courses: Vec<&'static Course>, #[prop(optional)] labelled: bool) -> impl IntoView {
+    view! {
+        <div class="rows">
+            {courses.into_iter().map(|c| {
+                let plan = CATALOG.plan(c);
+                let subject = labelled.then(|| subject_of(c).title.as_str());
+                view! {
+                    <A href=c.url() attr:class="row">
+                        <span>
+                            <b>{c.title.as_str()}</b>
+                            <span class="state">{subject}</span>
+                            <span class="about">{c.about.as_str()}</span>
+                        </span>
+                        <span class="state">{tally(plan.required.iter().map(|m| m.id.as_str()).collect())}</span>
+                    </A>
+                }
+            }).collect_view()}
+        </div>
+    }
+}
+
+fn subject_of(course: &Course) -> &'static Subject {
+    CATALOG.subjects.iter().find(|s| s.courses.contains(&course.id)).expect("checked by the build")
+}
+
+fn courses_of(subject: &Subject) -> Vec<&'static Course> {
+    subject.courses.iter().filter_map(|id| CATALOG.courses.iter().find(|c| c.id == *id)).collect()
+}
+
+#[component]
+pub fn CoursePage() -> impl IntoView {
     let params = use_params_map();
-    let find = move || -> Option<&'static Path> {
-        let id = params.with(|p| p.get("path"));
-        CATALOG.paths.iter().find(|p| Some(&p.id) == id.as_ref())
+    let find = move || {
+        let id = params.with(|p| p.get("course"));
+        CATALOG.courses.iter().find(|c| Some(&c.id) == id.as_ref())
     };
     move || match find() {
         None => Either::Left(view! { <NotFound /> }),
-        Some(path) => Either::Right(view! {
-            <Bar crumbs=vec![(&path.title, path.url())] />
-            <main class="sheet">
-                <div class="intro">
-                    <h1>{path.title.as_str()}</h1>
-                    <p>{path.about.as_str()} " You can leave the path anywhere, or skip what you know."</p>
-                </div>
-                <Rows ids=path.modules.iter().map(String::as_str).collect() numbered=true />
-            </main>
-        }),
+        Some(course) => Either::Right(view! { <CourseView course=course /> }),
+    }
+}
+
+#[component]
+fn CourseView(course: &'static Course) -> impl IntoView {
+    let progress = expect_context::<Progress>();
+    let subject = subject_of(course);
+    let plan = CATALOG.plan(course);
+    let required = StoredValue::new(plan.required.clone());
+    let ids = |modules: &[&'static Module]| modules.iter().map(|m| m.id.as_str()).collect::<Vec<_>>();
+    let next = move || required.with_value(|r| r.iter().copied().find(|m| !progress.module(m)));
+    let started = move || {
+        required.with_value(|r| r.iter().any(|m| progress.module(m) || written(m).any(|l| progress.lesson(l))))
+    };
+    // Only worth pointing out if there is anything besides the goals.
+    let added = plan.required.len() > course.goals.len();
+    let goals = if added { course.goals.as_slice() } else { &[] };
+
+    view! {
+        <Bar crumbs=vec![(&subject.title, subject.url()), (&course.title, course.url())] />
+        <main class="sheet">
+            <div class="intro">
+                <h1>{course.title.as_str()}</h1>
+                <p>{course.about.as_str()}</p>
+                <Meter modules=plan.required.clone() />
+                {move || match next() {
+                    Some(m) => Either::Left(view! {
+                        <A href=m.url() attr:class="action">
+                            {format!("{}: {}", if started() { "Continue" } else { "Start" }, m.title)}
+                        </A>
+                    }),
+                    None => Either::Right(view! { <p><b>"You have completed this course."</b></p> }),
+                }}
+            </div>
+            <h2>"Modules"</h2>
+            {added.then(|| view! {
+                <p class="soft">"The highlighted modules are what this course is about. The others prepare you for them, so skip any that you know."</p>
+            })}
+            <Rows ids=ids(&plan.required) within=subject.id.as_str() numbered=true goals=goals />
+            {(!plan.optional.is_empty()).then(|| view! {
+                <h2 class="more">"Optional"</h2>
+                <Rows ids=ids(&plan.optional) within=subject.id.as_str() />
+            })}
+        </main>
+    }
+}
+
+/// One segment per module, filled once it is done.
+#[component]
+fn Meter(modules: Vec<&'static Module>) -> impl IntoView {
+    let progress = expect_context::<Progress>();
+    let label = tally(modules.iter().map(|m| m.id.as_str()).collect());
+    view! {
+        <div class="meter">
+            <div aria-hidden="true">
+                {modules.into_iter().map(|m| view! { <i class:done=move || progress.module(m)></i> }).collect_view()}
+            </div>
+            <span class="state">{label}</span>
+        </div>
     }
 }
 
@@ -221,12 +300,13 @@ fn status(module: &'static Module) -> impl Fn() -> String {
 }
 
 /// Modules as a list. `within` is the subject being shown; modules from others
-/// are labelled with where they come from.
+/// are labelled with where they come from. `goals` are highlighted.
 #[component]
 fn Rows(
     ids: Vec<&'static str>,
     #[prop(optional)] within: &'static str,
     #[prop(optional)] numbered: bool,
+    #[prop(optional)] goals: &'static [String],
 ) -> impl IntoView {
     view! {
         <div class="rows">
@@ -234,7 +314,7 @@ fn Rows(
                 let m = CATALOG.module(id);
                 let home = CATALOG.home(id).0;
                 view! {
-                    <A href=m.url() attr:class="row">
+                    <A href=m.url() attr:class=if goals.contains(&m.id) { "row goal" } else { "row" }>
                         <Mark module=m number=numbered.then_some(i + 1) />
                         <span>
                             <b>{m.title.as_str()}</b>
@@ -264,6 +344,8 @@ fn ModuleView(module: &'static Module) -> impl IntoView {
     let id = module.id.as_str();
     let next = move || written(module).find(|l| !progress.lesson(l));
     let started = move || written(module).any(|l| progress.lesson(l));
+    let courses: Vec<_> =
+        CATALOG.courses.iter().filter(|c| CATALOG.plan(c).required.iter().any(|m| m.id == id)).collect();
 
     view! {
         <Bar crumbs=crumbs_to(module) />
@@ -303,6 +385,12 @@ fn ModuleView(module: &'static Module) -> impl IntoView {
                             let m = CATALOG.module(id);
                             view! { <li><A href=m.url()>{m.title.as_str()}</A>{format!(": {why}")}</li> }
                         }).collect_view()}
+                    </ul>
+                })}
+                {(!courses.is_empty()).then(|| view! {
+                    <h2>"Part of these courses"</h2>
+                    <ul class="helps">
+                        {courses.into_iter().map(|c| view! { <li><A href=c.url()>{c.title.as_str()}</A></li> }).collect_view()}
                     </ul>
                 })}
                 <button class="link soft" on:click=move |_| progress.set_known(module, !progress.known(module))>
