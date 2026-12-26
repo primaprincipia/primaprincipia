@@ -1,21 +1,46 @@
-//! Embeds every `content/<module>/<lesson>.md`, so that adding a lesson
-//! doesn't involve any Rust.
+//! Checks the content and embeds it, so that adding to it involves no Rust.
 
-use std::{env, fs, path::Path};
+use std::{env, fs, path::Path, process::exit};
+
+#[allow(dead_code)]
+#[path = "src/catalog.rs"]
+mod catalog;
+
+fn collect(dir: &Path, root: &Path, out: &mut Vec<(String, String)>) {
+    for path in fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()) {
+        if path.is_dir() {
+            collect(&path, root, out);
+        } else if path.extension().is_some_and(|e| e == "md") {
+            let name = path.strip_prefix(root).unwrap().to_str().unwrap().replace('\\', "/");
+            out.push((name, fs::read_to_string(&path).unwrap()));
+        }
+    }
+}
 
 fn main() {
     println!("cargo:rerun-if-changed=content");
+    println!("cargo:rerun-if-changed=src/catalog.rs");
     let root = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("content");
-    let mut entries = Vec::new();
-    for module in fs::read_dir(root).unwrap().map(|e| e.unwrap().path()).filter(|p| p.is_dir()) {
-        for file in fs::read_dir(&module).unwrap().map(|e| e.unwrap().path()) {
-            if file.extension().is_some_and(|e| e == "md") {
-                let name = |p: &Path| p.file_stem().unwrap().to_str().unwrap().to_owned();
-                entries.push(format!("({:?}, {:?}, include_str!({file:?})),\n", name(&module), name(&file)));
-            }
-        }
+    let mut files = Vec::new();
+    collect(&root, &root, &mut files);
+    files.sort();
+
+    let borrowed: Vec<_> = files.iter().map(|(p, t)| (p.as_str(), t.as_str())).collect();
+    let (_, problems) = catalog::read(&borrowed);
+    for warning in &problems.warnings {
+        println!("cargo::warning=content/{warning}");
     }
-    entries.sort();
-    let out = Path::new(&env::var("OUT_DIR").unwrap()).join("lessons.rs");
-    fs::write(out, format!("&[\n{}]", entries.concat())).unwrap();
+    for error in &problems.errors {
+        println!("cargo::error=content/{error}");
+    }
+    if !problems.errors.is_empty() {
+        exit(1);
+    }
+
+    let entries: String = files
+        .iter()
+        .map(|(name, _)| format!("({name:?}, include_str!({:?})),\n", root.join(name)))
+        .collect();
+    let out = Path::new(&env::var("OUT_DIR").unwrap()).join("content.rs");
+    fs::write(out, format!("&[\n{entries}]")).unwrap();
 }

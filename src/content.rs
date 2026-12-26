@@ -7,15 +7,41 @@
 //! - `::: quiz` … `:::` is a question. It has either an `answer:` or a list of
 //!   options (`- [ ]` and one `- [x]`), a `hint:` for wrong answers, a `why:`
 //!   for right ones, and the heading to go back to in `see:`.
+//!
+//! Links look like `[text](lesson:module/lesson)` or `[text](module:id)`.
 
 use std::sync::LazyLock;
 
 use pulldown_cmark::{Options, Parser, html};
 
+use crate::catalog::{self, Catalog, Entry, Module};
+
+/// All files in `content`, as (path, text). The build script has checked them.
+static FILES: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/content.rs"));
+
+pub static CATALOG: LazyLock<Catalog> = LazyLock::new(|| catalog::read(FILES).0);
+
 pub static LESSONS: LazyLock<Vec<Lesson>> = LazyLock::new(|| {
-    let files: &[(&str, &str, &str)] = include!(concat!(env!("OUT_DIR"), "/lessons.rs"));
-    files.iter().map(|(module, id, source)| parse(module, id, source)).collect()
+    FILES
+        .iter()
+        .filter_map(|(path, source)| {
+            let (module, id) = path.strip_prefix("modules/")?.strip_suffix(".md")?.split_once('/')?;
+            (id != "module").then(|| parse(module, id, source))
+        })
+        .collect()
 });
+
+pub fn lesson(module: &str, id: &str) -> Option<&'static Lesson> {
+    LESSONS.iter().find(|l| l.module == module && l.id == id)
+}
+
+/// The lessons of a module that can be read, in order.
+pub fn written(module: &Module) -> impl Iterator<Item = &'static Lesson> {
+    module.lessons.iter().filter_map(|l| match l {
+        Entry::Written(id) => lesson(&module.id, id),
+        Entry::Planned(_) => None,
+    })
+}
 
 pub struct Lesson {
     pub module: &'static str,
@@ -37,7 +63,7 @@ impl Lesson {
     }
 
     pub fn url(&self) -> String {
-        format!("/lessons/{}", self.key())
+        lesson_url(self.module, self.id)
     }
 }
 
@@ -87,9 +113,26 @@ pub struct State {
     pub watch: Vec<String>,
 }
 
+fn lesson_url(module: &str, lesson: &str) -> String {
+    format!("/module/{module}/lesson/{lesson}")
+}
+
+/// Point `lesson:` and `module:` links to their pages.
+fn links(text: &str) -> String {
+    let mut parts = text.split("](lesson:");
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let (link, rest) = part.split_once(')').expect("closed link");
+        let (module, lesson) = link.split_once('/').expect("module/lesson");
+        out.push_str(&format!("]({}){rest}", lesson_url(module, lesson)));
+    }
+    out.replace("](module:", "](/module/")
+}
+
 fn markdown(text: &str) -> String {
+    let text = links(text);
     let mut out = String::new();
-    html::push_html(&mut out, Parser::new_ext(text, Options::ENABLE_TABLES));
+    html::push_html(&mut out, Parser::new_ext(&text, Options::ENABLE_TABLES));
     superscript(&out)
 }
 
@@ -274,6 +317,14 @@ mod tests {
                 assert!(lesson.passages.iter().any(|p| p.figure == i), "{} is unused", f.id);
             }
         }
+    }
+
+    #[test]
+    fn links_point_to_pages() {
+        assert_eq!(
+            links("a [b](lesson:c/d) [e](module:f) [g](https://h)"),
+            "a [b](/module/c/lesson/d) [e](/module/f) [g](https://h)"
+        );
     }
 
     #[test]

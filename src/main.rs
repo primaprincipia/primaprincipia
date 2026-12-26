@@ -3,7 +3,7 @@ mod content;
 mod figures;
 mod lesson;
 mod machine;
-mod overview;
+mod pages;
 mod progress;
 mod quiz;
 mod vm;
@@ -17,13 +17,16 @@ use leptos_router::{
 #[component]
 fn App() -> impl IntoView {
     provide_context(lesson::Beside(RwSignal::new(true)));
-    provide_context(overview::Selected(RwSignal::new("pointers")));
     provide_context(progress::Progress::load());
     view! {
         <Router>
-            <Routes fallback=|| view! { <p>"Page not found. " <a href="/">"All modules"</a></p> }>
-                <Route path=path!("/") view=overview::Overview />
-                <Route path=path!("/lessons/:module/:lesson") view=lesson::LessonPage />
+            <Routes fallback=pages::NotFound>
+                <Route path=path!("/") view=pages::Landing />
+                <Route path=path!("/path/:path") view=pages::PathPage />
+                <Route path=path!("/subject/:subject") view=pages::SubjectPage />
+                <Route path=path!("/subject/:subject/topic/:topic") view=pages::TopicPage />
+                <Route path=path!("/module/:module") view=pages::ModulePage />
+                <Route path=path!("/module/:module/lesson/:lesson") view=lesson::LessonPage />
             </Routes>
         </Router>
     }

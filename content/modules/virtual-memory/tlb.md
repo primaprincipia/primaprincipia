@@ -16,7 +16,7 @@ widget: tlb
 
 ## Making it fast
 
-Page tables with several levels save space but cost time. With four of them, a single load could need four extra memory accesses just to find out where to look.
+[Page tables with several levels](lesson:virtual-memory/page-tables) save space but cost time. With four of them, a single load could need four extra memory accesses just to find out where to look.
 
 Processors avoid most of this work with a small cache of recent translations, the **translation lookaside buffer**, or TLB. It is checked first, and the page table is consulted only if the translation isn't there.
 

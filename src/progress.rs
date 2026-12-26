@@ -8,8 +8,8 @@ use std::collections::BTreeSet;
 use leptos::prelude::*;
 
 use crate::{
-    catalog::{CATALOG, Entry, Module},
-    content::Lesson,
+    catalog::{Entry, Module},
+    content::{CATALOG, Lesson, written},
 };
 
 const KEY: &str = "courses.progress";
@@ -23,10 +23,17 @@ fn storage() -> Option<web_sys::Storage> {
     window().local_storage().ok().flatten()
 }
 
+/// Update a key that was saved before its module got a new id.
+fn current(key: &str) -> String {
+    let (module, lesson) = key.split_once('/').map_or((key, None), |(m, l)| (m, Some(l)));
+    let module = CATALOG.resolve(module).map_or(module, |m| &m.id);
+    lesson.map_or(module.to_owned(), |l| format!("{module}/{l}"))
+}
+
 impl Progress {
     pub fn load() -> Self {
         let saved = storage().and_then(|s| s.get_item(KEY).ok().flatten()).unwrap_or_default();
-        Self(RwSignal::new(saved.lines().map(str::to_owned).collect()))
+        Self(RwSignal::new(saved.lines().map(current).collect()))
     }
 
     fn set(self, key: String, done: bool) {
@@ -63,10 +70,8 @@ impl Progress {
     /// Finished every lesson, or known already.
     pub fn module(self, module: &Module) -> bool {
         self.known(module)
-            || module.lessons.iter().all(|l| match l {
-                Entry::Written(l) => self.lesson(l),
-                Entry::Planned(_) => false,
-            })
+            || !module.lessons.iter().any(|l| matches!(l, Entry::Planned(_)))
+                && written(module).all(|l| self.lesson(l))
     }
 
     /// Titles of the modules this one directly builds on that aren't finished.

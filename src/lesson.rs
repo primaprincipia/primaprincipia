@@ -7,9 +7,9 @@ use leptos::{ev, html, prelude::*};
 use leptos_router::{components::A, hooks::use_params_map};
 
 use crate::{
-    catalog::CATALOG,
-    content::{LESSONS, Lesson, Passage, State},
+    content::{CATALOG, Lesson, Passage, State, lesson as find_lesson, written},
     figures::{FigureView, Markers},
+    pages::{Bar, NotFound, crumbs_to},
     progress::Progress,
     quiz::Quiz,
 };
@@ -21,10 +21,14 @@ pub struct Beside(pub RwSignal<bool>);
 #[component]
 pub fn LessonPage() -> impl IntoView {
     let params = use_params_map();
-    let id = Memo::new(move |_| params.with(|p| Some(format!("{}/{}", p.get("module")?, p.get("lesson")?))));
-    move || match LESSONS.iter().find(|l| Some(l.key()) == id.get()) {
+    let id = Memo::new(move |_| params.with(|p| Some((p.get("module")?, p.get("lesson")?))));
+    let find = move || {
+        let (module, lesson) = id.get()?;
+        find_lesson(&CATALOG.resolve(&module)?.id, &lesson)
+    };
+    move || match find() {
         Some(lesson) => view! { <LessonView lesson=lesson /> }.into_any(),
-        None => view! { <main class="missing"><p>"There is no such lesson. " <A href="/">"All modules"</A></p></main> }.into_any(),
+        None => view! { <NotFound /> }.into_any(),
     }
 }
 
@@ -80,7 +84,10 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
         }
     });
     let module = CATALOG.module(lesson.module);
-    let position = module.written().position(|l| l.id == lesson.id).map_or(0, |i| i + 1);
+    let position = written(module).position(|l| l.id == lesson.id).map_or(0, |i| i + 1);
+
+    let mut crumbs = crumbs_to(module);
+    crumbs.push((&lesson.title, lesson.url()));
 
     let passage = move |(i, p): (usize, &'static Passage)| {
         let still = Signal::derive(move || p.state.clone());
@@ -108,17 +115,15 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
 
     view! {
         <Markers />
-        <header class="bar">
-            <A href="/">"All modules"</A>
-            <span class="lesson-name">{module.title.as_str()}</span>
+        <Bar crumbs=crumbs>
             <nav aria-label="Figures" class="layout">
                 <button aria-pressed=move || beside.get().to_string() on:click=move |_| beside.set(true)>"Figures beside text"</button>
                 <button aria-pressed=move || (!beside.get()).to_string() on:click=move |_| beside.set(false)>"In text"</button>
             </nav>
-        </header>
+        </Bar>
         <main class="lesson" class:beside=move || beside.get()>
             <article>
-                <p class="crumb">{format!("{}, lesson {position} of {}", module.title, module.lessons.len())}</p>
+                <p class="crumb">{format!("Lesson {position} of {}", module.lessons.len())}</p>
                 <h1>{lesson.title.as_str()}</h1>
                 {lesson.passages.iter().enumerate().map(passage).collect_view()}
                 <Quiz lesson=lesson go_to=go_to />
@@ -142,7 +147,7 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
 fn Finish(lesson: &'static Lesson) -> impl IntoView {
     let progress = expect_context::<Progress>();
     let done = move || progress.lesson(lesson);
-    let next = CATALOG.module(lesson.module).written().skip_while(|l| l.id != lesson.id).nth(1);
+    let next = written(CATALOG.module(lesson.module)).skip_while(|l| l.id != lesson.id).nth(1);
     view! {
         <div class="finish" class:done=done>
             <p aria-live="polite">
@@ -154,7 +159,10 @@ fn Finish(lesson: &'static Lesson) -> impl IntoView {
             </p>
             {match next {
                 Some(l) => view! { <A href=l.url()>{format!("Next: {}", l.title)}</A> }.into_any(),
-                None => view! { <A href="/">"Back to all modules"</A> }.into_any(),
+                None => {
+                    let module = CATALOG.module(lesson.module);
+                    view! { <A href=module.url()>{format!("Back to {}", module.title)}</A> }.into_any()
+                },
             }}
         </div>
     }

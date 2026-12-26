@@ -1,0 +1,11 @@
+---
+title: Caches
+about: Why two loops that do the same work can differ hugely in speed.
+needs: processor, memory
+helps:
+  modular-arithmetic: how an address is assigned to a place in the cache
+---
+
+- planned: The memory hierarchy
+- planned: How a cache finds data
+- planned: Practical: measure your caches
