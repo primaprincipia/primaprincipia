@@ -37,3 +37,7 @@ animations are used where it makes sense.
 - [CS50](https://cs50.harvard.edu/x/)
 - [Nand2Tetris](https://www.nand2tetris.org/)
 
+## License
+
+The code is licensed under [AGPL](LICENSE.md). The lessons themselves are
+licensed under their respective license.
