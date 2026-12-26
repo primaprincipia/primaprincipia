@@ -7,8 +7,11 @@ use leptos::{ev, html, prelude::*};
 use leptos_router::{components::A, hooks::use_params_map};
 
 use crate::{
+    catalog::CATALOG,
     content::{LESSONS, Lesson, Passage, State},
     figures::{FigureView, Markers},
+    progress::Progress,
+    quiz::Quiz,
 };
 
 /// Whether the reader wants figures beside the text. Shared by all lessons.
@@ -18,8 +21,8 @@ pub struct Beside(pub RwSignal<bool>);
 #[component]
 pub fn LessonPage() -> impl IntoView {
     let params = use_params_map();
-    let id = Memo::new(move |_| params.with(|p| p.get("id")));
-    move || match LESSONS.iter().find(|l| Some(l.id) == id.get().as_deref()) {
+    let id = Memo::new(move |_| params.with(|p| Some(format!("{}/{}", p.get("module")?, p.get("lesson")?))));
+    move || match LESSONS.iter().find(|l| Some(l.key()) == id.get()) {
         Some(lesson) => view! { <LessonView lesson=lesson /> }.into_any(),
         None => view! { <main class="missing"><p>"There is no such lesson. " <A href="/">"All modules"</A></p></main> }.into_any(),
     }
@@ -43,13 +46,13 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
     let refs: Vec<NodeRef<html::Section>> = lesson.passages.iter().map(|_| NodeRef::new()).collect();
     let refs = StoredValue::new(refs);
 
+    let height = || window().inner_height().ok().and_then(|h| h.as_f64()).unwrap_or(800.0);
     // The active passage is the last one whose top has passed the reading line.
     let update = move || {
-        let height = window().inner_height().ok().and_then(|h| h.as_f64()).unwrap_or(800.0);
         // Near the top of the page the line is higher, so that a tall screen
         // doesn't skip the first passages.
         let scrolled = window().scroll_y().unwrap_or(0.0);
-        let line = (height * 0.45).min(180.0 + scrolled);
+        let line = (height() * 0.45).min(180.0 + scrolled);
         let passed = refs.try_with_value(|r| {
             r.iter()
                 .filter_map(|r| r.get_untracked())
@@ -68,6 +71,16 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
         resize.remove();
     });
     window().scroll_to_with_x_and_y(0.0, 0.0);
+
+    let go_to = Callback::new(move |i: usize| {
+        if let Some(el) = refs.with_value(|r| r[i].get_untracked()) {
+            let top = el.get_bounding_client_rect().top() + window().scroll_y().unwrap_or(0.0);
+            // Just past the reading line, so that this passage is the active one.
+            window().scroll_to_with_x_and_y(0.0, top - height() * 0.45 + 40.0);
+        }
+    });
+    let module = CATALOG.module(lesson.module);
+    let position = module.written().position(|l| l.id == lesson.id).map_or(0, |i| i + 1);
 
     let passage = move |(i, p): (usize, &'static Passage)| {
         let still = Signal::derive(move || p.state.clone());
@@ -97,7 +110,7 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
         <Markers />
         <header class="bar">
             <A href="/">"All modules"</A>
-            <span class="lesson-name">{lesson.title.as_str()}</span>
+            <span class="lesson-name">{module.title.as_str()}</span>
             <nav aria-label="Figures" class="layout">
                 <button aria-pressed=move || beside.get().to_string() on:click=move |_| beside.set(true)>"Figures beside text"</button>
                 <button aria-pressed=move || (!beside.get()).to_string() on:click=move |_| beside.set(false)>"In text"</button>
@@ -105,8 +118,11 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
         </header>
         <main class="lesson" class:beside=move || beside.get()>
             <article>
+                <p class="crumb">{format!("{}, lesson {position} of {}", module.title, module.lessons.len())}</p>
                 <h1>{lesson.title.as_str()}</h1>
                 {lesson.passages.iter().enumerate().map(passage).collect_view()}
+                <Quiz lesson=lesson go_to=go_to />
+                <Finish lesson=lesson />
                 <footer>
                     {lesson.source.as_ref().map(|(name, url, changes)| view! {
                         <p>"Adapted from " <a href=url.as_str()>{name.as_str()}</a> ". " {changes.as_str()}</p>
@@ -118,5 +134,28 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
                 {lesson.figures.iter().enumerate().map(panel).collect_view()}
             </aside>
         </main>
+    }
+}
+
+/// Where to go from here, and a way to finish without the quiz.
+#[component]
+fn Finish(lesson: &'static Lesson) -> impl IntoView {
+    let progress = expect_context::<Progress>();
+    let done = move || progress.lesson(lesson);
+    let next = CATALOG.module(lesson.module).written().skip_while(|l| l.id != lesson.id).nth(1);
+    view! {
+        <div class="finish" class:done=done>
+            <p aria-live="polite">
+                {move || if done() { "✓ You have finished this lesson." } else { "Answer all questions to finish this lesson." }}
+                " "
+                <button class="link" on:click=move |_| progress.set_lesson(lesson, !progress.lesson(lesson))>
+                    {move || if done() { "Mark as not done" } else { "Mark as done without the quiz" }}
+                </button>
+            </p>
+            {match next {
+                Some(l) => view! { <A href=l.url()>{format!("Next: {}", l.title)}</A> }.into_any(),
+                None => view! { <A href="/">"Back to all modules"</A> }.into_any(),
+            }}
+        </div>
     }
 }

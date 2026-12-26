@@ -1,10 +1,10 @@
 ---
-title: Virtual memory
+title: Pages and address translation
 license: CC BY-SA 3.0
 license_url: https://creativecommons.org/licenses/by-sa/3.0/
 source: Computer Science from the Bottom Up, chapter 6, by Ian Wienand
 source_url: https://www.bottomupcs.com/ch06.html
-changes: Condensed and rewritten, with new figures and code. Corrects the size of a 64-bit linear page table, and updates page sizes, table depth and the handling of TLB misses for current processors.
+changes: Condensed and rewritten, with new figures and code. Updates page sizes for current processors.
 ---
 
 ::: figure spaces
@@ -72,26 +72,6 @@ caption: Some of the flags in an x86-64 page table entry.
 | 5 | Accessed | Set by the processor when the page is used |
 | 6 | Dirty | Set by the processor when the page is written |
 | 63 | No-execute | Instructions may not be run from this page |
-:::
-
-::: figure cost
-caption: The size of one linear page table, with 4 KiB pages.
-
-| Address bits | Entries | Entry size | Table size |
-|--:|--:|--:|--:|
-| 32 | 2^20 | 4 bytes | 4 MiB |
-| 48 | 2^36 | 8 bytes | 512 GiB |
-| 64 | 2^52 | 8 bytes | 32 PiB |
-:::
-
-::: figure levels
-caption: The same translation with a two-level page table.
-widget: levels
-:::
-
-::: figure tlb
-caption: A TLB with four entries that evicts the least recently used one. Choose a page to access it.
-widget: tlb
 :::
 
 ::: show spaces step=0
@@ -192,52 +172,38 @@ If the process really had no right to use that address, the operating system usu
 
 In our case both checks pass. Shifting the entry right discards the flags and leaves the frame number. Shifting it back makes room for the offset, and combining the two gives `0x00042234`.
 
-::: show cost
+::: quiz
+With 16 KiB pages, what is the offset of the address `0x80001234`?
+answer: 0x1234
+hint: Work out how many bits it takes to count to 16 KiB. The offset is that many of the lowest bits.
+why: 16 KiB is 2^14, so the offset is the lowest 14 bits: three hexadecimal digits and two more bits. The offset no longer ends exactly between two digits, but here the two extra bits happen to give the digit 1.
+see: Splitting an address
+:::
 
-## The table is too big
+::: quiz
+A page table maps page `0x00400` to frame `0x00047`, with 4 KiB pages. Which physical address does `0x00400ABC` refer to?
+answer: 0x00047ABC
+hint: Only the page number is translated.
+why: The page number `0x00400` is replaced by the frame number `0x00047`, and the offset `0xABC` is carried over.
+see: Translating it
+:::
 
-A linear table needs an entry for every page that *could* exist, used or not. With 32-bit addresses that's about a million entries of 4 bytes, or 4 MiB for every process. That is wasteful, but possible.
+::: quiz
+Two processes read the address `0x80001000` at the same moment and get different values. How is that possible?
+- [ ] The operating system swaps the contents of that address each time it switches process.
+- [x] Their page tables map the same page to different frames.
+- [ ] One of the two reads must have failed.
+hint: Think about what belongs to a process, and what is shared by all of them.
+why: The address is virtual, and each process has its own page table. The same page number can lead to a different frame in each.
+see: Page tables
+:::
 
-With 64-bit addresses it is hopeless: the table alone would take 32 PiB. Current processors use fewer bits than that, commonly 48, but even then a table would need 512 GiB per process. Almost all of it would describe pages that don't exist.
-
-::: show levels step=0-1
-
-## Tables of tables
-
-The solution is to split the page table itself into page-sized pieces, and leave out the pieces that would be empty. A top-level table records where the remaining pieces are.
-
-Now the page number has two parts. In our 32-bit example, the first 10 bits select an entry in the top-level table. Instead of a frame of data, that entry leads to a second table.
-
-::: show levels step=1-3
-
-The next 10 bits select an entry in the second table, and that one holds the frame number. The offset is again carried over unchanged.
-
-The process in our example uses pages in three distant regions, so it needs three second-level tables and the top-level one. That's four pages, or 16 KiB, instead of 4 MiB.
-
-Longer addresses need more levels. x86-64 usually has four, each using 9 bits of the address: 9 + 9 + 9 + 9 bits, plus 12 for the offset, makes 48. Recent processors can add a fifth.
-
-::: show tlb step=0
-
-## Making it fast
-
-Multiple levels save space but cost time. With four of them, a single load could need four extra memory accesses just to find out where to look.
-
-Processors avoid most of this work with a small cache of recent translations, the **translation lookaside buffer**, or TLB. It is checked first, and the page table is consulted only if the translation isn't there.
-
-::: show tlb step=0-2
-
-The first access to page `0x80001` is a *miss*. The translation has to be found in the page table, and is then stored in the TLB. The next access is to a different address, but in the same page, so it is a *hit*.
-
-That is why such a small cache works. Programs tend to stay in the same few pages for a while, and one entry covers all 4096 bytes of a page.
-
-::: show tlb step=2-6
-
-Once the TLB is full, adding a translation means evicting another. A common strategy is to evict the one that has gone unused for longest, or an approximation of that. Here, `0x00401` replaces `0x80001`.
-
-On x86 and ARM, the processor handles a miss by itself: it walks the page table and carries on, and the operating system isn't involved unless no valid translation exists. Some other architectures, such as older MIPS processors, raise an exception on each miss and let the operating system fill the TLB. That is more flexible, but slower.
-
-## Switching processes
-
-There is one more catch. Two processes can use the same virtual address for different frames, so a translation cached for one would be wrong for the other.
-
-The simple answer is to empty the TLB whenever the processor switches to another process. The new process then starts with nothing but misses. Many processors avoid this by storing an **address space identifier** with each entry. Entries of several processes can then coexist, and only those of the running process match.
+::: quiz
+A page fault has just occurred. What do we know for certain?
+- [ ] The program has a bug and has to be ended.
+- [ ] The computer has run out of physical memory.
+- [x] The processor could not complete the access, and the operating system has to step in.
+hint: There are several harmless reasons for a page fault.
+why: The fault itself only says that the page table didn't allow the access. The operating system then decides whether to fix the entry and continue, or to end the process.
+see: The same thing in code
+:::

@@ -4,19 +4,21 @@
 //!   a `widget:` implemented in Rust.
 //! - `::: show <id> step=1-3 lines=8-9 watch="a = 1; b = 2"` starts a passage.
 //!   Everything up to the next `show` is accompanied by that figure.
+//! - `::: quiz` … `:::` is a question. It has either an `answer:` or a list of
+//!   options (`- [ ]` and one `- [x]`), a `hint:` for wrong answers, a `why:`
+//!   for right ones, and the heading to go back to in `see:`.
 
 use std::sync::LazyLock;
 
 use pulldown_cmark::{Options, Parser, html};
 
 pub static LESSONS: LazyLock<Vec<Lesson>> = LazyLock::new(|| {
-    vec![
-        parse("pointers", include_str!("../content/pointers.md")),
-        parse("virtual-memory", include_str!("../content/virtual-memory.md")),
-    ]
+    let files: &[(&str, &str, &str)] = include!(concat!(env!("OUT_DIR"), "/lessons.rs"));
+    files.iter().map(|(module, id, source)| parse(module, id, source)).collect()
 });
 
 pub struct Lesson {
+    pub module: &'static str,
     pub id: &'static str,
     pub title: String,
     pub license: String,
@@ -25,6 +27,32 @@ pub struct Lesson {
     pub source: Option<(String, String, String)>,
     pub figures: Vec<Figure>,
     pub passages: Vec<Passage>,
+    pub quiz: Vec<Question>,
+}
+
+impl Lesson {
+    /// Identifies the lesson in saved progress.
+    pub fn key(&self) -> String {
+        format!("{}/{}", self.module, self.id)
+    }
+
+    pub fn url(&self) -> String {
+        format!("/lessons/{}", self.key())
+    }
+}
+
+pub struct Question {
+    pub text: String,
+    pub answer: Answer,
+    pub hint: String,
+    pub why: String,
+    /// Passage that explains it.
+    pub see: usize,
+}
+
+pub enum Answer {
+    Text(String),
+    Choice { options: Vec<String>, right: usize },
 }
 
 pub struct Figure {
@@ -121,7 +149,45 @@ fn figure(id: &str, body: &str) -> Figure {
     Figure { id: id.to_owned(), caption: field("caption:").expect("caption"), kind }
 }
 
-fn parse(id: &'static str, source: &str) -> Lesson {
+/// Markdown without the surrounding paragraph.
+fn inline(text: &str) -> String {
+    markdown(text).trim().trim_start_matches("<p>").trim_end_matches("</p>").to_owned()
+}
+
+fn question(body: &str, passages: &[(Passage, String)]) -> Question {
+    let field = |name: &str| body.lines().find_map(|l| l.strip_prefix(name)).map(str::trim);
+    let options: Vec<_> = body
+        .lines()
+        .filter_map(|l| {
+            let wrong = l.strip_prefix("- [ ] ").map(|t| (false, t));
+            wrong.or_else(|| l.strip_prefix("- [x] ").map(|t| (true, t)))
+        })
+        .collect();
+    let answer = match field("answer:") {
+        Some(text) => Answer::Text(text.to_owned()),
+        None => {
+            assert_eq!(options.iter().filter(|o| o.0).count(), 1, "one right option: {body}");
+            Answer::Choice {
+                right: options.iter().position(|o| o.0).unwrap(),
+                options: options.iter().map(|o| inline(o.1)).collect(),
+            }
+        }
+    };
+    let see = field("see:").expect("see");
+    let heading = format!("## {see}\n");
+    Question {
+        text: markdown(body.lines().next().expect("question")),
+        answer,
+        hint: inline(field("hint:").expect("hint")),
+        why: inline(field("why:").expect("why")),
+        see: passages
+            .iter()
+            .position(|(_, text)| text.contains(&heading))
+            .unwrap_or_else(|| panic!("no heading {see}")),
+    }
+}
+
+fn parse(module: &'static str, id: &'static str, source: &str) -> Lesson {
     let (_, rest) = source.split_once("---\n").expect("front matter");
     let (meta, body) = rest.split_once("\n---\n").expect("front matter end");
     let meta = |key: &str| {
@@ -133,6 +199,7 @@ fn parse(id: &'static str, source: &str) -> Lesson {
 
     let mut figures: Vec<Figure> = Vec::new();
     let mut passages: Vec<(Passage, String)> = Vec::new();
+    let mut quiz = Vec::new();
     let mut lines = body.lines();
     while let Some(line) = lines.next() {
         if let Some(id) = line.strip_prefix("::: figure ") {
@@ -146,6 +213,9 @@ fn parse(id: &'static str, source: &str) -> Lesson {
                 Passage { html: String::new(), figure, state: state(args) },
                 String::new(),
             ));
+        } else if line == "::: quiz" {
+            let body: Vec<_> = lines.by_ref().take_while(|l| *l != ":::").collect();
+            quiz.push(question(&body.join("\n"), &passages));
         } else if let Some((_, text)) = passages.last_mut() {
             text.push_str(line);
             text.push('\n');
@@ -155,6 +225,7 @@ fn parse(id: &'static str, source: &str) -> Lesson {
     }
 
     Lesson {
+        module,
         id,
         title: meta("title").expect("title"),
         license: meta("license").expect("license"),
@@ -167,6 +238,7 @@ fn parse(id: &'static str, source: &str) -> Lesson {
             .into_iter()
             .map(|(p, text)| Passage { html: markdown(&text), ..p })
             .collect(),
+        quiz,
     }
 }
 

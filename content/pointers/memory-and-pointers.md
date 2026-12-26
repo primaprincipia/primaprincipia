@@ -1,5 +1,5 @@
 ---
-title: Pointers
+title: Memory and pointers
 license: CC BY-SA 4.0
 license_url: https://creativecommons.org/licenses/by-sa/4.0/
 ---
@@ -70,3 +70,29 @@ Suppose another variable, `pin`, happens to be stored right behind our string, a
 You can now change the memory yourself. Select a byte to edit it or to point `p` at it, then print from `p`.
 
 Some things to try: can you make it print only `Hi` by changing a single byte? What happens if `p` holds an address that doesn't exist?
+
+::: quiz
+`p` is stored at address 13 and holds the value 4. The byte at address 4 holds 72. What is the value of `*p`?
+answer: 72
+hint: There are two steps: look into `p`, then go to the address you find there.
+why: `p` holds the address 4, and the byte at that address is 72.
+see: Following a pointer
+:::
+
+::: quiz
+How many bytes of memory does `char s[] = "hello";` take up?
+answer: 6
+hint: Something is stored after the last letter.
+why: Five letters, and the zero that marks the end.
+see: Strings
+:::
+
+::: quiz
+`p` points at `x`. What does `*p = 74;` change?
+- [ ] The address stored in `p`
+- [x] The value of `x`
+- [ ] Both
+hint: Compare `*p = …` with `p = …`.
+why: `*p` refers to the byte that `p` points at, which is `x`. The address in `p` stays the same.
+see: Following a pointer
+:::

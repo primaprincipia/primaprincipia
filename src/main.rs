@@ -1,8 +1,11 @@
+mod catalog;
 mod content;
 mod figures;
 mod lesson;
 mod machine;
-mod map;
+mod overview;
+mod progress;
+mod quiz;
 mod vm;
 
 use leptos::prelude::*;
@@ -14,11 +17,13 @@ use leptos_router::{
 #[component]
 fn App() -> impl IntoView {
     provide_context(lesson::Beside(RwSignal::new(true)));
+    provide_context(overview::Selected(RwSignal::new("pointers")));
+    provide_context(progress::Progress::load());
     view! {
         <Router>
             <Routes fallback=|| view! { <p>"Page not found. " <a href="/">"All modules"</a></p> }>
-                <Route path=path!("/") view=map::ModuleMap />
-                <Route path=path!("/lessons/:id") view=lesson::LessonPage />
+                <Route path=path!("/") view=overview::Overview />
+                <Route path=path!("/lessons/:module/:lesson") view=lesson::LessonPage />
             </Routes>
         </Router>
     }
