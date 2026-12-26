@@ -1,9 +1,11 @@
 ---
 title: The shell
 lessons:
-  - planned: Commands and files
-  - planned: Pipes and redirection
-  - planned: Practical: automate something
+  - planned: Talking to the computer
+  - planned: Finding your way around
+  - pipes
+  - planned: Variables and quoting
+  - planned: Practical: a first script
 ---
 
 Work with your computer by typing: commands, files and pipes.

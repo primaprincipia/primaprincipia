@@ -4,6 +4,7 @@ mod figures;
 mod lesson;
 mod machine;
 mod pages;
+mod pipeline;
 mod progress;
 mod quiz;
 mod vm;

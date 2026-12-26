@@ -1,6 +1,6 @@
 # Agents
 
-Two modules with lessons, and placeholders for others. Needs
+Three modules with lessons, and placeholders for others. Needs
 [Trunk](https://trunkrs.dev/) and the `wasm32-unknown-unknown` target.
 
     just serve   # or: trunk serve --open
@@ -15,8 +15,8 @@ Two modules with lessons, and placeholders for others. Needs
   at the top.
 - `src/lesson.rs`: lesson page. Figures sit beside the text, or within it on
   small screens.
-- `src/figures/`: code, tables and interactive drawings.
-- `src/machine.rs`, `src/vm.rs`: the simulations behind them.
+- `src/figures/`: code, tables, terminals and interactive drawings.
+- `src/machine.rs`, `src/vm.rs`, `src/pipeline.rs`: the simulations behind them.
 - `src/pages.rs`: landing page, subjects, topics, courses and modules.
 - `src/progress.rs`: finished lessons, stored in the browser for now.
 

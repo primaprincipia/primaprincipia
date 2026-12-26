@@ -60,7 +60,8 @@ article > * { max-width: 36rem; margin-inline: auto; }
 article h1 { font-size: 38px; margin-bottom: 20px; }
 article section { font: 18px/1.65 var(--serif); position: relative; }
 article section h2 { font: 600 25px/1.25 var(--sans); padding-top: 1.7em; }
-article section p { margin-top: 1em; }
+article section p, article section ul { margin: 1em 0 0; }
+article section li + li { margin-top: .3em; }
 article sup { font-size: .7em; line-height: 0; }
 article p code { font-size: .86em; background: var(--panel); padding: .1em .3em; border-radius: 3px; }
 article footer { margin-top: 64px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; color: var(--soft); }
@@ -154,6 +155,32 @@ figure .cell .glyph { font-size: 14px; fill: var(--soft); }
 .watch div { display: flex; gap: 1em; }
 .watch dt { width: 11.5em; color: var(--soft); } .watch dd { margin: 0; }
 .watch .page dd { color: var(--page); } .watch .off dd { color: var(--off); }
+
+/* Terminal */
+.terminal { padding: 12px 0; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; font: 14px/1.55 var(--mono); }
+.terminal > div { padding: 3px 14px; border-left: 3px solid transparent; transition: background .3s; }
+.terminal > div.on { border-color: var(--page); background: var(--alt-bg); }
+.terminal pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.terminal .command { margin: 0; padding-left: 2ch; font-weight: 600; overflow-wrap: anywhere; }
+.terminal > .command { padding-left: calc(14px + 2ch); }
+.command::before { content: "$ "; margin-left: -2ch; color: var(--soft); font-weight: 400; }
+.streams, .pipeline { margin-top: 20px; }
+.slot .pipeline { max-height: calc(100vh - 340px); }
+.pipe { fill: var(--alt-bg); stroke: var(--line); }
+.program rect { fill: var(--bg); stroke: var(--ink); }
+.program text { font-weight: 600; }
+.program, .source { transition: opacity .4s; }
+.program.ended rect { stroke: var(--faint); stroke-dasharray: 4 4; }
+.program.ended text { fill: var(--soft); font-weight: 400; }
+figure svg .source, figure svg .chip text { font-size: 14px; }
+.source.read { opacity: .4; }
+.chip { opacity: 0; transition: transform .6s ease-in-out, opacity .3s; }
+.chip.on { opacity: 1; }
+.chip rect { fill: var(--page-bg); stroke: var(--page); }
+.chip.dropped rect { fill: var(--off-bg); stroke: var(--off); }
+figure svg .result { font-size: 19px; font-weight: 600; }
+.controls [aria-pressed="true"] { border-color: var(--page); background: var(--page-bg); }
+button.quiet:disabled { opacity: .45; cursor: default; }
 
 /* Address */
 .address label { display: flex; align-items: center; gap: 10px; }

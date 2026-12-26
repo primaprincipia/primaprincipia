@@ -1,7 +1,8 @@
 //! Lessons are Markdown files with two additions:
 //!
 //! - `::: figure <id>` … `:::` declares a figure: a code block, a table, or
-//!   a `widget:` implemented in Rust.
+//!   a `widget:` implemented in Rust. A `console` code block is a terminal, in
+//!   which each command (after `$ `) is a step.
 //! - `::: show <id> step=1-3 lines=8-9 watch="a = 1; b = 2"` starts a passage.
 //!   Everything up to the next `show` is accompanied by that figure.
 //! - `::: quiz` … `:::` is a question. It has either an `answer:` or a list of
@@ -90,7 +91,14 @@ pub struct Figure {
 pub enum Kind {
     Code(Vec<String>),
     Table(String),
+    Terminal(Vec<Command>),
     Widget(String),
+}
+
+/// A command in a terminal, and the lines it prints.
+pub struct Command {
+    pub input: String,
+    pub output: Vec<String>,
 }
 
 pub struct Passage {
@@ -175,6 +183,18 @@ fn state(mut args: &str) -> State {
     state
 }
 
+fn session<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<Command> {
+    let mut commands: Vec<Command> = Vec::new();
+    for line in lines {
+        if let Some(input) = line.strip_prefix("$ ") {
+            commands.push(Command { input: input.to_owned(), output: Vec::new() });
+        } else {
+            commands.last_mut().expect("a command first").output.push(line.to_owned());
+        }
+    }
+    commands
+}
+
 fn figure(id: &str, body: &str) -> Figure {
     let field = |name: &str| {
         body.lines().find_map(|l| l.strip_prefix(name)).map(|v| v.trim().to_owned())
@@ -183,7 +203,12 @@ fn figure(id: &str, body: &str) -> Figure {
         Kind::Widget(widget)
     } else if body.contains("```") {
         let code = body.split("```").nth(1).expect("code block");
-        Kind::Code(code.lines().skip(1).map(str::to_owned).collect())
+        let mut lines = code.lines();
+        if lines.next() == Some("console") {
+            Kind::Terminal(session(lines))
+        } else {
+            Kind::Code(lines.map(str::to_owned).collect())
+        }
     } else {
         let table: String =
             body.lines().filter(|l| l.starts_with('|')).map(|l| format!("{l}\n")).collect();
@@ -302,6 +327,10 @@ mod tests {
                     }
                     Kind::Widget(w) => assert!(
                         p.state.from <= p.state.to && p.state.to <= last_step(w),
+                        "{}: step {}", f.id, p.state.to
+                    ),
+                    Kind::Terminal(commands) => assert!(
+                        p.state.from <= p.state.to && (1..=commands.len()).contains(&p.state.to),
                         "{}: step {}", f.id, p.state.to
                     ),
                     Kind::Table(html) => assert!(html.contains("<table>")),
