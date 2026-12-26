@@ -1,4 +1,4 @@
-# Courses
+# Prima Principia
 
 Idea: online courses, mainly scoped to computer science. Mix of theory and
 hands-on content, optimized for visual learners. Opinionated.

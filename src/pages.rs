@@ -12,15 +12,17 @@ use crate::{
     progress::Progress,
 };
 
+const NAME: &str = "Prima Principia";
+
 type Crumb = (&'static str, String);
 
 /// Header with the way back up. Also names the browser tab after the page.
 #[component]
 pub fn Bar(#[prop(optional)] crumbs: Vec<Crumb>, #[prop(optional)] children: Option<Children>) -> impl IntoView {
-    let title = crumbs.last().map_or("Courses".to_owned(), |c| format!("{} · Courses", c.0));
+    let title = crumbs.last().map_or(NAME.to_owned(), |c| format!("{} · {NAME}", c.0));
     document().set_title(&title);
     let last = crumbs.len();
-    let root = ("Courses", "/".to_owned());
+    let root = (NAME, "/".to_owned());
     view! {
         <header class="bar">
             <nav aria-label="Breadcrumb">
@@ -87,7 +89,7 @@ pub fn Landing() -> impl IntoView {
         <main class="sheet">
             <div class="intro">
                 <h1>"Start anywhere. Go as deep as you like."</h1>
-                <p>"Courses made of small modules. Each one says what it builds on, so you can jump in where it suits you and fill in the gaps when you need them."</p>
+                <p>"Computing, electronics and mathematics from first principles, in small modules. Each module says what it builds on, so you can jump in where it suits you and fill in the gaps when you need them."</p>
             </div>
             <div class="subjects">
                 {CATALOG.subjects.iter().map(|s| view! {
