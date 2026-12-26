@@ -1,19 +1,88 @@
 # Agents
 
-Two modules with lessons, and placeholders for others. Needs [Trunk](https://trunkrs.dev/) and the
-`wasm32-unknown-unknown` target.
+Two modules with lessons, and placeholders for others. Needs
+[Trunk](https://trunkrs.dev/) and the `wasm32-unknown-unknown` target.
 
     just serve   # or: trunk serve --open
     just test    # or: cargo test
 
-- `content/modules/<id>/`: one folder per module, with a `module.md` and its lessons.
+- `content/modules/<id>/`: one folder per module, with a `module.md` and its
+  lessons.
 - `content/subjects/<id>/`: a subject, with its topics and its courses.
-- `src/catalog.rs`: reads and checks all of that. The rules are described at the top.
-- `src/content.rs`: reads them. The syntax for figures and quizzes is described at the top.
-- `src/lesson.rs`: lesson page. Figures sit beside the text, or within it on small screens.
+- `src/catalog.rs`: reads and checks all of that. The rules are described at
+  the top.
+- `src/content.rs`: reads them. The syntax for figures and quizzes is described
+  at the top.
+- `src/lesson.rs`: lesson page. Figures sit beside the text, or within it on
+  small screens.
 - `src/figures/`: code, tables and interactive drawings.
 - `src/machine.rs`, `src/vm.rs`: the simulations behind them.
 - `src/pages.rs`: landing page, subjects, topics, courses and modules.
 - `src/progress.rs`: finished lessons, stored in the browser for now.
 
-Text should make sense with figures in either place, so it never refers to "the right".
+Text should make sense with figures in either place, so it never refers to "the
+right".
+
+## Design decisions
+
+What we agreed on, and why. These can change, but not by accident.
+
+### Audience and tone
+
+- Written for adults, beginner to intermediate. Plain language, never childish.
+- Finished lessons go into as much detail as a good textbook. Prototypes may
+  leave things out.
+- Practical work uses assembly, C, Rust, Bash and possibly Python.
+
+### Structure
+
+- Subject → topic → module → lesson. A module is about a chapter, a lesson is
+  one sitting.
+- Modules live in one flat folder, because subjects share them. Subjects and
+  topics are only for browsing, so they can be rearranged without breaking
+  links.
+- Dependencies are between modules, not lessons. `needs` is for what a module
+  uses without explaining, `helps` for what only deepens the understanding.
+  Nothing is locked: readers can skip what they know.
+- Topics are the library, courses are guided selections from it. Topics stay
+  broad and few, about 5 to 10 per subject. A course belongs to one subject,
+  but can use modules from any.
+- Practical lessons belong to the module they practise, not to a separate
+  section.
+- Each lesson ends with a quiz, and passing it marks the lesson as done.
+- Broken content fails the build: unknown ids, circular dependencies, dead
+  links, unlisted files.
+
+The current modules, dependencies and courses are mostly placeholders to try
+out the structure.
+
+### Lessons
+
+- Text and visuals carry equal weight. Almost every passage has a figure that
+  belongs to it.
+- Text on the left, and the figure for the current passage on the right. We
+  tried putting the figure at the centre with short captions, but that left too
+  little room for text.
+- Walking through code with highlighted lines works well, so use it often.
+- Animations show a change of state, and aren't decoration. A simulation
+  produces a list of snapshots, and CSS transitions animate between them. There
+  is no animation library.
+- Small screens have to be readable, but aren't the focus.
+
+### Technology
+
+- Rust and Leptos, rendered in the browser. Lessons are Markdown, so writing
+  one needs no Rust unless it needs a new kind of figure.
+- Progress is stored in the browser for now, and only `src/progress.rs` knows
+  about that. Later there will be accounts, with progress stored on a server.
+- URLs: `/subject/<id>`, `/subject/<id>/topic/<id>`, `/course/<id>`,
+  `/module/<id>` and `/module/<id>/lesson/<id>`. `/login` and `/profile` are
+  meant for accounts.
+
+### Licences
+
+- Content can be adapted from sources with a compatible licence. Each lesson
+  names its licence, its source and what was changed.
+- Licences are per lesson, because some don't mix: never combine CC BY-SA and
+  CC BY-NC-SA material in the same lesson.
+- Correct mistakes found in a source, and say so under `changes:`.
