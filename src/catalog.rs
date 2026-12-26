@@ -13,6 +13,11 @@
 //! Each file has settings at the top and a description as its body. Lists only
 //! show the first paragraph of it, as plain text.
 //!
+//! Any of these can have a translation next to it, such as `module.de.md`. It
+//! only has texts: a title, a description, `planned:` with the titles of planned
+//! lessons, and `helps:`. `original:` is the version that was translated. When
+//! the original changes, the build warns about it, and names the new version.
+//!
 //! Module ids are unique across all subjects and should never change. If one
 //! has to, list the old one under `formerly:`. A module has one home; other
 //! topics list it as `- also: <id>`.
@@ -28,6 +33,9 @@
 //! It can therefore only use the standard library.
 
 use std::collections::{BTreeMap, BTreeSet};
+
+/// Languages that there can be translations for.
+pub const TRANSLATIONS: &[&str] = &["de"];
 
 #[derive(Default)]
 pub struct Catalog {
@@ -114,7 +122,7 @@ pub fn read(files: &[(&str, &str)]) -> (Catalog, Problems) {
     let mut catalog = Catalog::default();
     let mut problems = Problems::default();
     let mut topics = Vec::new();
-    for (path, text) in files {
+    for (path, text) in files.iter().filter(|(p, _)| translation(p).is_none()) {
         let parts: Vec<_> = path.trim_end_matches(".md").split('/').collect();
         let result = match parts[..] {
             ["modules", id, "module"] => module(id, text).map(|m| catalog.modules.push(m)),
@@ -145,6 +153,19 @@ pub fn read(files: &[(&str, &str)]) -> (Catalog, Problems) {
         catalog.check(files, &mut problems);
     }
     (catalog, problems)
+}
+
+/// For `a/b.de.md`, the original `a/b.md` and the language `de`.
+fn translation(path: &str) -> Option<(String, &str)> {
+    let name = path.rfind('/').map_or(0, |i| i + 1);
+    let (stem, language) = path[name..].trim_end_matches(".md").split_once('.')?;
+    Some((format!("{}{stem}.md", &path[..name]), language))
+}
+
+/// Short fingerprint of a text (FNV-1a), to notice when it changes.
+fn version(text: &str) -> String {
+    let hash = text.bytes().fold(0x811c_9dc5_u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193));
+    format!("{hash:08x}")
 }
 
 /// Settings at the top of a file, and the description below.
@@ -195,6 +216,15 @@ impl<'a> Source<'a> {
         inline.chain(field.items).map(|v| v.trim().to_owned()).collect()
     }
 
+    fn helps(&mut self) -> Result<Vec<(String, String)>, String> {
+        let items = self.fields.remove("helps").unwrap_or_default().items;
+        let split = |line: &str| {
+            let (id, why) = line.split_once(": ").ok_or(format!("should say how “{line}” helps"))?;
+            Ok((id.to_owned(), why.to_owned()))
+        };
+        items.into_iter().map(split).collect()
+    }
+
     /// The description, once all settings have been taken out.
     fn finish(self) -> Result<Text, String> {
         if let Some(key) = self.fields.keys().next() {
@@ -210,11 +240,6 @@ impl<'a> Source<'a> {
 
 fn module(id: &str, source: &str) -> Result<Module, String> {
     let mut source = Source::new(source)?;
-    let mut helps = Vec::new();
-    for line in source.fields.remove("helps").unwrap_or_default().items {
-        let (id, why) = line.split_once(": ").ok_or(format!("should say how “{line}” helps"))?;
-        helps.push((id.to_owned(), why.to_owned()));
-    }
     let lessons = source.list("lessons").into_iter().map(|l| match l.strip_prefix("planned: ") {
         Some(title) => Entry::Planned(title.to_owned()),
         None => Entry::Written(l),
@@ -224,7 +249,7 @@ fn module(id: &str, source: &str) -> Result<Module, String> {
         lessons: lessons.collect(),
         title: source.title()?,
         needs: source.list("needs"),
-        helps,
+        helps: source.helps()?,
         formerly: source.list("formerly"),
         about: source.finish()?,
     })
@@ -269,7 +294,76 @@ fn course(subject: &str, id: &str, source: &str) -> Result<Course, String> {
     })
 }
 
+/// Read a translated title and description.
+fn retitle(title: &mut String, about: &mut Text, mut source: Source) -> Result<(), String> {
+    source.fields.remove("original");
+    *title = source.title()?;
+    *about = source.finish()?;
+    Ok(())
+}
+
+impl Module {
+    fn translate(&mut self, source: &str) -> Result<(), String> {
+        let mut source = Source::new(source)?;
+        let helps = source.helps()?;
+        if !helps.iter().map(|h| &h.0).eq(self.helps.iter().map(|h| &h.0)) {
+            return Err("should have the same “helps” as the original".to_owned());
+        }
+        self.helps = helps;
+        let titles = source.list("planned");
+        let mut planned: Vec<_> = self.lessons.iter_mut().filter(|l| matches!(l, Entry::Planned(_))).collect();
+        if titles.len() != planned.len() {
+            return Err(format!("has {} planned lessons, but the original has {}", titles.len(), planned.len()));
+        }
+        for (entry, title) in planned.iter_mut().zip(titles) {
+            **entry = Entry::Planned(title);
+        }
+        retitle(&mut self.title, &mut self.about, source)
+    }
+}
+
 impl Catalog {
+    /// Use the translations into a language, where there are any.
+    pub fn translate(&mut self, files: &[(&str, &str)], language: &str) -> Vec<String> {
+        let mut errors = Vec::new();
+        for (path, text) in files {
+            let Some(stem) = path.strip_suffix(&format!(".{language}.md")) else { continue };
+            let parts: Vec<_> = stem.split('/').collect();
+            let result = Source::new(text).and_then(|source| {
+                match parts[..] {
+                    ["modules", id, "module"] => {
+                        if let Some(m) = self.modules.iter_mut().find(|m| m.id == id) {
+                            return m.translate(text);
+                        }
+                    }
+                    ["subjects", id, "subject"] => {
+                        if let Some(s) = self.subjects.iter_mut().find(|s| s.id == id) {
+                            return retitle(&mut s.title, &mut s.about, source);
+                        }
+                    }
+                    ["subjects", s, "topics", id] => {
+                        let subject = self.subjects.iter_mut().find(|o| o.id == s);
+                        if let Some(t) = subject.and_then(|s| s.topics.iter_mut().find(|t| t.id == id)) {
+                            return retitle(&mut t.title, &mut t.about, source);
+                        }
+                    }
+                    ["subjects", s, "courses", id] => {
+                        if let Some(c) = self.courses.iter_mut().find(|c| c.id == id && c.subject == s) {
+                            return retitle(&mut c.title, &mut c.about, source);
+                        }
+                    }
+                    // Lessons are read elsewhere.
+                    _ => {}
+                }
+                Ok(())
+            });
+            if let Err(e) = result {
+                errors.push(format!("{path}: {e}"));
+            }
+        }
+        errors
+    }
+
     fn find(&self, id: &str) -> Option<&Module> {
         self.modules.iter().find(|m| m.id == id)
     }
@@ -426,7 +520,22 @@ impl Catalog {
         }
 
         for (path, text) in files {
-            if let ["modules", module, file] = path.split('/').collect::<Vec<_>>()[..] {
+            if let Some((original, language)) = translation(path) {
+                if !TRANSLATIONS.contains(&language) {
+                    errors.push(format!("{path}: “{language}” isn't one of our languages"));
+                }
+                match files.iter().find(|(p, _)| *p == original) {
+                    None => errors.push(format!("{path}: there is no {original} to translate")),
+                    Some((_, original)) => {
+                        let now = version(original);
+                        if !text.lines().any(|l| l == format!("original: {now}")) {
+                            warnings.push(format!(
+                                "{path}: the original has changed. Update the translation, then set “original: {now}”"
+                            ));
+                        }
+                    }
+                }
+            } else if let ["modules", module, file] = path.split('/').collect::<Vec<_>>()[..] {
                 let id = file.trim_end_matches(".md");
                 let listed = |m: &Module| m.lessons.contains(&Entry::Written(id.to_owned()));
                 if id != "module" && !self.find(module).is_some_and(listed) {
@@ -603,6 +712,32 @@ mod tests {
         assert!(p.errors.is_empty());
         assert_eq!(p.warnings.len(), 1);
         assert!(p.warnings[0].contains("“a” is redundant, since “b” needs it"));
+    }
+
+    #[test]
+    fn checks_translations() {
+        let a = "---\ntitle: T\n---\nText";
+        let german = |head: &str| format!("---\ntitle: D\noriginal: {}\n{head}---\nText", version(a));
+        error(&[("a", "")], &[("modules/a/module.xx.md", &german(""))], "isn't one of our languages");
+        error(&[("a", "")], &[("modules/a/one.de.md", &german(""))], "no modules/a/one.md to translate");
+        assert!(problems(&[("a", "")], &[("modules/a/module.de.md", &german(""))]).warnings.is_empty());
+        let old = problems(&[("a", "")], &[("modules/a/module.de.md", "---\ntitle: D\noriginal: 123\n---\nText")]);
+        assert!(old.warnings[0].contains("the original has changed"), "{:?}", old.warnings);
+    }
+
+    #[test]
+    fn translates_texts_only() {
+        let files = [
+            ("modules/m/module.md", "---\ntitle: T\nhelps:\n  x: why\nlessons:\n  - one\n  - planned: Two\n---\nText"),
+            ("modules/m/module.de.md", "---\ntitle: D\nhelps:\n  x: warum\nplanned:\n  - Zwei\n---\nDeutsch"),
+        ];
+        let (mut catalog, _) = read(&files);
+        assert!(catalog.translate(&files, "de").is_empty());
+        let m = catalog.module("m");
+        assert_eq!((m.title.as_str(), m.about.summary.as_str(), m.helps[0].1.as_str()), ("D", "Deutsch", "warum"));
+        assert!(m.lessons == [Entry::Written("one".into()), Entry::Planned("Zwei".into())]);
+        let bad = [files[0], ("modules/m/module.de.md", "---\ntitle: D\nhelps:\n  x: warum\n---\nDeutsch")];
+        assert!(read(&bad).0.translate(&bad, "de")[0].contains("has 0 planned lessons"));
     }
 
     #[test]

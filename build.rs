@@ -26,7 +26,12 @@ fn main() {
     files.sort();
 
     let borrowed: Vec<_> = files.iter().map(|(p, t)| (p.as_str(), t.as_str())).collect();
-    let (_, mut problems) = catalog::read(&borrowed);
+    let (mut catalog, mut problems) = catalog::read(&borrowed);
+    if problems.errors.is_empty() {
+        for language in catalog::TRANSLATIONS {
+            problems.errors.extend(catalog.translate(&borrowed, language));
+        }
+    }
     for (path, text) in &borrowed {
         for link in text.split("](file:").skip(1) {
             let file = link.split(')').next().unwrap();

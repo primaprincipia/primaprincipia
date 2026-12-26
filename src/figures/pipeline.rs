@@ -5,6 +5,7 @@ use leptos::prelude::*;
 use super::{arrow, playback::Playback};
 use crate::{
     content::State,
+    language::{t, tf},
     pipeline::{LAST, LOG, Place, counted, ended, place},
 };
 
@@ -54,7 +55,7 @@ pub fn Pipeline(state: Signal<State>, live: bool) -> impl IntoView {
         <div class="terminal"><p class="command">{move || format!("cat app.log | grep {} | wc -l", word.get())}</p></div>
         <svg class="pipeline" viewBox="0 0 562 478" role="img" aria-label=move || {
             let (word, step) = (word.get(), step());
-            format!("{} lines read, {} with “{word}” counted", step.min(LOG.len()), counted(word, step))
+            tf("{} lines read, {} with “{}” counted", &[&step.min(LOG.len()), &counted(word, step), &word])
         }>
             <text class="label left" x="10" y="20">"app.log"</text>
             {(0..LOG.len()).map(|i| view! {
@@ -63,16 +64,16 @@ pub fn Pipeline(state: Signal<State>, live: bool) -> impl IntoView {
             {arrow("M214 52 H256", "page", || true)}
             {[74, 238].map(|y| view! {
                 <rect class="pipe" x="295" y=y width="230" height="120" />
-                <text class="label small" x="270" y=y + 65>"pipe"</text>
+                <text class="label small" x="270" y=y + 65>{t("pipe")}</text>
             })}
             {(0..LOG.len()).map(line).collect_view()}
             {program(0, 30.0, Signal::derive(|| "cat app.log".to_owned()))}
             {program(1, 194.0, Signal::derive(move || format!("grep {}", word.get())))}
             {program(2, 358.0, Signal::derive(|| "wc -l".to_owned()))}
-            <text class="label small left reveal" class:on=move || (0..LOG.len()).any(|i| at(i) == Place::Dropped) x="10" y="250">"not passed on"</text>
-            <text class="label small left" x="10" y="385">{move || format!("counted so far: {}", counted(word.get(), step()))}</text>
+            <text class="label small left reveal" class:on=move || (0..LOG.len()).any(|i| at(i) == Place::Dropped) x="10" y="250">{t("not passed on")}</text>
+            <text class="label small left" x="10" y="385">{move || tf("counted so far: {}", &[&counted(word.get(), step())])}</text>
             {arrow("M410 404 V432", "page", finished)}
-            <text class="label small left" x="10" y="460">"on the screen:"</text>
+            <text class="label small left" x="10" y="460">{t("on the screen:")}</text>
             <text class="result" x="410" y="460">{move || if finished() { counted(word.get(), step()).to_string() } else { String::new() }}</text>
         </svg>
         <div class="controls">
@@ -83,8 +84,8 @@ pub fn Pipeline(state: Signal<State>, live: bool) -> impl IntoView {
                 </button>
             })}
             <button class="quiet" disabled=finished
-                on:click=move |_| { let next = (playback.shown.get_untracked() + 1).min(LAST); playback.play(next, next, false) }>"Next step"</button>
-            <button class="quiet" on:click=move |_| playback.play(0, LAST, true)>"Replay"</button>
+                on:click=move |_| { let next = (playback.shown.get_untracked() + 1).min(LAST); playback.play(next, next, false) }>{t("Next step")}</button>
+            <button class="quiet" on:click=move |_| playback.play(0, LAST, true)>{t("Replay")}</button>
         </div>
     }
 }

@@ -4,6 +4,7 @@ use leptos::{ev, prelude::*};
 
 use crate::{
     content::{Answer, Lesson, Question},
+    language::t,
     progress::Progress,
 };
 
@@ -43,7 +44,7 @@ pub fn Quiz(lesson: &'static Lesson, go_to: Callback<usize>) -> impl IntoView {
 
     view! {
         <div class="quiz">
-            <h2>"Check your understanding"</h2>
+            <h2>{t("Check your understanding")}</h2>
             <ol>
                 {lesson.quiz.iter().zip(statuses).enumerate().map(|(i, (question, status))| view! {
                     <li><QuestionView index=i question=question status=status go_to=go_to /></li>
@@ -85,7 +86,7 @@ fn QuestionView(
             {match &question.answer {
                 Answer::Text(_) => view! {
                     <input type="text" aria-labelledby=label autocomplete="off" spellcheck="false"
-                        placeholder="Your answer" on:input=input readonly=right />
+                        placeholder=t("Your answer") on:input=input readonly=right />
                 }.into_any(),
                 Answer::Choice { options, .. } => view! {
                     <div class="options" role="radiogroup" aria-labelledby=label>
@@ -98,22 +99,22 @@ fn QuestionView(
                     </div>
                 }.into_any(),
             }}
-            <button type="submit" class:gone=right disabled=move || given.with(|g| g.trim().is_empty())>"Check"</button>
+            <button type="submit" class:gone=right disabled=move || given.with(|g| g.trim().is_empty())>{t("Check")}</button>
             <div class="feedback" aria-live="polite">
                 {move || match status.get() {
                     Status::Open => ().into_any(),
                     Status::Wrong => view! {
                         <div class="wrong">
-                            <b>"Not quite. "</b>
+                            <b>{t("Not quite.")} " "</b>
                             <span inner_html=question.hint.as_str()></span>
                             " "
                             <button type="button" class="link" on:click=move |_| go_to.run(question.see)>
-                                "Back to that part"
+                                {t("Back to that part")}
                             </button>
                         </div>
                     }.into_any(),
                     Status::Right => view! {
-                        <div class="right"><b>"Correct. "</b><span inner_html=question.why.as_str()></span></div>
+                        <div class="right"><b>{t("Correct.")} " "</b><span inner_html=question.why.as_str()></span></div>
                     }.into_any(),
                 }}
             </div>

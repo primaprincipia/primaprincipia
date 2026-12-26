@@ -52,7 +52,8 @@ input {
 .crumbs a { text-decoration: none; color: var(--soft); }
 .crumbs li:first-child a { color: var(--ink); }
 .crumbs a:hover { text-decoration: underline; }
-.layout { flex: none; }
+.layout { flex: none; margin-left: auto; }
+.language { flex: none; font: inherit; color: var(--soft); background: var(--bg); border: 0; min-height: 36px; cursor: pointer; }
 
 /* Lesson text */
 article { padding: 56px 24px 80px; }
@@ -239,6 +240,7 @@ button.link {
   border: 1px solid var(--faint); text-decoration: none;
 }
 .finish.done > a { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.note { margin: 0; padding: 10px 16px; background: var(--panel); border-radius: 5px; font-size: 15px; color: var(--soft); }
 .crumb { margin: 0 auto 6px; color: var(--soft); font-size: 15px; }
 
 /* Landing page, subjects, topics, courses and modules */

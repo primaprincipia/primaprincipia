@@ -9,6 +9,7 @@ use leptos_router::{
 use crate::{
     catalog::{Course, Entry, Module, Subject, Text, Topic},
     content::{CATALOG, lesson, markdown, written},
+    language::{LanguageChoice, t, tf},
     progress::Progress,
 };
 
@@ -25,7 +26,7 @@ pub fn Bar(#[prop(optional)] crumbs: Vec<Crumb>, #[prop(optional)] children: Opt
     let root = (NAME, "/".to_owned());
     view! {
         <header class="bar">
-            <nav aria-label="Breadcrumb">
+            <nav aria-label=t("Breadcrumb")>
                 <ol class="crumbs">
                     {std::iter::once(root).chain(crumbs).enumerate().map(|(i, (name, url))| view! {
                         <li>{if i == last {
@@ -37,6 +38,7 @@ pub fn Bar(#[prop(optional)] crumbs: Vec<Crumb>, #[prop(optional)] children: Opt
                 </ol>
             </nav>
             {children.map(|c| c())}
+            <LanguageChoice />
         </header>
     }
 }
@@ -54,8 +56,8 @@ pub fn crumbs_to(module: &'static Module) -> Vec<Crumb> {
 #[component]
 pub fn NotFound() -> impl IntoView {
     view! {
-        <Bar crumbs=vec![("Not found", String::new())] />
-        <main class="sheet"><h1>"This page doesn't exist"</h1> <p><A href="/">"Back to the start"</A></p></main>
+        <Bar crumbs=vec![(t("Not found"), String::new())] />
+        <main class="sheet"><h1>{t("This page doesn't exist")}</h1> <p><A href="/">{t("Back to the start")}</A></p></main>
     }
 }
 
@@ -71,9 +73,9 @@ fn tally(modules: Vec<&'static str>) -> impl Fn() -> String + Clone {
     move || {
         let all = modules.len();
         match modules.iter().filter(|m| progress.module(CATALOG.module(m))).count() {
-            0 if all == 1 => "1 module".to_owned(),
-            0 => format!("{all} modules"),
-            done => format!("{done} of {all} modules done"),
+            0 if all == 1 => t("1 module").to_owned(),
+            0 => tf("{} modules", &[&all]),
+            done => tf("{} of {} modules done", &[&done, &all]),
         }
     }
 }
@@ -88,8 +90,8 @@ pub fn Landing() -> impl IntoView {
         <Bar />
         <main class="sheet">
             <div class="intro">
-                <h1>"Start anywhere. Go as deep as you like."</h1>
-                <p>"Computing, electronics and mathematics from first principles, in small modules. Each module says what it builds on, so you can jump in where it suits you and fill in the gaps when you need them."</p>
+                <h1>{t("Start anywhere. Go as deep as you like.")}</h1>
+                <p>{t("Computing, electronics and mathematics from first principles, in small modules. Each module says what it builds on, so you can jump in where it suits you and fill in the gaps when you need them.")}</p>
             </div>
             <div class="subjects">
                 {CATALOG.subjects.iter().map(|s| view! {
@@ -105,8 +107,8 @@ pub fn Landing() -> impl IntoView {
                     </section>
                 }).collect_view()}
             </div>
-            <h2>"Courses"</h2>
-            <p class="soft">"Not sure where to start? A course picks modules that belong together, and puts them in order."</p>
+            <h2>{t("Courses")}</h2>
+            <p class="soft">{t("Not sure where to start? A course picks modules that belong together, and puts them in order.")}</p>
             <Courses courses=CATALOG.subjects.iter().flat_map(courses_of).collect() labelled=true />
         </main>
     }
@@ -126,9 +128,9 @@ pub fn SubjectPage() -> impl IntoView {
             <main class="sheet">
                 <div class="intro"><h1>{subject.title.as_str()}</h1> <Description text=&subject.about /></div>
                 {(!subject.courses.is_empty()).then(|| view! {
-                    <h2>"Courses"</h2>
+                    <h2>{t("Courses")}</h2>
                     <Courses courses=courses_of(subject) />
-                    <h2 class="more">"All topics"</h2>
+                    <h2 class="more">{t("All topics")}</h2>
                 })}
                 {subject.topics.iter().map(|t| view! {
                     <section class="topic">
@@ -236,25 +238,28 @@ fn CourseView(course: &'static Course) -> impl IntoView {
                 <Description text=&course.about />
                 <Meter modules=plan.required.clone() />
                 {move || match next() {
-                    Some(m) => Either::Left(view! {
-                        <A href=m.url() attr:class="action">
-                            {format!("{}: {}", if started() { "Continue" } else { "Start" }, m.title)}
-                        </A>
-                    }),
-                    None => Either::Right(view! { <p><b>"You have completed this course."</b></p> }),
+                    Some(m) => Either::Left(view! { <Action url=m.url() title=m.title.as_str() started=started() /> }),
+                    None => Either::Right(view! { <p><b>{t("You have completed this course.")}</b></p> }),
                 }}
             </div>
-            <h2>"Modules"</h2>
+            <h2>{t("Modules")}</h2>
             {added.then(|| view! {
-                <p class="soft">"The highlighted modules are what this course is about. The others prepare you for them, so skip any that you know."</p>
+                <p class="soft">{t("The highlighted modules are what this course is about. The others prepare you for them, so skip any that you know.")}</p>
             })}
             <Rows ids=ids(&plan.required) within=subject.id.as_str() numbered=true goals=goals />
             {(!plan.optional.is_empty()).then(|| view! {
-                <h2 class="more">"Optional"</h2>
+                <h2 class="more">{t("Optional")}</h2>
                 <Rows ids=ids(&plan.optional) within=subject.id.as_str() />
             })}
         </main>
     }
+}
+
+/// The link to what comes next.
+#[component]
+fn Action(url: String, title: &'static str, started: bool) -> impl IntoView {
+    let label = if started { tf("Continue: {}", &[&title]) } else { tf("Start: {}", &[&title]) };
+    view! { <A href=url attr:class="action">{label}</A> }
 }
 
 /// One segment per module, filled once it is done.
@@ -294,15 +299,15 @@ fn status(module: &'static Module) -> impl Fn() -> String {
         let finished = written(module).filter(|l| progress.lesson(l)).count();
         let missing = progress.missing(module);
         if progress.module(module) {
-            "Done".to_owned()
+            t("Done").to_owned()
         } else if finished > 0 {
-            format!("{finished} of {} lessons", module.lessons.len())
+            tf("{} of {} lessons", &[&finished, &module.lessons.len()])
         } else if !missing.is_empty() {
-            format!("After {}", missing.join(", "))
+            tf("After {}", &[&missing.join(", ")])
         } else if written(module).next().is_none() {
-            "Planned".to_owned()
+            t("Planned").to_owned()
         } else {
-            "Ready to start".to_owned()
+            t("Ready to start").to_owned()
         }
     }
 }
@@ -362,13 +367,9 @@ fn ModuleView(module: &'static Module) -> impl IntoView {
                 <h1>{module.title.as_str()}</h1>
                 <Description text=&module.about />
                 <p class="state">{status(module)}</p>
-                {move || next().map(|l| view! {
-                    <A href=l.url() attr:class="action">
-                        {format!("{}: {}", if started() { "Continue" } else { "Start" }, l.title)}
-                    </A>
-                })}
+                {move || next().map(|l| view! { <Action url=l.url() title=l.title.as_str() started=started() /> })}
 
-                <h2>"Lessons"</h2>
+                <h2>{t("Lessons")}</h2>
                 <ol class="lessons">
                     {module.lessons.iter().map(|entry| match entry {
                         Entry::Written(l) => {
@@ -376,18 +377,18 @@ fn ModuleView(module: &'static Module) -> impl IntoView {
                             Either::Left(view! {
                                 <li>
                                     <A href=l.url()>{l.title.as_str()}</A>
-                                    <span class="state">{move || if progress.lesson(l) { "✓ Done" } else { "" }}</span>
+                                    <span class="state">{move || if progress.lesson(l) { format!("✓ {}", t("Done")) } else { String::new() }}</span>
                                 </li>
                             })
                         }
                         Entry::Planned(title) => Either::Right(view! {
-                            <li class="soft">{title.as_str()}<span class="state">"Planned"</span></li>
+                            <li class="soft">{title.as_str()}<span class="state">{t("Planned")}</span></li>
                         }),
                     }).collect_view()}
                 </ol>
 
                 {(!module.helps.is_empty()).then(|| view! {
-                    <h2>"Not required, but helpful"</h2>
+                    <h2>{t("Not required, but helpful")}</h2>
                     <ul class="helps">
                         {module.helps.iter().map(|(id, why)| {
                             let m = CATALOG.module(id);
@@ -396,16 +397,16 @@ fn ModuleView(module: &'static Module) -> impl IntoView {
                     </ul>
                 })}
                 {(!courses.is_empty()).then(|| view! {
-                    <h2>"Part of these courses"</h2>
+                    <h2>{t("Part of these courses")}</h2>
                     <ul class="helps">
                         {courses.into_iter().map(|c| view! { <li><A href=c.url()>{c.title.as_str()}</A></li> }).collect_view()}
                     </ul>
                 })}
                 <button class="link soft" on:click=move |_| progress.set_known(module, !progress.known(module))>
-                    {move || if progress.known(module) { "I don't know this after all" } else { "I already know this" }}
+                    {move || if progress.known(module) { t("I don't know this after all") } else { t("I already know this") }}
                 </button>
             </div>
-            <aside aria-label="How this module connects to others"><Neighbours module=module /></aside>
+            <aside aria-label=t("How this module connects to others")><Neighbours module=module /></aside>
         </main>
     }
 }
@@ -456,13 +457,13 @@ fn Neighbours(module: &'static Module) -> impl IntoView {
         *y += 6;
         middles
     };
-    let help_at = group("Helpful", "help", helps, &mut y);
-    let need_at = group("Builds on", "", needs, &mut y);
+    let help_at = group(t("Helpful"), "help", helps, &mut y);
+    let need_at = group(t("Builds on"), "", needs, &mut y);
     y += if y == 0 { 2 } else { 14 };
     let main_y = y;
     let main = main_y + H / 2;
     y += H + 16;
-    let next_at = group("Leads to", "", next, &mut y);
+    let next_at = group(t("Leads to"), "", next, &mut y);
     let height = if next_at.is_empty() { main_y + H + 2 } else { y };
 
     // Brackets: what comes before enters on the left, what follows leaves on

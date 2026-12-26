@@ -19,7 +19,7 @@ const KEY: &str = "courses.progress";
 #[derive(Clone, Copy)]
 pub struct Progress(RwSignal<BTreeSet<String>>);
 
-fn storage() -> Option<web_sys::Storage> {
+pub fn storage() -> Option<web_sys::Storage> {
     window().local_storage().ok().flatten()
 }
 

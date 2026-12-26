@@ -16,7 +16,10 @@ pub use tlb::TRACE;
 
 use leptos::prelude::*;
 
-use crate::content::{Figure, Kind, State};
+use crate::{
+    content::{Figure, Kind, State},
+    language::tf,
+};
 
 /// Highest step a widget understands. Panics for unknown widgets.
 #[cfg(test)]
@@ -62,7 +65,7 @@ pub fn FigureView(
     view! {
         <figure>
             {body}
-            <figcaption><b>{format!("Figure {number}. ")}</b>{figure.caption.as_str()}</figcaption>
+            <figcaption><b>{tf("Figure {}.", &[&number])} " "</b>{figure.caption.as_str()}</figcaption>
         </figure>
     }
 }

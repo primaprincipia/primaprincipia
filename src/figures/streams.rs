@@ -1,9 +1,14 @@
 //! Where the standard streams of a program lead.
 
+use std::sync::LazyLock;
+
 use leptos::prelude::*;
 
 use super::{arrow, field};
-use crate::content::State;
+use crate::{
+    content::State,
+    language::{t, tf},
+};
 
 struct Setup {
     command: &'static str,
@@ -12,20 +17,20 @@ struct Setup {
     errors: &'static str,
 }
 
-const fn setup(command: &'static str, input: &'static str, output: &'static str, errors: &'static str) -> Setup {
+fn setup(command: &'static str, input: &'static str, output: &'static str, errors: &'static str) -> Setup {
     Setup { command, input, output, errors }
 }
 
-const SETUPS: [Setup; 5] = [
-    setup("grep error", "keyboard", "screen", "screen"),
-    setup("grep error < app.log", "app.log", "screen", "screen"),
-    setup("grep error < app.log > errors.txt", "app.log", "errors.txt", "screen"),
+static SETUPS: LazyLock<[Setup; 5]> = LazyLock::new(|| [
+    setup("grep error", t("keyboard"), t("screen"), t("screen")),
+    setup("grep error < app.log", "app.log", t("screen"), t("screen")),
+    setup("grep error < app.log > errors.txt", "app.log", "errors.txt", t("screen")),
     setup("grep error < app.log > errors.txt 2> problems.txt", "app.log", "errors.txt", "problems.txt"),
     setup("grep error < app.log > all.txt 2>&1", "app.log", "all.txt", "all.txt"),
-];
+]);
 
 #[cfg(test)]
-pub const LAST: usize = SETUPS.len() - 1;
+pub const LAST: usize = 4;
 
 #[component]
 pub fn Streams(state: Signal<State>) -> impl IntoView {
@@ -43,7 +48,7 @@ pub fn Streams(state: Signal<State>) -> impl IntoView {
         <div class="terminal"><p class="command">{move || now().command}</p></div>
         <svg class="streams" viewBox="0 0 560 250" role="img" aria-label=move || {
             let s = now();
-            format!("Input from {}, output to {}, errors to {}", s.input, s.output, s.errors)
+            tf("Input from {}, output to {}, errors to {}", &[&s.input, &s.output, &s.errors])
         }>
             <g class="field"><rect x="0" y="103" width="120" height="44" /><text x="60" y="130">{move || now().input}</text></g>
             {field((220.0, 65.0, 100.0, 120.0), "grep", "", || false)}
@@ -55,9 +60,9 @@ pub fn Streams(state: Signal<State>) -> impl IntoView {
             {target(103.0, |s| s.output, |joined| joined)}
             {target(35.0, |s| s.output, |joined| !joined)}
             {target(171.0, |s| s.errors, |joined| !joined)}
-            <text class="label small" x="170" y="112">"0: input"</text>
-            <text class="label small" x=label_x y=move || if joined() { 88 } else { 56 }>"1: output"</text>
-            <text class="label small" x=label_x y=move || if joined() { 172 } else { 208 }>"2: errors"</text>
+            <text class="label small" x="170" y="112">{t("0: input")}</text>
+            <text class="label small" x=label_x y=move || if joined() { 88 } else { 56 }>{t("1: output")}</text>
+            <text class="label small" x=label_x y=move || if joined() { 172 } else { 208 }>{t("2: errors")}</text>
         </svg>
     }
 }

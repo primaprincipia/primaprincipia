@@ -7,8 +7,10 @@ use leptos::{ev, html, prelude::*};
 use leptos_router::{components::A, hooks::use_params_map};
 
 use crate::{
+    catalog::Entry,
     content::{CATALOG, Lesson, Passage, State, lesson as find_lesson, written},
     figures::{FigureView, Markers},
+    language::{LANGUAGE, t, tf},
     pages::{Bar, NotFound, crumbs_to},
     progress::Progress,
     quiz::Quiz,
@@ -84,7 +86,8 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
         }
     });
     let module = CATALOG.module(lesson.module);
-    let position = written(module).position(|l| l.id == lesson.id).map_or(0, |i| i + 1);
+    let this = Entry::Written(lesson.id.to_owned());
+    let position = module.lessons.iter().position(|l| *l == this).map_or(0, |i| i + 1);
 
     let mut crumbs = crumbs_to(module);
     crumbs.push((&lesson.title, lesson.url()));
@@ -116,26 +119,29 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
     view! {
         <Markers />
         <Bar crumbs=crumbs>
-            <nav aria-label="Figures" class="layout">
-                <button aria-pressed=move || beside.get().to_string() on:click=move |_| beside.set(true)>"Figures beside text"</button>
-                <button aria-pressed=move || (!beside.get()).to_string() on:click=move |_| beside.set(false)>"In text"</button>
+            <nav aria-label=t("Figures") class="layout">
+                <button aria-pressed=move || beside.get().to_string() on:click=move |_| beside.set(true)>{t("Figures beside text")}</button>
+                <button aria-pressed=move || (!beside.get()).to_string() on:click=move |_| beside.set(false)>{t("In text")}</button>
             </nav>
         </Bar>
         <main class="lesson" class:beside=move || beside.get()>
-            <article>
-                <p class="crumb">{format!("Lesson {position} of {}", module.lessons.len())}</p>
+            <article lang=lesson.language>
+                <p class="crumb">{tf("Lesson {} of {}", &[&position, &module.lessons.len()])}</p>
                 <h1>{lesson.title.as_str()}</h1>
+                {(lesson.language != LANGUAGE.code).then(|| view! {
+                    <p class="note" lang=LANGUAGE.code>{t("This lesson hasn't been translated yet, so you see the original.")}</p>
+                })}
                 {lesson.passages.iter().enumerate().map(passage).collect_view()}
                 <Quiz lesson=lesson go_to=go_to />
                 <Finish lesson=lesson />
                 <footer>
                     {lesson.source.as_ref().map(|(name, url, changes)| view! {
-                        <p>"Adapted from " <a href=url.as_str()>{name.as_str()}</a> ". " {changes.as_str()}</p>
+                        <p>{t("Adapted from")} " " <a href=url.as_str()>{name.as_str()}</a> ". " {changes.as_str()}</p>
                     })}
-                    <p>"This lesson is licensed under " <a href=lesson.license_url.as_str()>{lesson.license.as_str()}</a> "."</p>
+                    <p>{t("This lesson is licensed under")} " " <a href=lesson.license_url.as_str()>{lesson.license.as_str()}</a> "."</p>
                 </footer>
             </article>
-            <aside aria-label="Figure for the current passage">
+            <aside aria-label=t("Figure for the current passage")>
                 {lesson.figures.iter().enumerate().map(panel).collect_view()}
             </aside>
         </main>
@@ -151,17 +157,17 @@ fn Finish(lesson: &'static Lesson) -> impl IntoView {
     view! {
         <div class="finish" class:done=done>
             <p aria-live="polite">
-                {move || if done() { "✓ You have finished this lesson." } else { "Answer all questions to finish this lesson." }}
+                {move || if done() { format!("✓ {}", t("You have finished this lesson.")) } else { t("Answer all questions to finish this lesson.").to_owned() }}
                 " "
                 <button class="link" on:click=move |_| progress.set_lesson(lesson, !progress.lesson(lesson))>
-                    {move || if done() { "Mark as not done" } else { "Mark as done without the quiz" }}
+                    {move || if done() { t("Mark as not done") } else { t("Mark as done without the quiz") }}
                 </button>
             </p>
             {match next {
-                Some(l) => view! { <A href=l.url()>{format!("Next: {}", l.title)}</A> }.into_any(),
+                Some(l) => view! { <A href=l.url()>{tf("Next: {}", &[&l.title])}</A> }.into_any(),
                 None => {
                     let module = CATALOG.module(lesson.module);
-                    view! { <A href=module.url()>{format!("Back to {}", module.title)}</A> }.into_any()
+                    view! { <A href=module.url()>{tf("Back to {}", &[&module.title])}</A> }.into_any()
                 },
             }}
         </div>

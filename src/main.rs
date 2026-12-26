@@ -1,6 +1,7 @@
 mod catalog;
 mod content;
 mod figures;
+mod language;
 mod lesson;
 mod machine;
 mod pages;
@@ -35,5 +36,6 @@ fn App() -> impl IntoView {
 
 fn main() {
     console_error_panic_hook::set_once();
+    language::announce();
     mount_to_body(App);
 }

@@ -12,28 +12,49 @@
 //! Links look like `[text](lesson:module/lesson)` or `[text](module:id)`, and
 //! `[text](file:module/name)` for downloads from `content/files`.
 //!
+//! A translation, such as `pipes.de.md`, has the same figures, passages and
+//! questions in the same order. Anything it leaves out is taken from the
+//! original: usually all code, terminals and widgets, and the licence.
+//!
 //! In practical lessons, quotes (`> `) are what the reader should do.
 
 use std::sync::LazyLock;
 
 use pulldown_cmark::{Options, Parser, html};
 
-use crate::catalog::{self, Catalog, Entry, Module};
+use crate::{
+    catalog::{self, Catalog, Entry, Module},
+    language::LANGUAGE,
+};
 
 /// All files in `content`, as (path, text). The build script has checked them.
 static FILES: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/content.rs"));
 
-pub static CATALOG: LazyLock<Catalog> = LazyLock::new(|| catalog::read(FILES).0);
+pub static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
+    let (mut catalog, _) = catalog::read(FILES);
+    catalog.translate(FILES, LANGUAGE.code);
+    catalog
+});
 
 pub static LESSONS: LazyLock<Vec<Lesson>> = LazyLock::new(|| {
     FILES
         .iter()
         .filter_map(|(path, source)| {
             let (module, id) = path.strip_prefix("modules/")?.strip_suffix(".md")?.split_once('/')?;
-            (id != "module").then(|| parse(module, id, source))
+            // Skip descriptions of modules, and translations.
+            (id != "module" && !id.contains('.')).then(|| translated(module, id, source, LANGUAGE.code))
         })
         .collect()
 });
+
+fn translated(module: &'static str, id: &'static str, source: &str, language: &'static str) -> Lesson {
+    let original = parse(module, id, source, None);
+    let path = format!("modules/{module}/{id}.{language}.md");
+    match FILES.iter().find(|(p, _)| *p == path) {
+        Some((_, source)) => Lesson { language, ..parse(module, id, source, Some(&original)) },
+        None => original,
+    }
+}
 
 pub fn lesson(module: &str, id: &str) -> Option<&'static Lesson> {
     LESSONS.iter().find(|l| l.module == module && l.id == id)
@@ -50,6 +71,8 @@ pub fn written(module: &Module) -> impl Iterator<Item = &'static Lesson> {
 pub struct Lesson {
     pub module: &'static str,
     pub id: &'static str,
+    /// The original if there is no translation.
+    pub language: &'static str,
     pub title: String,
     pub license: String,
     pub license_url: String,
@@ -91,6 +114,7 @@ pub struct Figure {
     pub kind: Kind,
 }
 
+#[derive(Clone)]
 pub enum Kind {
     Code(Language, Vec<String>),
     Table(String),
@@ -105,6 +129,7 @@ pub enum Language {
 }
 
 /// A command in a terminal, and the lines it prints.
+#[derive(Clone)]
 pub struct Command {
     pub input: String,
     pub output: Vec<String>,
@@ -205,7 +230,7 @@ fn session<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<Command> {
     commands
 }
 
-fn figure(id: &str, body: &str) -> Figure {
+fn figure(id: &str, body: &str, original: Option<&Lesson>) -> Figure {
     let field = |name: &str| {
         body.lines().find_map(|l| l.strip_prefix(name)).map(|v| v.trim().to_owned())
     };
@@ -222,6 +247,9 @@ fn figure(id: &str, body: &str) -> Figure {
             "console" => Kind::Terminal(session(lines)),
             _ => panic!("unknown language {language}"),
         }
+    } else if let Some(original) = original.filter(|_| !body.contains("\n|")) {
+        let figure = original.figures.iter().find(|f| f.id == id);
+        figure.unwrap_or_else(|| panic!("no figure {id} in the original")).kind.clone()
     } else {
         let table: String =
             body.lines().filter(|l| l.starts_with('|')).map(|l| format!("{l}\n")).collect();
@@ -268,7 +296,7 @@ fn question(body: &str, passages: &[(Passage, String)]) -> Question {
     }
 }
 
-fn parse(module: &'static str, id: &'static str, source: &str) -> Lesson {
+fn parse(module: &'static str, id: &'static str, source: &str, original: Option<&Lesson>) -> Lesson {
     let (_, rest) = source.split_once("---\n").expect("front matter");
     let (meta, body) = rest.split_once("\n---\n").expect("front matter end");
     let meta = |key: &str| {
@@ -285,7 +313,7 @@ fn parse(module: &'static str, id: &'static str, source: &str) -> Lesson {
     while let Some(line) = lines.next() {
         if let Some(id) = line.strip_prefix("::: figure ") {
             let body: Vec<_> = lines.by_ref().take_while(|l| *l != ":::").collect();
-            figures.push(figure(id.trim(), &body.join("\n")));
+            figures.push(figure(id.trim(), &body.join("\n"), original));
         } else if let Some(show) = line.strip_prefix("::: show ") {
             let (id, args) = show.split_once(' ').unwrap_or((show, ""));
             let figure = figures.iter().position(|f| f.id == id);
@@ -308,12 +336,16 @@ fn parse(module: &'static str, id: &'static str, source: &str) -> Lesson {
     Lesson {
         module,
         id,
+        language: "en",
         title: meta("title").expect("title"),
-        license: meta("license").expect("license"),
-        license_url: meta("license_url").expect("license_url"),
-        source: meta("source").map(|name| {
-            (name, meta("source_url").expect("source_url"), meta("changes").expect("changes"))
-        }),
+        license: meta("license").or(original.map(|o| o.license.clone())).expect("license"),
+        license_url: meta("license_url").or(original.map(|o| o.license_url.clone())).expect("license_url"),
+        source: match original.and_then(|o| o.source.clone()) {
+            Some((name, url, changes)) => Some((name, url, meta("changes").unwrap_or(changes))),
+            None => meta("source").map(|name| {
+                (name, meta("source_url").expect("source_url"), meta("changes").expect("changes"))
+            }),
+        },
         figures,
         passages: passages
             .into_iter()
@@ -348,6 +380,27 @@ mod tests {
                     ),
                     Kind::Table(html) => assert!(html.contains("<table>")),
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn translations_match_their_originals() {
+        for original in LESSONS.iter() {
+            for language in catalog::TRANSLATIONS {
+                let path = format!("modules/{}/{}.md", original.module, original.id);
+                let source = FILES.iter().find(|(p, _)| *p == path).unwrap().1;
+                let new = translated(original.module, original.id, source, language);
+                let key = format!("{} ({language})", original.key());
+                let ids = |l: &Lesson| l.figures.iter().map(|f| f.id.clone()).collect::<Vec<_>>();
+                assert_eq!(ids(original), ids(&new), "{key}");
+                let shows = |l: &Lesson| l.passages.iter().map(|p| (p.figure, p.state.clone())).collect::<Vec<_>>();
+                assert_eq!(shows(original), shows(&new), "{key}");
+                let answers = |l: &Lesson| l.quiz.iter().map(|q| match &q.answer {
+                    Answer::Text(a) => (q.see, a.clone(), 0),
+                    Answer::Choice { options, right } => (q.see, right.to_string(), options.len()),
+                }).collect::<Vec<_>>();
+                assert_eq!(answers(original), answers(&new), "{key}");
             }
         }
     }

@@ -10,6 +10,9 @@ Three modules with lessons, and placeholders for others. Needs
   lessons.
 - `content/files/<module>/`: files that lessons offer for download.
 - `content/subjects/<id>/`: a subject, with its topics and its courses.
+- `content/**/*.de.md`: translations, next to their originals.
+- `content/interface.de.txt`: translations of all texts in the Rust code.
+- `src/language.rs`: chooses the language. Use `t("…")` for texts in the code.
 - `src/catalog.rs`: reads and checks all of that. The rules are described at
   the top.
 - `src/content.rs`: reads them. The syntax for figures and quizzes is described
@@ -69,6 +72,19 @@ out the structure.
   produces a list of snapshots, and CSS transitions animate between them. There
   is no animation library.
 - Small screens have to be readable, but aren't the focus.
+
+### Languages
+
+- English is the original. A missing translation falls back to it, so a
+  language can grow lesson by lesson.
+- The language isn't part of the URL, so that everyone sees a shared link in
+  their own language. It comes from the reader's choice, or else the browser.
+- Translations only contain texts. Ids, code, terminals and drawings come from
+  the original, so they can't drift apart.
+- Each translation records the version of the original it was made from, and
+  the build warns when the original has changed.
+- German says "du". Technical terms are introduced with both names, for example
+  "Standardausgabe (*standard output*)". Commands and code stay in English.
 
 ### Technology
 
