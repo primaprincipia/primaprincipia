@@ -5,6 +5,8 @@ Three modules with lessons, and placeholders for others. Needs
 
     just serve   # or: trunk serve --open
     just test    # or: cargo test
+    just setup   # once, installs Python packages and browsers for the checks
+    just check   # everything that CI runs, `just check firefox` for one browser
 
 - `content/modules/<id>/`: one folder per module, with a `module.md` and its
   lessons.
@@ -12,6 +14,9 @@ Three modules with lessons, and placeholders for others. Needs
 - `content/subjects/<id>/`: a subject, with its topics and its courses.
 - `content/**/*.de.md`: translations, next to their originals.
 - `content/interface.de.txt`: translations of all texts in the Rust code.
+- `checks/`: opens the built site in real browsers, and runs the code from the
+  lessons. New lessons are picked up automatically, but their quizzes and
+  figures need their own checks.
 - `src/language.rs`: chooses the language. Use `t("…")` for texts in the code.
 - `src/catalog.rs`: reads and checks all of that. The rules are described at
   the top.
