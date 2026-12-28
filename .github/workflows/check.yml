@@ -89,3 +89,32 @@ jobs:
       - run: chmod +x target/release/backend
       - run: podman build --tag primaprincipia .
       - run: checks/image.sh primaprincipia
+      - if: github.ref == 'refs/heads/main'
+        run: podman save --output image.tar primaprincipia
+      - uses: actions/upload-artifact@v7
+        if: github.ref == 'refs/heads/main'
+        with:
+          name: image
+          path: image.tar
+          retention-days: 1
+
+  # Pushes the very image that was checked, once everything has passed.
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: [test, browser, image]
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: image
+      - run: podman load --input image.tar
+      - run: podman login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+        env:
+          TOKEN: ${{ github.token }}
+      - run: |
+          podman push primaprincipia "docker://$IMAGE:$GITHUB_SHA"
+          podman push primaprincipia "docker://$IMAGE:latest"
