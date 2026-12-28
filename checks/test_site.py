@@ -209,6 +209,12 @@ def test_icons(visit, icon):
     assert response.headers["content-type"].startswith("image/")
 
 
+@pytest.mark.parametrize("path", ["/de", "/de/nope", lesson_path("cs-shell/pipes", "de")])
+def test_prototype(visit, path):
+    page = visit(path, status=404 if "nope" in path else 200)
+    expect(page.locator(".prototype")).to_contain_text("ein Prototyp")
+
+
 @pytest.mark.parametrize("language", ["en", "de"])
 def test_landing(visit, language):
     page = visit(f"/{language}")

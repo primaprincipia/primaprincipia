@@ -1,5 +1,6 @@
 Language = Sprache
 Breadcrumb = Navigationspfad
+This site is a prototype. Much is still missing, and some of it may be wrong. = Diese Website ist ein Prototyp. Vieles fehlt noch, und manches kann falsch sein.
 Not found = Nicht gefunden
 This page doesn't exist = Diese Seite gibt es nicht
 Back to the start = Zurück zum Anfang

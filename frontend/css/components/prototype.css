@@ -1,0 +1,22 @@
+/* The strip above the header, which says that the site isn't finished. It
+   scrolls away, because figures rely on the height of the header. */
+
+@layer components {
+  .prototype {
+    margin: 0;
+    padding: 6px var(--space-xl);
+    background: var(--panel);
+    color: var(--text-soft);
+    font-size: var(--size-s);
+    text-align: center;
+    text-wrap: balance;
+
+    @media (max-width: 859px) {
+      padding: 6px var(--space-l);
+    }
+
+    @media print {
+      display: none;
+    }
+  }
+}

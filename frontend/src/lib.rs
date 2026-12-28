@@ -60,6 +60,7 @@ pub fn App() -> impl IntoView {
     provide_context(lesson::Beside(RwSignal::new(true)));
     provide_context(progress::Progress::new());
     view! {
+        <pages::Prototype />
         <Router>
             <Routes fallback=pages::NotFound>
                 <ParentRoute path=StaticSegment(language().code) view=Outlet>

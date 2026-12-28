@@ -21,6 +21,12 @@ const REPOSITORY: &str = "https://github.com/primaprincipia/primaprincipia";
 /// Within the page rather than a file of its own, so that CSS can colour it.
 const LOGO: &str = include_str!("../assets/logo.svg");
 
+/// Says on every page that the site isn't finished.
+#[component]
+pub fn Prototype() -> impl IntoView {
+    view! { <p class="prototype" role="note">{t("This site is a prototype. Much is still missing, and some of it may be wrong.")}</p> }
+}
+
 type Crumb = (&'static str, String);
 
 /// Header with the way back up. Also names the browser tab after the page.

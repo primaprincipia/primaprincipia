@@ -63,6 +63,7 @@ pub fn router(options: LeptosOptions) -> Router {
         // Everything else is a file, a page, or missing.
         .fallback_service(files.fallback(get(page)))
         .layer(middleware::from_fn(cache))
+        .layer(middleware::map_response(unlisted))
         .layer(CompressionLayer::new())
         .layer(TraceLayer::new_for_http().on_response(DefaultOnResponse::new().level(Level::INFO)))
 }
@@ -132,6 +133,14 @@ async fn cache(request: Request, next: Next) -> Response {
     response
 }
 
+/// Asks search engines not to list anything while the site is a prototype. They
+/// have to be able to read this, so no robots.txt should keep them out.
+async fn unlisted(mut response: Response) -> Response {
+    let value = HeaderValue::from_static("noindex");
+    response.headers_mut().insert("x-robots-tag", value);
+    response
+}
+
 #[cfg(test)]
 mod tests {
     use axum::{body::Body, http::Request};
@@ -184,6 +193,14 @@ mod tests {
         )
         .await;
         assert_eq!(one, text(other).await);
+    }
+
+    #[tokio::test]
+    async fn search_engines_list_nothing() {
+        for path in ["/", "/en", "/en/nope", "/files/cs-shell/server.log"] {
+            let response = get(path, &[]).await;
+            assert_eq!(header(&response, "x-robots-tag"), "noindex", "{path}");
+        }
     }
 
     #[tokio::test]
