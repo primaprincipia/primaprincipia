@@ -30,6 +30,8 @@ Three modules with lessons, and placeholders for others. Needs
   - `pages.rs`: landing page, subjects, topics, courses and modules.
   - `progress.rs`: finished lessons, stored in the browser for now.
 - `frontend/css/`: the styles, see below. `index.html` lists the files.
+- `frontend/assets/`: icons, and the logo in the header, which CSS colours.
+- `logo/`: the original logo files, in all variants.
 
 Text should make sense with figures in either place, so it never refers to "the
 right".

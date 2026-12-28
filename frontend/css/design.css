@@ -33,6 +33,11 @@
   --contrast: light-dark(#875800, #e2b661);
   --contrast-fill: light-dark(#f7eace, #41351c);
 
+  /* The logo */
+  --logo-inner: #f04e1a;
+  --logo-middle: light-dark(#2b8c8c, #7cc4bf);
+  --logo-outer: light-dark(#0e3b43, #ffffff);
+
   --serif: Charter, "Iowan Old Style", "Source Serif 4", Georgia, serif;
   --sans: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;

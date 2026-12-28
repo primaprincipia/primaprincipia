@@ -49,10 +49,10 @@ def test_browsing(home):
     follow(home, "Boolean algebra")
     assert path(home) == "/module/boolean-algebra"
     crumbs = home.locator(".crumbs")
-    expect(crumbs).to_have_text("Prima PrincipiaMathematicsLogicBoolean algebra")
+    expect(crumbs).to_have_text("MathematicsLogicBoolean algebra")
     home.locator(".node").filter(has_text="Logic gates").dispatch_event("click")
     heading(home, "Logic gates")
-    crumbs.locator("a").first.click()
+    crumbs.get_by_role("link", name="Prima Principia").click()
     heading(home, START)
 
 
@@ -136,3 +136,18 @@ def test_missing_page(visit, missing):
 )
 def test_phone(visit, page, language):
     assert too_wide(visit(page, phone=True, languages=(language,))) <= 0
+
+
+@pytest.mark.parametrize(
+    "icon",
+    [
+        "favicon.ico",
+        "favicon.svg",
+        "apple-touch-icon.png",
+        "icon-192.png",
+        "icon-512.png",
+    ],
+)
+def test_icons(visit, icon):
+    response = visit("/").request.get(f"/{icon}")
+    assert response.headers["content-type"].startswith("image/")

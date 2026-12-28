@@ -41,10 +41,9 @@
         align-items: center;
         overflow: hidden;
 
-        /* The name of the site */
+        /* The logo */
         &:first-child {
           flex: none;
-          font-weight: 600;
         }
 
         & + li::before {
@@ -54,7 +53,7 @@
         }
 
         @media (max-width: 859px) {
-          /* Only the name of the site, the way up and the page itself */
+          /* Only the logo, the way up and the page itself */
           &:not(:first-child):not(:nth-last-child(-n+2)) {
             display: none;
           }
@@ -76,8 +75,41 @@
         }
       }
 
-      li:first-child a {
-        color: var(--text);
+      .home {
+        display: block;
+        padding: 0;
+      }
+    }
+
+    .logo {
+      display: block;
+      width: auto;
+      /* The capitals are as large as those of the breadcrumbs. At this height,
+         the edges of the symbol also fall on whole pixels. */
+      height: 17px;
+      /* For the descender of the "p" */
+      overflow: visible;
+
+      /* Only the symbol, which is the square at the left end */
+      @media (max-width: 599px) {
+        width: 24px;
+        height: 24px;
+
+        .name {
+          display: none;
+        }
+      }
+
+      .inner {
+        fill: var(--logo-inner);
+      }
+
+      .middle {
+        fill: var(--logo-middle);
+      }
+
+      .outer, .name {
+        fill: var(--logo-outer);
       }
     }
 

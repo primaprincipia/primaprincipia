@@ -15,6 +15,9 @@ use crate::{
 
 const NAME: &str = "Prima Principia";
 
+/// Within the page rather than a file of its own, so that CSS can colour it.
+const LOGO: &str = include_str!("../assets/logo.svg");
+
 type Crumb = (&'static str, String);
 
 /// Header with the way back up. Also names the browser tab after the page.
@@ -29,15 +32,19 @@ pub fn Bar(
     document().set_title(&title);
     let last = crumbs.len();
     let root = (NAME, "/".to_owned());
+    let label = |i, name: &'static str| match i {
+        0 => Either::Left(view! { <span class="home" inner_html=LOGO></span> }),
+        _ => Either::Right(name),
+    };
     view! {
         <header class="bar">
             <nav aria-label=t("Breadcrumb")>
                 <ol class="crumbs">
                     {std::iter::once(root).chain(crumbs).enumerate().map(|(i, (name, url))| view! {
                         <li>{if i == last {
-                            Either::Left(view! { <span aria-current="page">{name}</span> })
+                            Either::Left(view! { <span aria-current="page">{label(i, name)}</span> })
                         } else {
-                            Either::Right(view! { <A href=url>{name}</A> })
+                            Either::Right(view! { <A href=url>{label(i, name)}</A> })
                         }}</li>
                     }).collect_view()}
                 </ol>
