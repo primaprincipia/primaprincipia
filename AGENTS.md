@@ -21,7 +21,7 @@ Three modules with lessons, and placeholders for others. Needs
   `catalog.rs` reads and checks the content. The rules are described at the top.
 - `frontend/`: the site. `build.rs` checks the content and embeds it, and
   `downloads.sh` copies the files that lessons offer. In `src/`:
-  - `language.rs`: chooses the language. Use `t("…")` for texts in the code.
+  - `language.rs`: the language of the page. Use `t("…")` for texts in the code.
   - `content.rs`: reads lessons. The syntax for figures and quizzes is described
     at the top.
   - `lesson.rs`: lesson page. Figures sit beside the text, or within it on small
@@ -90,8 +90,9 @@ out the structure.
 
 - English is the original. A missing translation falls back to it, so a
   language can grow lesson by lesson.
-- The language isn't part of the URL, so that everyone sees a shared link in
-  their own language. It comes from the reader's choice, or else the browser.
+- Every path starts with the language, so that one address always shows the same
+  page. Only `/` has none, and leads to the reader's own language: their choice,
+  or else that of the browser.
 - Translations only contain texts. Ids, code, terminals and drawings come from
   the original, so they can't drift apart.
 - Each translation records the version of the original it was made from, and
@@ -105,12 +106,14 @@ out the structure.
   one needs no Rust unless it needs a new kind of figure.
 - Progress is stored in the browser for now, and only `progress.rs` knows about
   that. Later there will be accounts, with progress stored on a server.
-- URLs follow the folders: `/<subject>`, `/<subject>/<topic>`,
-  `/<subject>/<topic>/<module>`, `/<subject>/<topic>/<module>/<lesson>` and
-  `/<subject>/courses/<course>`. `/login`, `/profile` and `/settings` are meant
-  for accounts.
-- `/module/<id>` and `/module/<id>/<lesson>` lead to the current path. Use them
-  for links that have to last, such as in emails.
+- URLs follow the folders: `/en/<subject>`, `/en/<subject>/<topic>`,
+  `/en/<subject>/<topic>/<module>`,
+  `/en/<subject>/<topic>/<module>/<lesson>` and
+  `/en/<subject>/courses/<course>`. `/en/login`, `/en/profile` and
+  `/en/settings` are meant for accounts.
+- `/en/module/<id>` and `/en/module/<id>/<lesson>` lead to the current path. Use
+  them for links that have to last, such as in emails.
+- Downloads are at `/files/<id>/<file>`, without a language.
 
 ### Styles
 

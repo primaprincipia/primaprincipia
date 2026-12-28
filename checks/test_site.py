@@ -34,20 +34,20 @@ def path(page):
 def test_browsing(home):
     assert too_wide(home) <= 0
     follow(home, "Mathematics")
-    assert path(home) == "/mathematics"
+    assert path(home) == "/en/mathematics"
     expect(home).to_have_title(re.compile("Mathematics"))
     home.go_back()
     heading(home, START)
 
     follow(home, "Computer Science")
     follow(home, "Data representation")
-    assert path(home) == "/computer-science/data-representation"
+    assert path(home) == "/en/computer-science/data-representation"
     # Only modules of another subject say which one.
     expect(row(home, "Boolean algebra")).to_contain_text("Mathematics")
     expect(row(home, "Numbers and text")).not_to_contain_text("Computer Science")
 
     follow(home, "Boolean algebra")
-    assert path(home) == "/mathematics/logic/boolean-algebra"
+    assert path(home) == "/en/mathematics/logic/boolean-algebra"
     crumbs = home.locator(".crumbs")
     expect(crumbs).to_have_text("MathematicsLogicBoolean algebra")
     home.locator(".node").filter(has_text="Logic gates").dispatch_event("click")
@@ -58,7 +58,7 @@ def test_browsing(home):
 
 def test_course(home):
     follow(home, "How computers work")
-    assert path(home) == "/computer-science/courses/how-computers-work"
+    assert path(home) == "/en/computer-science/courses/how-computers-work"
     names = home.locator(".row b").all_text_contents()
     order = [names.index(n) for n in ("Pointers", "Virtual memory", "Caches")]
     assert order == sorted(order)
@@ -101,10 +101,10 @@ def test_link_between_lessons(visit):
 @pytest.mark.parametrize(
     "link, to",
     [
-        ("/module/cs-shell", module_path("cs-shell")),
-        ("/module/cs-shell/pipes", lesson_path("cs-shell/pipes")),
+        ("/en/module/cs-shell", module_path("cs-shell")),
+        ("/en/module/cs-shell/pipes", lesson_path("cs-shell/pipes")),
         # Former ids keep working.
-        ("/module/shell/pipes", lesson_path("cs-shell/pipes")),
+        ("/en/module/shell/pipes", lesson_path("cs-shell/pipes")),
     ],
 )
 def test_permalink(visit, link, to):
@@ -131,13 +131,16 @@ def test_download(visit):
     "missing",
     [
         "/nope",
-        "/mathematics/nope",
-        "/mathematics/courses/how-computers-work",
-        "/mathematics/logic/nope",
-        "/computer-science/operating-systems/virtual-memory/nope",
-        "/computer-science/operating-systems/virtual-memory/tlb/nope",
-        "/module/nope",
-        "/module/cs-virtual-memory/nope",
+        "/mathematics",
+        "/xx/mathematics",
+        "/en/nope",
+        "/en/mathematics/nope",
+        "/en/mathematics/courses/how-computers-work",
+        "/en/mathematics/logic/nope",
+        "/en/computer-science/operating-systems/virtual-memory/nope",
+        "/en/computer-science/operating-systems/virtual-memory/tlb/nope",
+        "/en/module/nope",
+        "/en/module/cs-virtual-memory/nope",
     ],
 )
 def test_missing_page(visit, missing):
@@ -148,7 +151,7 @@ def test_missing_page(visit, missing):
 @pytest.mark.parametrize(
     "page",
     [
-        "/",
+        "",
         "/computer-science",
         "/computer-science/programming",
         "/computer-science/courses/how-computers-work",
@@ -156,7 +159,7 @@ def test_missing_page(visit, missing):
     ],
 )
 def test_phone(visit, page, language):
-    assert too_wide(visit(page, phone=True, languages=(language,))) <= 0
+    assert too_wide(visit(f"/{language}{page}", phone=True)) <= 0
 
 
 @pytest.mark.parametrize(
@@ -176,7 +179,7 @@ def test_icons(visit, icon):
 
 @pytest.mark.parametrize("language", ["en", "de"])
 def test_landing(visit, language):
-    page = visit("/", languages=(language,))
+    page = visit(f"/{language}")
     expect(page.locator(".subjects h3")).to_have_count(6)
     expect(page.locator(".rows .row")).to_have_count(3)
     first = page.locator(".row b").first

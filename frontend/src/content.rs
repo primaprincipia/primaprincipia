@@ -165,7 +165,7 @@ pub struct State {
 }
 
 fn lesson_url(module: &str, lesson: &str) -> String {
-    format!("{}/{lesson}", CATALOG.module(module).url())
+    format!("{}/{lesson}", CATALOG.module(module).url)
 }
 
 /// Replace each `](kind:target)` with a link to `url(target)`.
@@ -186,7 +186,7 @@ fn links(text: &str) -> String {
         let (module, lesson) = target.split_once('/').expect("module/lesson");
         lesson_url(module, lesson)
     });
-    let text = link(&text, "module", |id| CATALOG.module(id).url());
+    let text = link(&text, "module", |id| CATALOG.module(id).url.clone());
     link(&text, "file", |file| format!("/files/{file}"))
 }
 
@@ -508,7 +508,7 @@ mod tests {
             links(
                 "a [b](lesson:cs-shell/pipes) [c](module:math-logic) [d](file:cs-shell/e) [f](https://g)"
             ),
-            "a [b](/computer-science/programming/shell/pipes) [c](/mathematics/logic/logic) [d](/files/cs-shell/e) [f](https://g)"
+            "a [b](/en/computer-science/programming/shell/pipes) [c](/en/mathematics/logic/logic) [d](/files/cs-shell/e) [f](https://g)"
         );
     }
 

@@ -8,14 +8,14 @@ ACTIVE = """[...document.querySelectorAll('article section')]
     .findIndex(s => s.classList.contains('active'))"""
 
 
-def module_path(module):
+def module_path(module, language="en"):
     subject, _, topic, folder = MODULES[module].relative_to(CONTENT).parts
-    return f"/{subject}/{topic}/{folder}"
+    return f"/{language}/{subject}/{topic}/{folder}"
 
 
-def lesson_path(lesson):
+def lesson_path(lesson, language="en"):
     module, name = lesson.split("/")
-    return f"{module_path(module)}/{name}"
+    return f"{module_path(module, language)}/{name}"
 
 
 def heading(page, text):

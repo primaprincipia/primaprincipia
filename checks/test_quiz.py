@@ -48,7 +48,7 @@ def test_shell_answers(visit):
 def test_known_module(visit):
     page = visit(module_path("cs-shell"))
     page.get_by_text("I already know this", exact=True).click()
-    page.goto("/computer-science/programming")
+    page.goto("/en/computer-science/programming")
     expect(row(page, "The shell")).to_contain_text("Done")
     # Known modules are no longer listed as needed.
     expect(row(page, "C basics")).to_contain_text("After Python basics")

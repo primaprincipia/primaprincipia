@@ -1,8 +1,11 @@
 //! Which language the site is shown in.
 //!
-//! It is fixed when the page is loaded, so nothing else has to react to it.
-//! Links don't contain it: everyone sees them in their own language. The choice
-//! is stored in the browser for now, and later belongs in the reader's profile.
+//! Every path starts with it, such as `/en` or `/de/mathematics`, so that one
+//! address always shows the same page. It is fixed when the page is loaded, so
+//! nothing else has to react to it.
+//!
+//! Only `/` has no language, and leads to the reader's own. That choice is
+//! stored in the browser for now, and later belongs in the reader's profile.
 
 use std::{fmt::Display, sync::LazyLock};
 
@@ -33,29 +36,58 @@ static LANGUAGES: [Language; 2] = [
     },
 ];
 
+fn find(code: &str) -> Option<&'static Language> {
+    LANGUAGES.iter().find(|l| l.code == code)
+}
+
+/// Split `/de/mathematics` into its language and `/mathematics`.
+fn split(path: &str) -> Option<(&'static Language, &str)> {
+    let path = path.strip_prefix('/')?;
+    let end = path.find('/').unwrap_or(path.len());
+    Some((find(&path[..end])?, &path[end..]))
+}
+
+fn path() -> String {
+    window().location().pathname().unwrap_or_default()
+}
+
 /// What the reader chose, or else the first language of the browser we have.
-pub static LANGUAGE: LazyLock<&Language> = LazyLock::new(|| {
-    if cfg!(not(target_arch = "wasm32")) {
-        return &LANGUAGES[0]; // unit tests
-    }
-    let find = |code: String| {
-        LANGUAGES
-            .iter()
-            .find(|l| code.split('-').next() == Some(l.code))
-    };
+fn preferred() -> &'static Language {
     let chosen = storage()
         .and_then(|s| s.get_item(KEY).ok().flatten())
-        .and_then(find);
-    let preferred = || {
+        .and_then(|code| find(&code));
+    let browser = || {
         window()
             .navigator()
             .languages()
             .iter()
             .filter_map(|l| l.as_string())
-            .find_map(find)
+            .find_map(|l| find(l.split('-').next()?))
     };
-    chosen.or_else(preferred).unwrap_or(&LANGUAGES[0])
+    chosen.or_else(browser).unwrap_or(&LANGUAGES[0])
+}
+
+/// The language of the path. Broken paths without one still need some texts.
+pub static LANGUAGE: LazyLock<&Language> = LazyLock::new(|| {
+    if cfg!(not(target_arch = "wasm32")) {
+        return &LANGUAGES[0]; // unit tests
+    }
+    split(&path()).map_or_else(preferred, |(language, _)| language)
 });
+
+/// Path of the start page in the current language.
+pub fn root() -> String {
+    format!("/{}", LANGUAGE.code)
+}
+
+/// Lead from `/` to the start page in the reader's language.
+pub fn enter() {
+    if path() == "/"
+        && let Ok(history) = window().history()
+    {
+        let _ = history.replace_state_with_url(&"".into(), "", Some(&root()));
+    }
+}
 
 fn lookup(texts: &'static str, english: &str) -> Option<&'static str> {
     texts
@@ -87,10 +119,14 @@ pub fn announce() {
 #[component]
 pub fn LanguageChoice() -> impl IntoView {
     let choose = |e| {
+        let code = event_target_value(&e);
         if let Some(storage) = storage() {
-            let _ = storage.set_item(KEY, &event_target_value(&e));
+            let _ = storage.set_item(KEY, &code);
         }
-        let _ = window().location().reload();
+        // The same page, loaded again.
+        let path = path();
+        let rest = split(&path).map_or("", |(_, rest)| rest);
+        let _ = window().location().set_href(&format!("/{code}{rest}"));
     };
     view! {
         <select class="language" aria-label=t("Language") on:change=choose>
@@ -156,8 +192,19 @@ mod tests {
     }
 
     #[test]
+    fn paths_start_with_a_language() {
+        let parts = |path| split(path).map(|(l, rest)| (l.code, rest));
+        assert_eq!(parts("/de/a/b"), Some(("de", "/a/b")));
+        assert_eq!(parts("/en"), Some(("en", "")));
+        for path in ["/", "/a/b", "/xx/a", "/entropy"] {
+            assert!(parts(path).is_none(), "{path}");
+        }
+    }
+
+    #[test]
     fn languages_match_the_catalog() {
         let codes: Vec<_> = LANGUAGES[1..].iter().map(|l| l.code).collect();
         assert_eq!(codes, common::catalog::TRANSLATIONS);
+        assert_eq!(LANGUAGES[0].code, common::catalog::ORIGINAL);
     }
 }

@@ -41,13 +41,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+/// Language of everything without a translation.
+pub const ORIGINAL: &str = "en";
+
 /// Languages that there can be translations for.
 pub const TRANSLATIONS: &[&str] = &["de"];
 
 /// Paths that a subject can't have, since the site uses them for other things.
-const RESERVED: &[&str] = &[
-    "api", "files", "fonts", "login", "module", "profile", "settings",
-];
+/// They come after the language.
+const RESERVED: &[&str] = &["login", "module", "profile", "settings"];
 
 #[derive(Default)]
 pub struct Catalog {
@@ -66,6 +68,8 @@ pub struct Text {
 #[derive(Default)]
 pub struct Subject {
     pub id: String,
+    /// Path of its page, starting with the language. The others have one too.
+    pub url: String,
     pub title: String,
     pub about: Text,
     pub courses: Vec<String>,
@@ -76,6 +80,7 @@ pub struct Subject {
 pub struct Topic {
     /// Unique within its subject.
     pub id: String,
+    pub url: String,
     pub title: String,
     pub about: Text,
     /// Ids, including those of modules from other topics.
@@ -89,6 +94,7 @@ pub struct Module {
     pub subject: String,
     pub topic: String,
     pub folder: String,
+    pub url: String,
     pub title: String,
     pub about: Text,
     pub needs: Vec<String>,
@@ -109,6 +115,7 @@ pub enum Entry {
 pub struct Course {
     /// Unique across all subjects.
     pub id: String,
+    pub url: String,
     pub subject: String,
     pub title: String,
     pub about: Text,
@@ -189,6 +196,7 @@ pub fn read(files: &[(&str, &str)]) -> (Catalog, Problems) {
             t.id
         ));
     }
+    catalog.set_urls(ORIGINAL);
     // Only look at how things connect once all of them could be read.
     if problems.errors.is_empty() {
         catalog.check(files, &mut problems);
@@ -341,6 +349,7 @@ fn module([subject, topic, folder]: [&str; 3], source: &str) -> Result<Module, S
         subject: subject.to_owned(),
         topic: topic.to_owned(),
         folder: folder.to_owned(),
+        url: String::new(),
         lessons: lessons.collect(),
         title: source.title()?,
         needs: source.list("needs"),
@@ -359,6 +368,7 @@ fn subject(id: &str, source: &str) -> Result<Subject, String> {
     });
     Ok(Subject {
         id: id.to_owned(),
+        url: String::new(),
         topics: topics.collect(),
         title: source.title()?,
         courses: source.list("courses"),
@@ -382,6 +392,7 @@ fn topic(subject: &str, id: &str, source: &str, known: &[Module]) -> Result<Topi
     });
     Ok(Topic {
         id: id.to_owned(),
+        url: String::new(),
         modules: modules.collect::<Result<_, _>>()?,
         title: source.title()?,
         about: source.finish()?,
@@ -392,6 +403,7 @@ fn course(subject: &str, id: &str, source: &str) -> Result<Course, String> {
     let mut source = Source::new(source)?;
     Ok(Course {
         id: id.to_owned(),
+        url: String::new(),
         subject: subject.to_owned(),
         title: source.title()?,
         goals: source.list("modules"),
@@ -442,8 +454,24 @@ impl Module {
 }
 
 impl Catalog {
+    fn set_urls(&mut self, language: &str) {
+        for s in &mut self.subjects {
+            s.url = format!("/{language}/{}", s.id);
+            for t in &mut s.topics {
+                t.url = format!("{}/{}", s.url, t.id);
+            }
+        }
+        for m in &mut self.modules {
+            m.url = format!("/{language}/{}/{}/{}", m.subject, m.topic, m.folder);
+        }
+        for c in &mut self.courses {
+            c.url = format!("/{language}/{}/courses/{}", c.subject, c.id);
+        }
+    }
+
     /// Use the translations into a language, where there are any.
     pub fn translate(&mut self, files: &[(&str, &str)], language: &str) -> Vec<String> {
+        self.set_urls(language);
         let mut errors = Vec::new();
         for (path, text) in files {
             let Some(stem) = path.strip_suffix(&format!(".{language}.md")) else {
@@ -750,10 +778,6 @@ impl Catalog {
 }
 
 impl Module {
-    pub fn url(&self) -> String {
-        format!("/{}/{}/{}", self.subject, self.topic, self.folder)
-    }
-
     /// Its folder within `content`.
     pub fn dir(&self) -> String {
         format!("{}/topics/{}/{}", self.subject, self.topic, self.folder)
@@ -764,21 +788,7 @@ impl Module {
     }
 }
 
-impl Course {
-    pub fn url(&self) -> String {
-        format!("/{}/courses/{}", self.subject, self.id)
-    }
-}
-
 impl Subject {
-    pub fn url(&self) -> String {
-        format!("/{}", self.id)
-    }
-
-    pub fn topic_url(&self, topic: &Topic) -> String {
-        format!("/{}/{}", self.id, topic.id)
-    }
-
     pub fn modules(&self) -> impl Iterator<Item = &String> {
         self.topics.iter().flat_map(|t| &t.modules)
     }
@@ -860,7 +870,7 @@ mod tests {
     fn reads_lists_and_descriptions() {
         let source = "---\nid: s-m\ntitle: T\nneeds: a, b\nlessons:\n  - planned: Fetch, decode\n---\n\nOne\ntwo.\n\nThree.\n";
         let m = module(["s", "t", "m"], source).unwrap();
-        assert_eq!((m.id.as_str(), m.url().as_str()), ("s-m", "/s/t/m"));
+        assert_eq!((m.id.as_str(), m.dir().as_str()), ("s-m", "s/topics/t/m"));
         assert_eq!(m.needs, ["a", "b"]);
         assert!(m.lessons == [Entry::Planned("Fetch, decode".into())]);
         assert_eq!(m.about.summary, "One two.");
@@ -1008,11 +1018,13 @@ mod tests {
                 "---\nid: two\ntitle: 2\nneeds: one\n---\nText",
             ),
         ];
-        let (catalog, problems) = read(&files);
+        let (mut catalog, problems) = read(&files);
         assert!(problems.errors.is_empty(), "{:?}", problems.errors);
         assert_eq!(catalog.subjects[0].topics[1].modules, ["two"]);
         assert_eq!(catalog.at("s", "u", "m").unwrap().id, "two");
-        assert_eq!(catalog.module("two").url(), "/s/u/m");
+        assert_eq!(catalog.module("two").url, "/en/s/u/m");
+        catalog.translate(&files, "de");
+        assert_eq!(catalog.module("two").url, "/de/s/u/m");
         assert_eq!(catalog.home(catalog.module("two")).1.title, "U");
     }
 

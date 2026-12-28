@@ -184,7 +184,7 @@ fn Finish(lesson: &'static Lesson) -> impl IntoView {
                 Some(l) => view! { <A href=l.url()>{tf("Next: {}", &[&l.title])}</A> }.into_any(),
                 None => {
                     let module = CATALOG.module(lesson.module);
-                    view! { <A href=module.url()>{tf("Back to {}", &[&module.title])}</A> }.into_any()
+                    view! { <A href=module.url.as_str()>{tf("Back to {}", &[&module.title])}</A> }.into_any()
                 },
             }}
         </div>

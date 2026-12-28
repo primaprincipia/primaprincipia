@@ -6,24 +6,23 @@ from content import lessons
 from reader import ACTIVE, lesson_path, passages, scroll_to, too_wide
 
 LESSONS = [
-    pytest.param(lesson_path(lesson), language, id=f"{lesson}-{language}")
+    pytest.param(lesson_path(lesson, language), id=f"{lesson}-{language}")
     for lesson, language in lessons()
 ]
-every_lesson = pytest.mark.parametrize("path, language", LESSONS)
+every_lesson = pytest.mark.parametrize("path", LESSONS)
 
 
 @every_lesson
 @pytest.mark.parametrize(
     "width, height, colours", [(1280, 800, "light"), (1000, 720, "dark")]
 )
-def test_figures_fit(visit, path, language, width, height, colours):
+def test_figures_fit(visit, path, width, height, colours):
     """Every passage shows exactly one figure, and all of it is visible."""
     # With reduced motion, figures show their last step straight away.
     page = visit(
         path,
         width,
         height,
-        languages=(language,),
         color_scheme=colours,
         reduced_motion="reduce",
     )
@@ -49,9 +48,9 @@ def test_figures_fit(visit, path, language, width, height, colours):
 
 
 @every_lesson
-def test_scrolling_reaches_every_passage(visit, path, language):
+def test_scrolling_reaches_every_passage(visit, path):
     """Scrolling down makes each passage the current one, in order."""
-    page = visit(path, 1280, 1300, languages=(language,))
+    page = visit(path, 1280, 1300)
     seen = page.evaluate(
         f"""async () => {{
             const frame = () => new Promise(r => requestAnimationFrame(r));
@@ -72,9 +71,9 @@ def test_scrolling_reaches_every_passage(visit, path, language):
 
 
 @every_lesson
-def test_phone(visit, path, language):
+def test_phone(visit, path):
     """On a phone, figures are in the text and nothing is wider than the screen."""
-    page = visit(path, phone=True, languages=(language,))
+    page = visit(path, phone=True)
     assert page.locator("aside").evaluate("e => getComputedStyle(e).display") == "none"
     assert page.locator(".inline").first.is_visible()
     assert too_wide(page) <= 0
