@@ -94,8 +94,8 @@
         }
 
         & > a {
-          background: var(--text);
-          border-color: var(--text);
+          background: var(--primary);
+          border-color: var(--primary);
           color: var(--background);
         }
       }

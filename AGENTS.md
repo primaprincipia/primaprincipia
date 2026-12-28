@@ -30,7 +30,8 @@ Three modules with lessons, and placeholders for others. Needs
   - `pages.rs`: landing page, subjects, topics, courses and modules.
   - `progress.rs`: finished lessons, stored in the browser for now.
 - `frontend/css/`: the styles, see below. `index.html` lists the files.
-- `frontend/assets/`: icons, and the logo in the header, which CSS colours.
+- `frontend/assets/`: fonts, icons, and the logo in the header, which CSS
+  colours.
 - `logo/`: the original logo files, in all variants.
 
 Text should make sense with figures in either place, so it never refers to "the
@@ -118,6 +119,9 @@ out the structure.
   `!important`, except to turn off motion.
 - One property per line. Each file starts with what it styles, and odd rules
   say why they are there.
+- Manrope for headings, menus, buttons and labels in drawings, Source Serif 4
+  for the text of lessons, and Source Code Pro for code. The site serves them
+  itself, so that no other server learns who reads it.
 - Two colours have a meaning. The accent is what is current, done or explained,
   and in figures the first of two things. The contrast is the second of them,
   or something that went wrong.

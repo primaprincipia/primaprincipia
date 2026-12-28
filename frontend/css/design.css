@@ -15,32 +15,44 @@
 :root {
   color-scheme: light dark;
 
-  /* Surfaces and text, each as light and dark */
-  --background: light-dark(#ffffff, #16181c);
-  --panel: light-dark(#f4f5f7, #1d2026);
-  --text: light-dark(#1b1e23, #e4e6ea);
-  --text-soft: light-dark(#5b626d, #a2a9b4);
-  --outline: light-dark(#a9b0bb, #59616d);
-  --line: light-dark(#d8dce2, #363c46);
+  /* Surfaces and text, each as light and dark. The greys lean towards petrol,
+     the darkest colour of the logo. */
+  --background: light-dark(#ffffff, #12191b);
+  --panel: light-dark(#f3f6f6, #1a2326);
+  --text: light-dark(#1a2326, #e3e9e9);
+  --text-soft: light-dark(#55656a, #a0aeb1);
+  --outline: light-dark(#a2b0b2, #586a6f);
+  --line: light-dark(#d6dede, #324044);
+
+  /* Headings, and the main thing to do. Petrol, which is too dark for dark
+     mode. */
+  --primary: light-dark(#0e3b43, #e3e9e9);
 
   /* The accent marks what is current, done or being explained. In figures it
-     stands for the first of two things, such as a page number. */
-  --accent: light-dark(#2257a5, #8db6f2);
-  --accent-fill: light-dark(#dde8f8, #24364f);
-  --accent-tint: light-dark(#eef4fc, #1e2a3b);
+     stands for the first of two things, such as a page number.
 
-  /* The second of two things, such as an offset, and anything that went wrong */
-  --contrast: light-dark(#875800, #e2b661);
-  --contrast-fill: light-dark(#f7eace, #41351c);
+     This is the teal of the logo, but darker, to be readable as text. The same
+     goes for the orange below. Text needs a contrast of 4.5 on every surface
+     that it appears on. */
+  --accent: light-dark(#1c7070, #7cc4bf);
+  --accent-fill: light-dark(#d6ebe9, #1e4245);
+  --accent-tint: light-dark(#ecf5f4, #193033);
+
+  /* The second of two things, such as an offset, and anything that went wrong.
+     Orange is strong, so use it rarely. */
+  --contrast: light-dark(#bf360a, #ff9770);
+  --contrast-fill: light-dark(#fde5dc, #4a2a1e);
 
   /* The logo */
   --logo-inner: #f04e1a;
   --logo-middle: light-dark(#2b8c8c, #7cc4bf);
   --logo-outer: light-dark(#0e3b43, #ffffff);
 
-  --serif: Charter, "Iowan Old Style", "Source Serif 4", Georgia, serif;
-  --sans: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  /* Text of lessons, everything around it including labels in drawings, and
+     code. The files are in fonts.css. */
+  --serif: "Source Serif 4", Charter, Georgia, serif;
+  --sans: Manrope, system-ui, sans-serif;
+  --mono: "Source Code Pro", ui-monospace, Menlo, Consolas, monospace;
 
   --size-xs: 13px;
   --size-s: 14px;

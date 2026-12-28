@@ -48,8 +48,8 @@
     blockquote {
       margin: 1.2em 0 0;
       padding: 12px 18px 14px;
-      background: var(--contrast-fill);
-      border-left: 3px solid var(--contrast);
+      background: var(--accent-tint);
+      border-left: 3px solid var(--accent);
       font: var(--size-l)/1.6 var(--sans);
 
       p {

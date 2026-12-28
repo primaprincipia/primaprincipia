@@ -7,7 +7,7 @@
     min-height: 44px;
     margin-top: 18px;
     padding: var(--space-s) 18px;
-    background: var(--text);
+    background: var(--primary);
     border-radius: var(--radius);
     color: var(--background);
     text-decoration: none;

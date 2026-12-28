@@ -51,8 +51,8 @@
       /* The module of this page */
       &.main {
         rect {
-          fill: var(--text);
-          stroke: var(--text);
+          fill: var(--primary);
+          stroke: var(--primary);
         }
 
         text {
