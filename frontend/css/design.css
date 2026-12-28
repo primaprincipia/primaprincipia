@@ -4,10 +4,11 @@
    one. Numbers they still contain are either specific to one component, or
    don't fit the scales below yet.
 
-   Widths at which the layout changes can't be variables in CSS. They are:
+   Sizes at which the layout changes can't be variables in CSS. They are:
      960px  figures can sit beside the text
      859px  pages have one column
-     599px  phones */
+     599px  phones
+     820px  and lower: less space around figures */
 
 /* Later layers win over earlier ones, however specific a selector is. */
 @layer base, components, figures, pages;
@@ -73,5 +74,5 @@
 
   --radius: 5px;
   --border: 1px solid var(--line);
-  --header-height: 52px;
+  --header-height: 60px;
 }

@@ -13,7 +13,7 @@
       line-height: 1.65;
 
       /* Keeps a whole listing visible on small laptops */
-      @media (max-height: 790px) {
+      @media (max-height: 820px) {
         .slot & {
           padding: var(--space-s) 0;
           line-height: 1.45;

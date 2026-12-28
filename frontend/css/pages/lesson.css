@@ -153,7 +153,7 @@
         opacity: 0;
         transition: opacity .25s, visibility .25s;
 
-        @media (max-height: 790px) {
+        @media (max-height: 820px) {
           padding-block: var(--space-m);
         }
 

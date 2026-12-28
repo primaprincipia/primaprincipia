@@ -22,7 +22,7 @@
       font: 600 var(--size-s) var(--sans);
     }
 
-    @media (max-height: 790px) {
+    @media (max-height: 820px) {
       .slot & {
         margin-top: 10px;
       }

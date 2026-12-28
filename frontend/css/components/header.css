@@ -58,6 +58,13 @@
             display: none;
           }
         }
+
+        /* The same in lessons, where the buttons for figures need space */
+        @media (min-width: 960px) and (max-width: 1140px) {
+          .bar:has(.layout) &:not(:first-child):not(:nth-last-child(-n+2)) {
+            display: none;
+          }
+        }
       }
 
       a, span {
@@ -84,16 +91,15 @@
     .logo {
       display: block;
       width: auto;
-      /* The capitals are as large as those of the breadcrumbs. At this height,
-         the edges of the symbol also fall on whole pixels. */
-      height: 17px;
+      /* A multiple of 8.5px keeps the edges of the symbol sharp on screens with
+         a high resolution. */
+      height: 25.5px;
       /* For the descender of the "p" */
       overflow: visible;
 
       /* Only the symbol, which is the square at the left end */
       @media (max-width: 599px) {
-        width: 24px;
-        height: 24px;
+        width: 25.5px;
 
         .name {
           display: none;
