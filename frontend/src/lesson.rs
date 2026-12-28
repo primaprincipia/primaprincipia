@@ -3,11 +3,11 @@
 //! Every figure is also rendered as a still within the text. CSS decides which
 //! of the two is visible, so narrow screens and print need no extra logic.
 
+use common::catalog::Entry;
 use leptos::{ev, html, prelude::*};
 use leptos_router::{components::A, hooks::use_params_map};
 
 use crate::{
-    catalog::Entry,
     content::{CATALOG, Lesson, Passage, State, lesson as find_lesson, written},
     figures::{FigureView, Markers},
     language::{LANGUAGE, t, tf},

@@ -20,12 +20,10 @@
 
 use std::sync::LazyLock;
 
+use common::catalog::{self, Catalog, Entry, Module};
 use pulldown_cmark::{Options, Parser, html};
 
-use crate::{
-    catalog::{self, Catalog, Entry, Module},
-    language::LANGUAGE,
-};
+use crate::language::LANGUAGE;
 
 /// All files in `content`, as (path, text). The build script has checked them.
 static FILES: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/content.rs"));

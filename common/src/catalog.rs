@@ -29,8 +29,8 @@
 //! ideas without explaining them. Another `helps` if it only leads to a deeper
 //! understanding, and says in what way.
 //!
-//! The build script uses this file too, and refuses to build broken content.
-//! It can therefore only use the standard library.
+//! The frontend's build script uses this too, and refuses to build broken
+//! content.
 
 use std::collections::{BTreeMap, BTreeSet};
 

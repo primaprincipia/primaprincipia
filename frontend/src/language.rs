@@ -29,7 +29,7 @@ static LANGUAGES: [Language; 2] = [
     Language {
         code: "de",
         name: "Deutsch",
-        texts: include_str!("../content/interface.de.txt"),
+        texts: include_str!("../../content/interface.de.txt"),
     },
 ];
 
@@ -158,6 +158,6 @@ mod tests {
     #[test]
     fn languages_match_the_catalog() {
         let codes: Vec<_> = LANGUAGES[1..].iter().map(|l| l.code).collect();
-        assert_eq!(codes, crate::catalog::TRANSLATIONS);
+        assert_eq!(codes, common::catalog::TRANSLATIONS);
     }
 }

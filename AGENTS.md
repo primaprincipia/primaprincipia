@@ -17,17 +17,18 @@ Three modules with lessons, and placeholders for others. Needs
 - `checks/`: opens the built site in real browsers, and runs the code from the
   lessons. New lessons are picked up automatically, but their quizzes and
   figures need their own checks.
-- `src/language.rs`: chooses the language. Use `t("…")` for texts in the code.
-- `src/catalog.rs`: reads and checks all of that. The rules are described at
-  the top.
-- `src/content.rs`: reads them. The syntax for figures and quizzes is described
-  at the top.
-- `src/lesson.rs`: lesson page. Figures sit beside the text, or within it on
-  small screens.
-- `src/figures/`: code, tables, terminals and interactive drawings.
-- `src/machine.rs`, `src/vm.rs`, `src/pipeline.rs`: the simulations behind them.
-- `src/pages.rs`: landing page, subjects, topics, courses and modules.
-- `src/progress.rs`: finished lessons, stored in the browser for now.
+- `common/`: what the site, its build script and later the server share.
+  `catalog.rs` reads and checks the content. The rules are described at the top.
+- `frontend/`: the site. `build.rs` checks the content and embeds it. In `src/`:
+  - `language.rs`: chooses the language. Use `t("…")` for texts in the code.
+  - `content.rs`: reads lessons. The syntax for figures and quizzes is described
+    at the top.
+  - `lesson.rs`: lesson page. Figures sit beside the text, or within it on small
+    screens.
+  - `figures/`: code, tables, terminals and interactive drawings.
+  - `machine.rs`, `vm.rs`, `pipeline.rs`: the simulations behind them.
+  - `pages.rs`: landing page, subjects, topics, courses and modules.
+  - `progress.rs`: finished lessons, stored in the browser for now.
 
 Text should make sense with figures in either place, so it never refers to "the
 right".
@@ -95,8 +96,8 @@ out the structure.
 
 - Rust and Leptos, rendered in the browser. Lessons are Markdown, so writing
   one needs no Rust unless it needs a new kind of figure.
-- Progress is stored in the browser for now, and only `src/progress.rs` knows
-  about that. Later there will be accounts, with progress stored on a server.
+- Progress is stored in the browser for now, and only `progress.rs` knows about
+  that. Later there will be accounts, with progress stored on a server.
 - URLs: `/subject/<id>`, `/subject/<id>/topic/<id>`, `/course/<id>`,
   `/module/<id>` and `/module/<id>/lesson/<id>`. `/login` and `/profile` are
   meant for accounts.

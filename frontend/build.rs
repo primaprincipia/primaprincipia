@@ -2,9 +2,7 @@
 
 use std::{env, fs, path::Path, process::exit};
 
-#[allow(dead_code)]
-#[path = "src/catalog.rs"]
-mod catalog;
+use common::catalog;
 
 fn collect(dir: &Path, root: &Path, out: &mut Vec<(String, String)>) {
     for path in fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()) {
@@ -23,9 +21,9 @@ fn collect(dir: &Path, root: &Path, out: &mut Vec<(String, String)>) {
 }
 
 fn main() {
-    println!("cargo:rerun-if-changed=content");
-    println!("cargo:rerun-if-changed=src/catalog.rs");
-    let root = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).join("content");
+    println!("cargo:rerun-if-changed=../content");
+    let frontend = env::var("CARGO_MANIFEST_DIR").unwrap();
+    let root = Path::new(&frontend).parent().unwrap().join("content");
     let mut files = Vec::new();
     collect(&root, &root, &mut files);
     files.sort();

@@ -1,4 +1,3 @@
-mod catalog;
 mod content;
 mod figures;
 mod language;

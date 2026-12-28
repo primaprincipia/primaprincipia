@@ -1,5 +1,6 @@
 //! Everything around the lessons: landing page, subjects, topics, courses, modules.
 
+use common::catalog::{Course, Entry, Module, Subject, Text, Topic};
 use leptos::{either::Either, prelude::*};
 use leptos_router::{
     components::A,
@@ -7,7 +8,6 @@ use leptos_router::{
 };
 
 use crate::{
-    catalog::{Course, Entry, Module, Subject, Text, Topic},
     content::{CATALOG, lesson, markdown, written},
     language::{LanguageChoice, t, tf},
     progress::Progress,

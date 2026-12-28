@@ -5,12 +5,10 @@
 
 use std::collections::BTreeSet;
 
+use common::catalog::{Entry, Module};
 use leptos::prelude::*;
 
-use crate::{
-    catalog::{Entry, Module},
-    content::{CATALOG, Lesson, written},
-};
+use crate::content::{CATALOG, Lesson, written};
 
 const KEY: &str = "courses.progress";
 
