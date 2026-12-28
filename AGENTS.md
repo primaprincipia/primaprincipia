@@ -22,6 +22,8 @@ Three modules with lessons, and placeholders for others. Needs
 - `Containerfile`: the image, made from the finished release build.
 - `.github/`: CI. Once everything passes on the main branch, it pushes the image
   to GHCR, and `deploy.sh` deploys it to Bunny Magic Containers.
+- `docs/production.md`: where the site runs, how deployments work, and which
+  settings matter. Read it before changing any of that.
 - `common/`: what the site, its build script and the server share.
   `catalog.rs` reads and checks the content. The rules are described at the top.
 - `backend/`: the server. `site.rs` says what is served where, and how long the

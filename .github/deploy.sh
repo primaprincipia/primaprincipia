@@ -23,21 +23,24 @@ echo "deploying $version"
 body=$(jq --null-input --arg id "$id" --arg tag "$version" '{id: $id, imageTag: $tag}')
 bunny --request PATCH --json "$body" --output /dev/null "$api/containers/$id"
 
-# Old and new containers run side by side for a while, so one answer from the
-# new version isn't enough. Bunny gives up on a broken image after 10 minutes.
+# Old and new containers run side by side for a while, and either may answer. So
+# the update has to be over for Bunny, and only the new version may answer for
+# half a minute. Bunny gives up on a broken image after 10 minutes.
 seen=0
-deadline=$((SECONDS + ${TIMEOUT:-720}))
-while [ "$seen" -lt 5 ]; do
+deadline=$((SECONDS + ${TIMEOUT:-900}))
+while [ "$seen" -lt 10 ]; do
     if [ "$SECONDS" -ge "$deadline" ]; then
-        echo "the site still answers with version '${running:-}'"
+        echo "not done: the app is '$status', and the last answer came from '$running'"
         exit 1
     fi
-    running=$(curl --silent --fail --max-time 10 "$SITE/api/version" || true)
-    if [ "$running" = "$version" ]; then
+    sleep "${PAUSE:-3}"
+    status=$(bunny "$api" | jq --raw-output '.status' || true)
+    # Versions before this address existed answer with an error.
+    running=$(curl --silent --fail --max-time 10 "$SITE/api/version" || echo unknown)
+    if [ "$status" = active ] && [ "$running" = "$version" ]; then
         seen=$((seen + 1))
     else
         seen=0
     fi
-    sleep "${PAUSE:-3}"
 done
 echo "$SITE runs $version"
