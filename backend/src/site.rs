@@ -1,0 +1,234 @@
+//! What is served at which path, and how long it may be kept.
+
+use any_spawner::Executor;
+use axum::{
+    Router,
+    extract::{Path, Request},
+    http::{HeaderMap, HeaderValue, StatusCode, header, request::Parts},
+    middleware::{self, Next},
+    response::{IntoResponse, Redirect, Response},
+    routing::get,
+};
+use frontend::{
+    DOWNLOADS,
+    content::permalink,
+    language::{self, COOKIE, Requested},
+    shell,
+};
+use leptos::{nonce::Nonce, prelude::*};
+use leptos_axum::render_app_async_with_context;
+use tower_http::{
+    compression::CompressionLayer,
+    services::ServeDir,
+    trace::{DefaultOnResponse, TraceLayer},
+};
+use tracing::Level;
+
+/// Files with a hash in their name never change.
+const FOREVER: &str = "public, max-age=31536000, immutable";
+/// Fonts, icons and downloads.
+const FILE: &str = "public, max-age=86400";
+/// Browsers ask again soon, and the CDN (`s-maxage`) answers most of the time.
+/// It can be much longer once deployments clear the CDN.
+const PAGE: &str = "public, max-age=60, s-maxage=3600";
+/// Missing pages may appear with the next deployment.
+const MISSING: &str = "public, max-age=60";
+/// Depends on the reader.
+const NEVER: &str = "no-store";
+
+pub fn router(options: LeptosOptions) -> Router {
+    // Only fails if it has been done already, as it has in all but one test.
+    let _ = Executor::init_tokio();
+    let files = ServeDir::new(&*options.site_root).append_index_html_on_directories(false);
+    let render = render_app_async_with_context(
+        || {
+            let parts = expect_context::<Parts>();
+            provide_context(Requested(language::of(parts.uri.path())));
+            // Leptos adds a random value to each page, for a security policy
+            // that we don't use. It would make every answer different.
+            provide_context(Nonce::from_value(""));
+        },
+        move || shell(options.clone()),
+    );
+    let page = move |request: Request| async move {
+        match moved(request.uri().path()) {
+            Some(path) => Redirect::temporary(&path).into_response(),
+            None => render(request).await,
+        }
+    };
+    Router::new()
+        .route("/", get(start))
+        .route("/api/health", get(|| async { "ok" }))
+        .route("/files/{module}/{file}", get(download))
+        // Everything else is a file, a page, or missing.
+        .fallback_service(files.fallback(get(page)))
+        .layer(middleware::from_fn(cache))
+        .layer(CompressionLayer::new())
+        .layer(TraceLayer::new_for_http().on_response(DefaultOnResponse::new().level(Level::INFO)))
+}
+
+/// Leads to the start page in the reader's language.
+async fn start(headers: HeaderMap) -> Redirect {
+    let text = |name| headers.get(name).and_then(|v| v.to_str().ok());
+    let chosen = text(header::COOKIE)
+        .unwrap_or_default()
+        .split("; ")
+        .find_map(|c| c.strip_prefix(COOKIE)?.strip_prefix('='));
+    let accepted = text(header::ACCEPT_LANGUAGE).unwrap_or_default();
+    let language = language::preferred(chosen, accepted);
+    Redirect::temporary(&format!("/{}", language.code))
+}
+
+/// For `/en/module/cs-shell` or `/en/module/cs-shell/pipes`, where that is now.
+fn moved(path: &str) -> Option<String> {
+    let mut parts = path.split('/').skip(1);
+    let language = language::find(parts.next()?)?;
+    parts.next().filter(|p| *p == "module")?;
+    let (module, lesson) = (parts.next()?, parts.next());
+    if parts.next().is_some() {
+        return None;
+    }
+    // Like a request, so that the content is in the right language.
+    Owner::new().with(|| {
+        provide_context(Requested(language));
+        permalink(module, lesson)
+    })
+}
+
+async fn download(Path((module, file)): Path<(String, String)>) -> Response {
+    let name = format!("{module}/{file}");
+    match DOWNLOADS.iter().find(|(n, _)| *n == name) {
+        Some((_, contents)) => (
+            [
+                (header::CONTENT_TYPE, "application/octet-stream"),
+                (header::CONTENT_DISPOSITION, "attachment"),
+            ],
+            *contents,
+        )
+            .into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+/// Tells browsers and the CDN how long to keep each answer.
+async fn cache(request: Request, next: Next) -> Response {
+    let path = request.uri().path().to_owned();
+    let mut response = next.run(request).await;
+    let is_page = response
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .is_some_and(|t| t.as_bytes().starts_with(b"text/html"));
+    let value = match path.as_str() {
+        _ if response.status().is_server_error() => NEVER,
+        "/" => NEVER,
+        p if p.starts_with("/api/") => NEVER,
+        _ if response.status().is_client_error() => MISSING,
+        p if p.starts_with("/pkg/") => FOREVER,
+        _ if is_page || response.status().is_redirection() => PAGE,
+        _ => FILE,
+    };
+    let headers = response.headers_mut();
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(value));
+    response
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::{body::Body, http::Request};
+    use tower::ServiceExt;
+
+    use super::*;
+
+    async fn get(path: &str, headers: &[(&str, &str)]) -> Response {
+        let options = LeptosOptions::builder().output_name("test").build();
+        let mut request = Request::get(path);
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
+        let request = request.body(Body::empty()).unwrap();
+        router(options).oneshot(request).await.unwrap()
+    }
+
+    fn header(response: &Response, name: &str) -> String {
+        let value = response.headers().get(name);
+        value.map_or("", |v| v.to_str().unwrap()).to_owned()
+    }
+
+    async fn text(response: Response) -> String {
+        let body = axum::body::to_bytes(response.into_body(), usize::MAX);
+        String::from_utf8(body.await.unwrap().to_vec()).unwrap()
+    }
+
+    #[tokio::test]
+    async fn the_start_depends_on_the_reader() {
+        let german = ("accept-language", "de-AT,en;q=0.5");
+        let response = get("/", &[german]).await;
+        assert_eq!(header(&response, "location"), "/de");
+        assert_eq!(header(&response, "cache-control"), NEVER);
+        let response = get("/", &[german, ("cookie", "a=b; language=en")]).await;
+        assert_eq!(header(&response, "location"), "/en");
+    }
+
+    #[tokio::test]
+    async fn pages_are_the_same_for_everyone() {
+        let path = "/de/computer-science/programming/shell/pipes";
+        let one = get(path, &[]).await;
+        assert_eq!(one.status(), StatusCode::OK);
+        assert_eq!(header(&one, "cache-control"), PAGE);
+        assert_eq!(header(&one, "set-cookie"), "");
+        let one = text(one).await;
+        assert!(one.contains("<html lang=\"de\"") && one.contains("Programme verbinden"));
+        let other = get(
+            path,
+            &[("cookie", "language=en"), ("accept-language", "en")],
+        )
+        .await;
+        assert_eq!(one, text(other).await);
+    }
+
+    #[tokio::test]
+    async fn languages_dont_mix() {
+        let path = "/computer-science/programming/shell";
+        let (en, de) = (format!("/en{path}"), format!("/de{path}"));
+        let (en, de) = tokio::join!(get(&en, &[]), get(&de, &[]));
+        assert!(text(en).await.contains("The shell"));
+        assert!(text(de).await.contains("Die Shell"));
+    }
+
+    #[tokio::test]
+    async fn permalinks_lead_to_the_current_path() {
+        let shell = "/de/computer-science/programming/shell";
+        for (from, to) in [
+            ("/de/module/cs-shell", shell.to_owned()),
+            ("/de/module/shell/pipes", format!("{shell}/pipes")),
+        ] {
+            let response = get(from, &[]).await;
+            assert!(response.status().is_redirection());
+            assert_eq!(header(&response, "location"), to);
+        }
+    }
+
+    #[tokio::test]
+    async fn missing_things_are_not_found() {
+        for path in [
+            "/nope",
+            "/en/nope",
+            "/en/module/nope",
+            "/en/module/cs-shell/pipes/nope",
+            "/files/cs-shell/nope",
+            "/files/cs-shell/..%2Fmodule.md",
+            "/pkg/nope.js",
+        ] {
+            let response = get(path, &[]).await;
+            assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
+            assert_eq!(header(&response, "cache-control"), MISSING, "{path}");
+        }
+    }
+
+    #[tokio::test]
+    async fn downloads_are_there() {
+        let response = get("/files/cs-shell/server.log", &[]).await;
+        assert_eq!(header(&response, "content-disposition"), "attachment");
+        assert_eq!(text(response).await.lines().count(), 400);
+    }
+}

@@ -1,5 +1,5 @@
 [workspace]
-members = ["common", "frontend"]
+members = ["backend", "common", "frontend"]
 resolver = "3"
 
 [workspace.package]
@@ -8,8 +8,28 @@ publish = false
 
 [workspace.dependencies]
 common = { path = "common" }
+frontend = { path = "frontend" }
+leptos = "0.8"
+leptos_axum = "0.8"
 
-[profile.release]
+# What browsers download should be small.
+[profile.wasm-release]
+inherits = "release"
 opt-level = "z"
 lto = true
 codegen-units = 1
+
+[[workspace.metadata.leptos]]
+name = "primaprincipia"
+bin-package = "backend"
+bin-features = []
+lib-package = "frontend"
+lib-features = ["hydrate"]
+lib-profile-release = "wasm-release"
+assets-dir = "frontend/assets"
+style-file = "frontend/css/main.css"
+style-bundle = true
+# The first versions with everything our CSS uses, so that it stays as written.
+browserquery = "chrome 123, firefox 120, safari 17.5"
+hash-files = true
+watch-additional-files = ["content"]

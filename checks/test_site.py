@@ -5,7 +5,17 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from reader import heading, lesson_path, module_path, row, too_wide
+from reader import (
+    ACTIVE,
+    go,
+    heading,
+    lesson_path,
+    module_path,
+    ready,
+    row,
+    scroll_to,
+    too_wide,
+)
 
 START = re.compile("^Understanding")
 
@@ -109,12 +119,34 @@ def test_link_between_lessons(visit):
 )
 def test_permalink(visit, link, to):
     page = visit("/")
-    page.goto(link)
+    go(page, link)
     page.wait_for_url(f"**{to}")
     expect(page.locator("h1")).to_be_visible()
     # Going back must not lead to the permalink again.
     page.go_back()
     heading(page, START)
+
+
+def test_without_javascript(browser, base_url):
+    """The server sends complete pages, so they can be read straight away."""
+    page = browser.new_page(java_script_enabled=False, base_url=base_url)
+    page.goto(lesson_path("cs-shell/pipes"))
+    heading(page, "Connecting programs")
+    expect(page.locator("article section")).not_to_have_count(0)
+    expect(page.locator("figure").first).to_be_visible()
+    page.locator(".crumbs a").nth(1).click()
+    heading(page, "Computer Science")
+    page.close()
+
+
+def test_reload_keeps_the_place(visit):
+    page = visit(lesson_path("cs-shell/pipes"))
+    scroll_to(page, 5)
+    # WebKit takes a moment to remember the place.
+    page.wait_for_timeout(500)
+    page.reload()
+    ready(page)
+    page.wait_for_function(f"{ACTIVE} === 5")
 
 
 def test_download(visit):
@@ -144,7 +176,7 @@ def test_download(visit):
     ],
 )
 def test_missing_page(visit, missing):
-    heading(visit(missing), "This page doesn't exist")
+    heading(visit(missing, status=404), "This page doesn't exist")
 
 
 @pytest.mark.parametrize("language", ["en", "de"])

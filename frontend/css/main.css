@@ -1,0 +1,29 @@
+/* All styles, in order. The build turns them into one file. */
+
+@import "./fonts.css";
+@import "./design.css";
+@import "./base.css";
+@import "./typography.css";
+@import "./components/action.css";
+@import "./components/controls.css";
+@import "./components/header.css";
+@import "./components/meter.css";
+@import "./components/neighbours.css";
+@import "./components/quiz.css";
+@import "./components/rows.css";
+@import "./figures/figure.css";
+@import "./figures/address.css";
+@import "./figures/code.css";
+@import "./figures/memory.css";
+@import "./figures/pipeline.css";
+@import "./figures/spaces.css";
+@import "./figures/streams.css";
+@import "./figures/table.css";
+@import "./figures/terminal.css";
+@import "./figures/tlb.css";
+@import "./figures/watch.css";
+@import "./pages/sheet.css";
+@import "./pages/landing.css";
+@import "./pages/lesson.css";
+@import "./pages/module.css";
+@import "./pages/subject.css";

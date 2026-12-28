@@ -90,7 +90,8 @@ fn QuestionView(
     let label = format!("question-{index}");
 
     view! {
-        <form on:submit=submit>
+        // Some browsers fill in old answers after a reload, without telling us.
+        <form autocomplete="off" on:submit=submit>
             <div id=label.clone() inner_html=question.text.as_str()></div>
             {match &question.answer {
                 Answer::Text(_) => view! {

@@ -19,31 +19,37 @@
 //!
 //! In practical lessons, quotes (`> `) are what the reader should do.
 
-use std::sync::LazyLock;
-
 use common::catalog::{self, Catalog, Entry, Module};
 use pulldown_cmark::{Options, Parser, html};
 
-use crate::language::LANGUAGE;
+use crate::language::language;
 
 /// All files in `content`, as (path, text). The build script has checked them.
 static FILES: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/content.rs"));
 
-pub static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
-    let (mut catalog, _) = catalog::read(FILES);
-    catalog.translate(FILES, LANGUAGE.code);
-    catalog
-});
+/// The catalog in the language of the page.
+pub fn catalog() -> &'static Catalog {
+    let language = language();
+    language.catalog.get_or_init(|| {
+        let (mut catalog, _) = catalog::read(FILES);
+        catalog.translate(FILES, language.code);
+        catalog
+    })
+}
 
-pub static LESSONS: LazyLock<Vec<Lesson>> = LazyLock::new(|| {
+/// All written lessons in the language of the page.
+fn lessons() -> &'static [Lesson] {
+    let language = language();
     let written = |m: &'static Module| {
         m.lessons.iter().filter_map(move |l| match l {
-            Entry::Written(id) => Some(translated(m, id, LANGUAGE.code)),
+            Entry::Written(id) => Some(translated(m, id, language.code)),
             Entry::Planned(_) => None,
         })
     };
-    CATALOG.modules.iter().flat_map(written).collect()
-});
+    language
+        .lessons
+        .get_or_init(|| catalog().modules.iter().flat_map(written).collect())
+}
 
 fn translated(module: &'static Module, id: &'static str, language: &'static str) -> Lesson {
     let file = |name: String| {
@@ -65,7 +71,17 @@ fn translated(module: &'static Module, id: &'static str, language: &'static str)
 }
 
 pub fn lesson(module: &str, id: &str) -> Option<&'static Lesson> {
-    LESSONS.iter().find(|l| l.module == module && l.id == id)
+    lessons().iter().find(|l| l.module == module && l.id == id)
+}
+
+/// The current path of a module or lesson, for links that have to last.
+/// Understands former ids.
+pub fn permalink(module: &str, name: Option<&str>) -> Option<String> {
+    let module = catalog().resolve(module)?;
+    match name {
+        None => Some(module.url.clone()),
+        Some(name) => lesson(&module.id, name).map(Lesson::url),
+    }
 }
 
 /// The lessons of a module that can be read, in order.
@@ -165,7 +181,7 @@ pub struct State {
 }
 
 fn lesson_url(module: &str, lesson: &str) -> String {
-    format!("{}/{lesson}", CATALOG.module(module).url)
+    format!("{}/{lesson}", catalog().module(module).url)
 }
 
 /// Replace each `](kind:target)` with a link to `url(target)`.
@@ -186,7 +202,7 @@ fn links(text: &str) -> String {
         let (module, lesson) = target.split_once('/').expect("module/lesson");
         lesson_url(module, lesson)
     });
-    let text = link(&text, "module", |id| CATALOG.module(id).url.clone());
+    let text = link(&text, "module", |id| catalog().module(id).url.clone());
     link(&text, "file", |file| format!("/files/{file}"))
 }
 
@@ -432,7 +448,7 @@ mod tests {
 
     #[test]
     fn cues_fit_their_figures() {
-        for lesson in LESSONS.iter() {
+        for lesson in lessons().iter() {
             for p in &lesson.passages {
                 let f = &lesson.figures[p.figure];
                 match &f.kind {
@@ -460,9 +476,9 @@ mod tests {
 
     #[test]
     fn translations_match_their_originals() {
-        for original in LESSONS.iter() {
+        for original in lessons().iter() {
             for language in catalog::TRANSLATIONS {
-                let new = translated(CATALOG.module(original.module), original.id, language);
+                let new = translated(catalog().module(original.module), original.id, language);
                 let key = format!("{} ({language})", original.key());
                 let ids = |l: &Lesson| l.figures.iter().map(|f| f.id.clone()).collect::<Vec<_>>();
                 assert_eq!(ids(original), ids(&new), "{key}");
@@ -491,7 +507,7 @@ mod tests {
 
     #[test]
     fn every_figure_is_shown() {
-        for lesson in LESSONS.iter() {
+        for lesson in lessons().iter() {
             for (i, f) in lesson.figures.iter().enumerate() {
                 assert!(
                     lesson.passages.iter().any(|p| p.figure == i),

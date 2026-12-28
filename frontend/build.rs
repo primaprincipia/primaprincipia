@@ -71,6 +71,24 @@ fn main() {
         .iter()
         .map(|(name, _)| format!("({name:?}, include_str!({:?})),\n", root.join(name)))
         .collect();
-    let out = Path::new(&env::var("OUT_DIR").unwrap()).join("content.rs");
-    fs::write(out, format!("&[\n{entries}]")).unwrap();
+    let out = env::var("OUT_DIR").unwrap();
+    let out = Path::new(&out);
+    fs::write(out.join("content.rs"), format!("&[\n{entries}]")).unwrap();
+
+    // Downloads are named after the id of their module, so that links to them
+    // stay the same when it moves.
+    let mut downloads = String::new();
+    for module in &catalog.modules {
+        let Ok(folder) = fs::read_dir(root.join(module.dir()).join("files")) else {
+            continue;
+        };
+        for path in folder.map(|e| e.unwrap().path()) {
+            let name = path.file_name().unwrap().to_str().unwrap();
+            downloads += &format!(
+                "({:?}, include_bytes!({path:?})),\n",
+                format!("{}/{name}", module.id)
+            );
+        }
+    }
+    fs::write(out.join("downloads.rs"), format!("&[\n{downloads}]")).unwrap();
 }

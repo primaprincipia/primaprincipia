@@ -1,14 +1,17 @@
-"""Serves the built site and opens its pages in a browser."""
+"""Starts the built server and opens its pages in a browser."""
 
-import json
-import threading
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
+import os
+import socket
+import subprocess
+import time
+from urllib.error import URLError
+from urllib.request import urlopen
 
 import pytest
 from playwright.sync_api import expect
 
 from content import ROOT
+from reader import ready
 
 expect.set_options(timeout=10_000)
 
@@ -21,36 +24,36 @@ HARMLESS = (
 
 
 def pytest_addoption(parser):
-    parser.addoption("--site", default="target/site", help="folder of the built site")
+    parser.addoption("--server", default="target/release/backend", help="built server")
+    parser.addoption("--site", default="target/site", help="folder with its files")
 
 
 @pytest.fixture(scope="session")
 def base_url(pytestconfig):
-    site = ROOT / pytestconfig.getoption("--site")
-    assert (site / "index.html").is_file(), f"no site in {site}, see `just check`"
-
-    class Handler(SimpleHTTPRequestHandler):
-        def __init__(self, *args):
-            super().__init__(*args, directory=str(site))
-
-        def translate_path(self, path):
-            # Every path that isn't a file is a page of the app.
-            file = Path(super().translate_path(path))
-            return str(file if file.is_file() else site / "index.html")
-
-        def do_GET(self):
-            # Always send whole files. WebKit reports a failed integrity check
-            # when a reload gets "304 Not Modified", although all is well.
-            del self.headers["If-Modified-Since"]
-            super().do_GET()
-
-        def log_message(self, *args):
-            pass
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{server.server_port}"
-    server.shutdown()
+    server = ROOT / pytestconfig.getoption("--server")
+    assert server.is_file(), f"no server at {server}, see `just check`"
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        address = f"127.0.0.1:{free.getsockname()[1]}"
+    settings = {
+        "LEPTOS_ENV": "PROD",
+        "LEPTOS_HASH_FILES": "true",
+        "LEPTOS_SITE_ADDR": address,
+        "LEPTOS_SITE_ROOT": str(ROOT / pytestconfig.getoption("--site")),
+        "RUST_LOG": "warn",
+    }
+    process = subprocess.Popen([server], env=os.environ | settings)
+    url = f"http://{address}"
+    for _ in range(100):
+        assert process.poll() is None, "the server has stopped"
+        try:
+            urlopen(f"{url}/api/health").close()
+            break
+        except URLError:
+            time.sleep(0.05)
+    yield url
+    process.terminate()
+    assert process.wait(timeout=10) == 0
 
 
 @pytest.fixture
@@ -58,32 +61,37 @@ def visit(new_context, browser_name):
     """Opens a path as a new reader. Fails the test if the page logs a problem."""
     problems = []
 
+    expected = list(HARMLESS)
+
     def console(message):
         if message.type in ("error", "warning") and not any(
-            text in message.text for text in HARMLESS
+            text in message.text for text in expected
         ):
             problems.append(f"{message.type}: {message.text}")
 
-    def visit(path, width=1280, height=800, phone=False, languages=("en",), **options):
+    def visit(path, width=1280, height=800, phone=False, languages=("en",), status=200, **options):
         if phone:
             width, height = 390, 844
             # Firefox can't emulate a phone, only its size.
             options["is_mobile"] = browser_name != "firefox"
+        if len(languages) == 1:
+            options["locale"] = languages[0]
+        else:
+            # A locale is only one language, and replaces this header.
+            headers = {"Accept-Language": ",".join(languages)}
+            options["extra_http_headers"] = headers
         context = new_context(
             viewport={"width": width, "height": height},
-            locale=languages[0],
             **options,
         )
         context.set_default_timeout(10_000)
-        if len(languages) > 1:
-            context.add_init_script(
-                "Object.defineProperty(navigator, 'languages',"
-                f" {{ get: () => {json.dumps(languages)} }})"
-            )
+        if status != 200:
+            expected.append(f"the server responded with a status of {status}")
         page = context.new_page()
         page.on("console", console)
         page.on("pageerror", lambda error: problems.append(f"exception: {error}"))
-        page.goto(path)
+        assert page.goto(path).status == status
+        ready(page)
         expect(page.locator("main")).to_be_visible()
         return page
 

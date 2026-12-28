@@ -2,7 +2,7 @@
 
 from playwright.sync_api import expect
 
-from reader import answer, heading, lesson_path, module_path, row
+from reader import answer, go, heading, lesson_path, module_path, ready, row
 
 
 def test_quiz_finishes_a_lesson(visit):
@@ -28,7 +28,7 @@ def test_quiz_finishes_a_lesson(visit):
     assert page.evaluate("scrollY") == 0
     expect(finish).to_contain_text("Answer all")
 
-    page.goto(module_path("cs-virtual-memory"))
+    go(page, module_path("cs-virtual-memory"))
     expect(page.locator("main")).to_contain_text("1 of 5 lessons")
     expect(page.locator("main")).to_contain_text("Continue: Page tables in practice")
 
@@ -48,7 +48,7 @@ def test_shell_answers(visit):
 def test_known_module(visit):
     page = visit(module_path("cs-shell"))
     page.get_by_text("I already know this", exact=True).click()
-    page.goto("/en/computer-science/programming")
+    go(page, "/en/computer-science/programming")
     expect(row(page, "The shell")).to_contain_text("Done")
     # Known modules are no longer listed as needed.
     expect(row(page, "C basics")).to_contain_text("After Python basics")
@@ -62,6 +62,7 @@ def test_stored_progress(visit):
         "localStorage.setItem('courses.progress', 'virtual-memory/tlb\\ngone/x\\npointers')"
     )
     page.reload()
+    ready(page)
     expect(page.locator("main")).to_contain_text("I don't know this after all")
-    page.goto(module_path("cs-virtual-memory"))
+    go(page, module_path("cs-virtual-memory"))
     expect(page.locator("main")).to_contain_text("1 of 5 lessons")

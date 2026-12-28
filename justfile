@@ -1,9 +1,9 @@
 export PLAYWRIGHT_BROWSERS_PATH := justfile_directory() / "target/browsers"
 export PYTHONDONTWRITEBYTECODE := "1"
 
-# Serve locally and rebuild on changes
+# Serve on http://localhost:3000 and rebuild on changes
 serve:
-    trunk serve --open
+    cargo leptos watch
 
 test:
     cargo test
@@ -13,7 +13,7 @@ format:
     cargo fmt --check
 
 build:
-    trunk build --release
+    cargo leptos build --release
 
 # Install what the checks need into target
 setup:
@@ -22,7 +22,6 @@ setup:
     target/venv/bin/playwright install chromium firefox webkit
 
 # Run all tests, and check the release build in browsers
-check *browsers="chromium firefox webkit": format test
-    trunk build --release --dist target/site
+check *browsers="chromium firefox webkit": format test build
     target/venv/bin/pytest checks --numprocesses 6 --screenshot only-on-failure \
         --output target/checks {{ prepend("--browser ", browsers) }}

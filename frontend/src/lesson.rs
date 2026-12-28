@@ -8,9 +8,9 @@ use leptos::{ev, html, prelude::*};
 use leptos_router::{components::A, hooks::use_params_map};
 
 use crate::{
-    content::{CATALOG, Lesson, Passage, State, lesson as find_lesson, written},
+    content::{Lesson, Passage, State, catalog, lesson as find_lesson, written},
     figures::{FigureView, Markers},
-    language::{LANGUAGE, t, tf},
+    language::{language, t, tf},
     pages::{Bar, NotFound, crumbs_to, module_at},
     progress::Progress,
     quiz::Quiz,
@@ -77,13 +77,16 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
             active.set(now);
         }
     };
-    let scroll = window_event_listener(ev::scroll, move |_| update());
-    let resize = window_event_listener(ev::resize, move |_| update());
-    on_cleanup(move || {
-        scroll.remove();
-        resize.remove();
+    // Only runs in the browser. After a reload, it may start further down.
+    Effect::new(move |_| {
+        update();
+        let scroll = window_event_listener(ev::scroll, move |_| update());
+        let resize = window_event_listener(ev::resize, move |_| update());
+        on_cleanup(move || {
+            scroll.remove();
+            resize.remove();
+        });
     });
-    window().scroll_to_with_x_and_y(0.0, 0.0);
 
     let go_to = Callback::new(move |i: usize| {
         if let Some(el) = refs.with_value(|r| r[i].get_untracked()) {
@@ -92,7 +95,7 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
             window().scroll_to_with_x_and_y(0.0, top - height() * 0.45 + 40.0);
         }
     });
-    let module = CATALOG.module(lesson.module);
+    let module = catalog().module(lesson.module);
     let this = Entry::Written(lesson.id.to_owned());
     let position = module
         .lessons
@@ -143,8 +146,8 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
             <article lang=lesson.language>
                 <p class="crumb">{tf("Lesson {} of {}", &[&position, &module.lessons.len()])}</p>
                 <h1>{lesson.title.as_str()}</h1>
-                {(lesson.language != LANGUAGE.code).then(|| view! {
-                    <p class="note" lang=LANGUAGE.code>{t("This lesson hasn't been translated yet, so you see the original.")}</p>
+                {(lesson.language != language().code).then(|| view! {
+                    <p class="note" lang=language().code>{t("This lesson hasn't been translated yet, so you see the original.")}</p>
                 })}
                 {lesson.passages.iter().enumerate().map(passage).collect_view()}
                 <Quiz lesson=lesson go_to=go_to />
@@ -168,7 +171,7 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
 fn Finish(lesson: &'static Lesson) -> impl IntoView {
     let progress = expect_context::<Progress>();
     let done = move || progress.lesson(lesson);
-    let next = written(CATALOG.module(lesson.module))
+    let next = written(catalog().module(lesson.module))
         .skip_while(|l| l.id != lesson.id)
         .nth(1);
     view! {
@@ -183,7 +186,7 @@ fn Finish(lesson: &'static Lesson) -> impl IntoView {
             {match next {
                 Some(l) => view! { <A href=l.url()>{tf("Next: {}", &[&l.title])}</A> }.into_any(),
                 None => {
-                    let module = CATALOG.module(lesson.module);
+                    let module = catalog().module(lesson.module);
                     view! { <A href=module.url.as_str()>{tf("Back to {}", &[&module.title])}</A> }.into_any()
                 },
             }}

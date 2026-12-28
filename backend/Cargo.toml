@@ -1,0 +1,19 @@
+[package]
+name = "backend"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+any_spawner = { version = "0.3", features = ["tokio"] }
+axum = "0.8"
+frontend = { workspace = true, features = ["ssr"] }
+leptos = { workspace = true, features = ["ssr"] }
+leptos_axum.workspace = true
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal"] }
+tower-http = { version = "0.6", features = ["compression-br", "compression-gzip", "fs", "trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }

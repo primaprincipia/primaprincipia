@@ -4,7 +4,7 @@ import re
 
 from playwright.sync_api import expect
 
-from reader import answer, heading, lesson_path, module_path
+from reader import answer, go, heading, lesson_path, module_path, ready
 
 
 def path(page):
@@ -21,7 +21,8 @@ def test_start_page(visit):
     # A choice counts for more than the browser.
     page.locator(".language").select_option("en")
     heading(page, re.compile("^Understanding"))
-    page.goto("/")
+    ready(page)
+    go(page, "/")
     heading(page, re.compile("^Understanding"))
     assert path(page) == "/en"
 
@@ -56,7 +57,7 @@ def test_switching_keeps_progress(visit):
 def test_german_pages(visit):
     page = visit("/de")
     expect(page.locator("main")).to_contain_text("Informatik")
-    page.goto(module_path("cs-shell", "de"))
+    go(page, module_path("cs-shell", "de"))
     heading(page, "Die Shell")
 
 

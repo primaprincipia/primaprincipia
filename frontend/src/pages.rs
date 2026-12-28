@@ -2,15 +2,15 @@
 
 use common::catalog::{Course, Entry, Module, Subject, Text, Topic};
 use leptos::{either::Either, prelude::*};
+use leptos_meta::Title;
 use leptos_router::{
-    NavigateOptions,
-    components::{A, Redirect},
+    components::A,
     hooks::{use_navigate, use_params_map},
     params::ParamsMap,
 };
 
 use crate::{
-    content::{CATALOG, Lesson, lesson, markdown, written},
+    content::{catalog, lesson, markdown, written},
     language::{LanguageChoice, root, t, tf},
     progress::Progress,
 };
@@ -32,7 +32,6 @@ pub fn Bar(
     let title = crumbs
         .last()
         .map_or(NAME.to_owned(), |c| format!("{} · {NAME}", c.0));
-    document().set_title(&title);
     let last = crumbs.len();
     let start = (NAME, root());
     let label = |i, name: &'static str| match i {
@@ -40,6 +39,7 @@ pub fn Bar(
         _ => Either::Right(name),
     };
     view! {
+        <Title text=title />
         <header class="bar">
             <nav aria-label=t("Breadcrumb")>
                 <ol class="crumbs">
@@ -60,7 +60,7 @@ pub fn Bar(
 
 /// The way to a module, by way of the topic it belongs to.
 pub fn crumbs_to(module: &'static Module) -> Vec<Crumb> {
-    let (subject, topic) = CATALOG.home(module);
+    let (subject, topic) = catalog().home(module);
     vec![
         (&subject.title, subject.url.clone()),
         (&topic.title, topic.url.clone()),
@@ -70,6 +70,10 @@ pub fn crumbs_to(module: &'static Module) -> Vec<Crumb> {
 
 #[component]
 pub fn NotFound() -> impl IntoView {
+    #[cfg(feature = "ssr")]
+    if let Some(response) = use_context::<leptos_axum::ResponseOptions>() {
+        response.set_status(http::StatusCode::NOT_FOUND);
+    }
     view! {
         <Bar crumbs=vec![(t("Not found"), String::new())] />
         <main class="sheet"><h1>{t("This page doesn't exist")}</h1> <p><A href=root()>{t("Back to the start")}</A></p></main>
@@ -89,7 +93,7 @@ fn tally(modules: Vec<&'static str>) -> impl Fn() -> String + Clone {
         let all = modules.len();
         match modules
             .iter()
-            .filter(|m| progress.module(CATALOG.module(m)))
+            .filter(|m| progress.module(catalog().module(m)))
             .count()
         {
             0 if all == 1 => t("1 module").to_owned(),
@@ -119,7 +123,7 @@ fn offers(subject: &'static Subject) -> impl IntoView {
 
 #[component]
 pub fn Landing() -> impl IntoView {
-    let featured = CATALOG
+    let featured = catalog()
         .subjects
         .iter()
         .flat_map(courses_of)
@@ -133,7 +137,7 @@ pub fn Landing() -> impl IntoView {
             </div>
             <h2>{t("Subjects")}</h2>
             <div class="subjects">
-                {CATALOG.subjects.iter().map(|s| view! {
+                {catalog().subjects.iter().map(|s| view! {
                     <A href=s.url.as_str()>
                         <h3>{s.title.as_str()}</h3>
                         <p>{s.about.summary.as_str()}</p>
@@ -157,7 +161,10 @@ pub fn Landing() -> impl IntoView {
 }
 
 fn find_subject(id: Option<String>) -> Option<&'static Subject> {
-    CATALOG.subjects.iter().find(|s| Some(&s.id) == id.as_ref())
+    catalog()
+        .subjects
+        .iter()
+        .find(|s| Some(&s.id) == id.as_ref())
 }
 
 #[component]
@@ -183,7 +190,7 @@ pub fn SubjectPage() -> impl IntoView {
                             <p class="state">{tally(topic_modules(t))}</p>
                         </div>
                         <ul>
-                            {t.modules.iter().map(|id| CATALOG.module(id)).map(|m| view! {
+                            {t.modules.iter().map(|id| catalog().module(id)).map(|m| view! {
                                 <li><Mark module=m /><A href=m.url.as_str()>{m.title.as_str()}</A></li>
                             }).collect_view()}
                         </ul>
@@ -223,7 +230,7 @@ fn Courses(courses: Vec<&'static Course>, #[prop(optional)] labelled: bool) -> i
     view! {
         <div class="rows">
             {courses.into_iter().map(|c| {
-                let plan = CATALOG.plan(c);
+                let plan = catalog().plan(c);
                 let subject = labelled.then(|| subject_of(c).title.as_str());
                 view! {
                     <A href=c.url.as_str() attr:class="row">
@@ -241,7 +248,7 @@ fn Courses(courses: Vec<&'static Course>, #[prop(optional)] labelled: bool) -> i
 }
 
 fn subject_of(course: &Course) -> &'static Subject {
-    CATALOG
+    catalog()
         .subjects
         .iter()
         .find(|s| s.id == course.subject)
@@ -252,7 +259,7 @@ fn courses_of(subject: &Subject) -> Vec<&'static Course> {
     subject
         .courses
         .iter()
-        .filter_map(|id| CATALOG.courses.iter().find(|c| c.id == *id))
+        .filter_map(|id| catalog().courses.iter().find(|c| c.id == *id))
         .collect()
 }
 
@@ -261,7 +268,7 @@ pub fn CoursePage() -> impl IntoView {
     let params = use_params_map();
     let find = move || {
         let (subject, id) = params.with(|p| Some((p.get("subject")?, p.get("course")?)))?;
-        CATALOG
+        catalog()
             .courses
             .iter()
             .find(|c| c.id == id && c.subject == subject)
@@ -276,7 +283,7 @@ pub fn CoursePage() -> impl IntoView {
 fn CourseView(course: &'static Course) -> impl IntoView {
     let progress = expect_context::<Progress>();
     let subject = subject_of(course);
-    let plan = CATALOG.plan(course);
+    let plan = catalog().plan(course);
     let required = StoredValue::new(plan.required.clone());
     let ids =
         |modules: &[&'static Module]| modules.iter().map(|m| m.id.as_str()).collect::<Vec<_>>();
@@ -392,8 +399,8 @@ fn Rows(
     view! {
         <div class="rows">
             {ids.into_iter().enumerate().map(|(i, id)| {
-                let m = CATALOG.module(id);
-                let home = CATALOG.home(m).0;
+                let m = catalog().module(id);
+                let home = catalog().home(m).0;
                 view! {
                     <A href=m.url.as_str() attr:class=if goals.contains(&m.id) { "row goal" } else { "row" }>
                         <Mark module=m number=numbered.then_some(i + 1) />
@@ -412,33 +419,11 @@ fn Rows(
 
 /// The module that a path leads to.
 pub fn module_at(params: &ParamsMap) -> Option<&'static Module> {
-    CATALOG.at(
+    catalog().at(
         &params.get("subject")?,
         &params.get("topic")?,
         &params.get("module")?,
     )
-}
-
-/// Leads from the id of a module or lesson to its current path, for links that
-/// have to last. Understands former ids.
-#[component]
-pub fn Permalink() -> impl IntoView {
-    let params = use_params_map();
-    let find = move || {
-        let (module, name) = params.with(|p| Some((p.get("module")?, p.get("lesson"))))?;
-        let module = CATALOG.resolve(&module)?;
-        match name {
-            None => Some(module.url.clone()),
-            Some(name) => lesson(&module.id, &name).map(Lesson::url),
-        }
-    };
-    move || match find() {
-        None => Either::Left(view! { <NotFound /> }),
-        // Replaces the permalink, so that going back doesn't lead here again.
-        Some(path) => Either::Right(view! {
-            <Redirect path=path options=NavigateOptions { replace: true, ..Default::default() } />
-        }),
-    }
 }
 
 #[component]
@@ -456,10 +441,10 @@ fn ModuleView(module: &'static Module) -> impl IntoView {
     let id = module.id.as_str();
     let next = move || written(module).find(|l| !progress.lesson(l));
     let started = move || written(module).any(|l| progress.lesson(l));
-    let courses: Vec<_> = CATALOG
+    let courses: Vec<_> = catalog()
         .courses
         .iter()
-        .filter(|c| CATALOG.plan(c).required.iter().any(|m| m.id == id))
+        .filter(|c| catalog().plan(c).required.iter().any(|m| m.id == id))
         .collect();
 
     view! {
@@ -493,7 +478,7 @@ fn ModuleView(module: &'static Module) -> impl IntoView {
                     <h2>{t("Not required, but helpful")}</h2>
                     <ul class="helps">
                         {module.helps.iter().map(|(id, why)| {
-                            let m = CATALOG.module(id);
+                            let m = catalog().module(id);
                             view! { <li><A href=m.url.as_str()>{m.title.as_str()}</A>{format!(": {why}")}</li> }
                         }).collect_view()}
                     </ul>
@@ -542,9 +527,13 @@ fn Neighbours(module: &'static Module) -> impl IntoView {
     };
 
     // Stack the groups that have any modules, and remember where each node went.
-    let helps: Vec<_> = module.helps.iter().map(|h| CATALOG.module(&h.0)).collect();
-    let needs: Vec<_> = module.needs.iter().map(|n| CATALOG.module(n)).collect();
-    let next = CATALOG.leads_to(&module.id);
+    let helps: Vec<_> = module
+        .helps
+        .iter()
+        .map(|h| catalog().module(&h.0))
+        .collect();
+    let needs: Vec<_> = module.needs.iter().map(|n| catalog().module(n)).collect();
+    let next = catalog().leads_to(&module.id);
     let mut y = 0;
     let mut nodes = Vec::new();
     let mut group =

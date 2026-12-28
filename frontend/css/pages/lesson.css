@@ -102,8 +102,9 @@
     }
   }
 
-  /* On paper, figures are always within the text. */
-  @media screen and (min-width: 960px) {
+  /* Otherwise figures are within the text: on paper, and without JavaScript,
+     since nothing would change the figure beside it. */
+  @media screen and (min-width: 960px) and (scripting: enabled) {
     .lesson.beside {
       display: grid;
       grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

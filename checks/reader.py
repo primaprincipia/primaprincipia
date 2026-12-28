@@ -18,6 +18,16 @@ def lesson_path(lesson, language="en"):
     return f"{module_path(module, language)}/{name}"
 
 
+def ready(page):
+    """Waits until the page reacts, which is a moment after it is shown."""
+    page.wait_for_selector("html[data-ready]", state="attached")
+
+
+def go(page, path):
+    page.goto(path)
+    ready(page)
+
+
 def heading(page, text):
     expect(page.locator("h1")).to_have_text(text)
 

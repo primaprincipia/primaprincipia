@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use common::catalog::{Entry, Module};
 use leptos::prelude::*;
 
-use crate::content::{CATALOG, Lesson, written};
+use crate::content::{Lesson, catalog, written};
 
 const KEY: &str = "courses.progress";
 
@@ -17,7 +17,7 @@ const KEY: &str = "courses.progress";
 #[derive(Clone, Copy)]
 pub struct Progress(RwSignal<BTreeSet<String>>);
 
-pub fn storage() -> Option<web_sys::Storage> {
+fn storage() -> Option<web_sys::Storage> {
     window().local_storage().ok().flatten()
 }
 
@@ -26,16 +26,22 @@ fn current(key: &str) -> String {
     let (module, lesson) = key
         .split_once('/')
         .map_or((key, None), |(m, l)| (m, Some(l)));
-    let module = CATALOG.resolve(module).map_or(module, |m| &m.id);
+    let module = catalog().resolve(module).map_or(module, |m| &m.id);
     lesson.map_or(module.to_owned(), |l| format!("{module}/{l}"))
 }
 
 impl Progress {
-    pub fn load() -> Self {
-        let saved = storage()
-            .and_then(|s| s.get_item(KEY).ok().flatten())
-            .unwrap_or_default();
-        Self(RwSignal::new(saved.lines().map(current).collect()))
+    /// Starts out empty, since the server renders the same page for everyone.
+    /// The browser adds what it has stored once the page is there.
+    pub fn new() -> Self {
+        let progress = RwSignal::new(BTreeSet::new());
+        Effect::new(move |_| {
+            let saved = storage().and_then(|s| s.get_item(KEY).ok().flatten());
+            if let Some(saved) = saved {
+                progress.update(|p| p.extend(saved.lines().map(current)));
+            }
+        });
+        Self(progress)
     }
 
     fn set(self, key: String, done: bool) {
@@ -84,7 +90,7 @@ impl Progress {
         module
             .needs
             .iter()
-            .map(|n| CATALOG.module(n))
+            .map(|n| catalog().module(n))
             .filter(|n| !self.module(n))
             .map(|n| n.title.as_str())
             .collect()

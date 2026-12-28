@@ -34,12 +34,15 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: taiki-e/install-action@v2
         with:
-          tool: trunk@0.22.3
-      - run: trunk build --release --locked --dist target/site
+          tool: cargo-leptos@0.3.14
+      - run: cargo leptos build --release
       - uses: actions/upload-artifact@v7
         with:
           name: site
-          path: target/site
+          path: |
+            target/release/backend
+            target/release/hash.txt
+            target/site
 
   browser:
     needs: build
@@ -53,7 +56,9 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: site
-          path: target/site
+          path: target
+      # Artifacts don't keep permissions.
+      - run: chmod +x target/release/backend
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"

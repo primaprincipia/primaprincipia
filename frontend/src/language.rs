@@ -1,42 +1,58 @@
 //! Which language the site is shown in.
 //!
 //! Every path starts with it, such as `/en` or `/de/mathematics`, so that one
-//! address always shows the same page. It is fixed when the page is loaded, so
-//! nothing else has to react to it.
+//! address always shows the same page. The server renders all languages at
+//! once, so there it depends on the request. In the browser it is fixed when the
+//! page is loaded, and nothing else has to react to it.
 //!
-//! Only `/` has no language, and leads to the reader's own. That choice is
-//! stored in the browser for now, and later belongs in the reader's profile.
+//! Only `/` has no language, and the server leads from there to the reader's
+//! own. That choice is stored in a cookie for now, and later belongs in the
+//! reader's profile.
 
-use std::{fmt::Display, sync::LazyLock};
+use std::{fmt::Display, sync::OnceLock};
 
+use common::catalog::Catalog;
 use leptos::prelude::*;
+use wasm_bindgen::JsCast;
 
-use crate::progress::storage;
+use crate::content::Lesson;
 
-const KEY: &str = "courses.language";
+/// Cookie with the language that the reader chose.
+pub const COOKIE: &str = "language";
 
 pub struct Language {
     pub code: &'static str,
     name: &'static str,
     /// Lines of `English = translation`, for everything outside the lessons.
     texts: &'static str,
+    /// The content in this language, read when it is first needed.
+    pub catalog: OnceLock<Catalog>,
+    pub lessons: OnceLock<Vec<Lesson>>,
+}
+
+impl Language {
+    const fn new(code: &'static str, name: &'static str, texts: &'static str) -> Self {
+        Self {
+            code,
+            name,
+            texts,
+            catalog: OnceLock::new(),
+            lessons: OnceLock::new(),
+        }
+    }
 }
 
 /// The original comes first.
 static LANGUAGES: [Language; 2] = [
-    Language {
-        code: "en",
-        name: "English",
-        texts: "",
-    },
-    Language {
-        code: "de",
-        name: "Deutsch",
-        texts: include_str!("../../content/interface.de.txt"),
-    },
+    Language::new("en", "English", ""),
+    Language::new(
+        "de",
+        "Deutsch",
+        include_str!("../../content/interface.de.txt"),
+    ),
 ];
 
-fn find(code: &str) -> Option<&'static Language> {
+pub fn find(code: &str) -> Option<&'static Language> {
     LANGUAGES.iter().find(|l| l.code == code)
 }
 
@@ -47,46 +63,55 @@ fn split(path: &str) -> Option<(&'static Language, &str)> {
     Some((find(&path[..end])?, &path[end..]))
 }
 
+/// The language of a path. Broken paths without one get the original, so that
+/// they are the same for everyone too.
+pub fn of(path: &str) -> &'static Language {
+    split(path).map_or(&LANGUAGES[0], |(language, _)| language)
+}
+
+/// What the reader chose, or else the first language of the browser we have.
+/// `accepted` looks like `de-AT,de;q=0.9,en;q=0.8`, in order of preference.
+pub fn preferred(chosen: Option<&str>, accepted: &str) -> &'static Language {
+    let browser = || {
+        accepted
+            .split(',')
+            .find_map(|l| find(l.trim().split(['-', ';']).next()?))
+    };
+    chosen
+        .and_then(find)
+        .or_else(browser)
+        .unwrap_or(&LANGUAGES[0])
+}
+
+/// Language of the request that is being rendered.
+#[cfg(feature = "ssr")]
+#[derive(Clone, Copy)]
+pub struct Requested(pub &'static Language);
+
+/// The language of the page.
+#[cfg(feature = "ssr")]
+pub fn language() -> &'static Language {
+    match use_context::<Requested>() {
+        Some(Requested(language)) => language,
+        None if cfg!(test) => &LANGUAGES[0],
+        None => panic!("a text outside of a request"),
+    }
+}
+
+/// The language of the page.
+#[cfg(not(feature = "ssr"))]
+pub fn language() -> &'static Language {
+    static LANGUAGE: std::sync::LazyLock<&Language> = std::sync::LazyLock::new(|| of(&path()));
+    *LANGUAGE
+}
+
 fn path() -> String {
     window().location().pathname().unwrap_or_default()
 }
 
-/// What the reader chose, or else the first language of the browser we have.
-fn preferred() -> &'static Language {
-    let chosen = storage()
-        .and_then(|s| s.get_item(KEY).ok().flatten())
-        .and_then(|code| find(&code));
-    let browser = || {
-        window()
-            .navigator()
-            .languages()
-            .iter()
-            .filter_map(|l| l.as_string())
-            .find_map(|l| find(l.split('-').next()?))
-    };
-    chosen.or_else(browser).unwrap_or(&LANGUAGES[0])
-}
-
-/// The language of the path. Broken paths without one still need some texts.
-pub static LANGUAGE: LazyLock<&Language> = LazyLock::new(|| {
-    if cfg!(not(target_arch = "wasm32")) {
-        return &LANGUAGES[0]; // unit tests
-    }
-    split(&path()).map_or_else(preferred, |(language, _)| language)
-});
-
 /// Path of the start page in the current language.
 pub fn root() -> String {
-    format!("/{}", LANGUAGE.code)
-}
-
-/// Lead from `/` to the start page in the reader's language.
-pub fn enter() {
-    if path() == "/"
-        && let Ok(history) = window().history()
-    {
-        let _ = history.replace_state_with_url(&"".into(), "", Some(&root()));
-    }
+    format!("/{}", language().code)
 }
 
 fn lookup(texts: &'static str, english: &str) -> Option<&'static str> {
@@ -99,7 +124,7 @@ fn lookup(texts: &'static str, english: &str) -> Option<&'static str> {
 
 /// Translate a text of the interface.
 pub fn t(english: &'static str) -> &'static str {
-    lookup(LANGUAGE.texts, english).unwrap_or(english)
+    lookup(language().texts, english).unwrap_or(english)
 }
 
 /// Translate a text and fill in each `{}`, in order.
@@ -109,20 +134,14 @@ pub fn tf(english: &'static str, values: &[&dyn Display]) -> String {
     })
 }
 
-/// Lets assistive technology and the browser know the language.
-pub fn announce() {
-    if let Some(root) = document().document_element() {
-        let _ = root.set_attribute("lang", LANGUAGE.code);
-    }
-}
-
 #[component]
 pub fn LanguageChoice() -> impl IntoView {
     let choose = |e| {
         let code = event_target_value(&e);
-        if let Some(storage) = storage() {
-            let _ = storage.set_item(KEY, &code);
-        }
+        let cookie = format!("{COOKIE}={code}; Path=/; Max-Age=31536000; SameSite=Lax");
+        let _ = document()
+            .unchecked_into::<web_sys::HtmlDocument>()
+            .set_cookie(&cookie);
         // The same page, loaded again.
         let path = path();
         let rest = split(&path).map_or("", |(_, rest)| rest);
@@ -131,7 +150,7 @@ pub fn LanguageChoice() -> impl IntoView {
     view! {
         <select class="language" aria-label=t("Language") on:change=choose>
             {LANGUAGES.iter().map(|l| view! {
-                <option value=l.code selected=l.code == LANGUAGE.code>{l.name}</option>
+                <option value=l.code selected=l.code == language().code>{l.name}</option>
             }).collect_view()}
         </select>
     }
@@ -199,6 +218,15 @@ mod tests {
         for path in ["/", "/a/b", "/xx/a", "/entropy"] {
             assert!(parts(path).is_none(), "{path}");
         }
+    }
+
+    #[test]
+    fn readers_get_their_language() {
+        let code = |chosen, accepted| preferred(chosen, accepted).code;
+        assert_eq!(code(None, "fr-FR, de-AT;q=0.9,en;q=0.8"), "de");
+        assert_eq!(code(Some("en"), "de"), "en");
+        assert_eq!(code(Some("xx"), "de"), "de");
+        assert_eq!(code(None, ""), "en");
     }
 
     #[test]

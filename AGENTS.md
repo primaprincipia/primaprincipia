@@ -1,9 +1,10 @@
 # Agents
 
 Three modules with lessons, and placeholders for others. Needs
-[Trunk](https://trunkrs.dev/) and the `wasm32-unknown-unknown` target.
+[cargo-leptos](https://github.com/leptos-rs/cargo-leptos) and the
+`wasm32-unknown-unknown` target.
 
-    just serve   # or: trunk serve --open
+    just serve   # or: cargo leptos watch
     just test    # or: cargo test
     just setup   # once, installs Python packages and browsers for the checks
     just check   # everything that CI runs, `just check firefox` for one browser
@@ -14,13 +15,16 @@ Three modules with lessons, and placeholders for others. Needs
   its lessons, and `files/` that they offer for download.
 - `content/**/*.de.md`: translations, next to their originals.
 - `content/interface.de.txt`: translations of all texts in the Rust code.
-- `checks/`: opens the built site in real browsers, and runs the code from the
-  lessons. New lessons are picked up automatically, but their quizzes and
-  figures need their own checks.
-- `common/`: what the site, its build script and later the server share.
+- `checks/`: starts the built server, opens its pages in real browsers, and runs
+  the code from the lessons. New lessons are picked up automatically, but their
+  quizzes and figures need their own checks.
+- `common/`: what the site, its build script and the server share.
   `catalog.rs` reads and checks the content. The rules are described at the top.
-- `frontend/`: the site. `build.rs` checks the content and embeds it, and
-  `downloads.sh` copies the files that lessons offer. In `src/`:
+- `backend/`: the server. `site.rs` says what is served where, and how long the
+  CDN and browsers may keep it.
+- `frontend/`: the pages, built both for the server and for the browser.
+  `build.rs` checks the content and embeds it. In `src/`:
+  - `lib.rs`: the document, and which page belongs to which path.
   - `language.rs`: the language of the page. Use `t("…")` for texts in the code.
   - `content.rs`: reads lessons. The syntax for figures and quizzes is described
     at the top.
@@ -30,7 +34,7 @@ Three modules with lessons, and placeholders for others. Needs
   - `machine.rs`, `vm.rs`, `pipeline.rs`: the simulations behind them.
   - `pages.rs`: landing page, subjects, topics, courses and modules.
   - `progress.rs`: finished lessons, stored in the browser for now.
-- `frontend/css/`: the styles, see below. `index.html` lists the files.
+- `frontend/css/`: the styles, see below. `main.css` lists the files.
 - `frontend/assets/`: fonts, icons, and the logo in the header, which CSS
   colours.
 - `logo/`: the original logo files, in all variants.
@@ -102,8 +106,14 @@ out the structure.
 
 ### Technology
 
-- Rust and Leptos, rendered in the browser. Lessons are Markdown, so writing
-  one needs no Rust unless it needs a new kind of figure.
+- Rust and Leptos. Lessons are Markdown, so writing one needs no Rust unless it
+  needs a new kind of figure.
+- An Axum server renders all pages, and the same code then takes over in the
+  browser. A CDN in front of it answers most requests.
+- So that the CDN can keep them, pages are the same for everyone. Anything that
+  depends on the reader, such as progress, is added in the browser. Only `/`
+  differs, and is never kept.
+- Lessons can be read without JavaScript, with the figures within the text.
 - Progress is stored in the browser for now, and only `progress.rs` knows about
   that. Later there will be accounts, with progress stored on a server.
 - URLs follow the folders: `/en/<subject>`, `/en/<subject>/<topic>`,

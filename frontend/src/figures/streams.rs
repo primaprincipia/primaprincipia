@@ -1,7 +1,5 @@
 //! Where the standard streams of a program lead.
 
-use std::sync::LazyLock;
-
 use leptos::prelude::*;
 
 use super::{arrow, field};
@@ -10,6 +8,7 @@ use crate::{
     language::{t, tf},
 };
 
+#[derive(Clone, Copy)]
 struct Setup {
     command: &'static str,
     input: &'static str,
@@ -31,7 +30,7 @@ fn setup(
     }
 }
 
-static SETUPS: LazyLock<[Setup; 5]> = LazyLock::new(|| {
+fn setups() -> [Setup; 5] {
     [
         setup("grep error", t("keyboard"), t("screen"), t("screen")),
         setup("grep error < app.log", "app.log", t("screen"), t("screen")),
@@ -54,14 +53,14 @@ static SETUPS: LazyLock<[Setup; 5]> = LazyLock::new(|| {
             "all.txt",
         ),
     ]
-});
+}
 
 #[cfg(test)]
 pub const LAST: usize = 4;
 
 #[component]
 pub fn Streams(state: Signal<State>) -> impl IntoView {
-    let now = move || &SETUPS[state.with(|s| s.to)];
+    let now = move || setups()[state.with(|s| s.to)];
     let joined = move || now().output == now().errors;
     let label_x = move || if joined() { 372 } else { 352 };
     // A box on the right, visible while `on`.
@@ -69,7 +68,7 @@ pub fn Streams(state: Signal<State>) -> impl IntoView {
         view! {
             <g class="field reveal" class:on=move || on(joined())>
                 <rect x="420" y=y width="140" height="44" />
-                <text x="490" y=y + 27.0>{move || name(now())}</text>
+                <text x="490" y=y + 27.0>{move || name(&now())}</text>
             </g>
         }
     };
