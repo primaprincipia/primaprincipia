@@ -1,0 +1,21 @@
+/* The translation lookaside buffer: a table whose rows show hits and misses. */
+
+@layer figures {
+  .tlb {
+    tr {
+      transition: background .3s;
+
+      &.hit {
+        background: var(--accent-fill);
+      }
+
+      &.miss {
+        background: var(--contrast-fill);
+      }
+    }
+
+    .table th, .table td {
+      padding-left: 10px;
+    }
+  }
+}

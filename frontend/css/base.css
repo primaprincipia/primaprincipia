@@ -1,0 +1,113 @@
+/* Plain elements, before any component changes them. */
+
+@layer base {
+  * {
+    box-sizing: border-box;
+    /* Lets long content shrink within grids and flex boxes */
+    min-width: 0;
+  }
+
+  body {
+    margin: 0;
+    background: var(--background);
+    color: var(--text);
+    font: var(--size-l)/1.55 var(--sans);
+  }
+
+  h1, h2, h3 {
+    margin: 0;
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+
+  p {
+    margin: .7em 0 0;
+  }
+
+  code, pre {
+    font-family: var(--mono);
+  }
+
+  a {
+    color: inherit;
+    text-underline-offset: 3px;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  button {
+    min-height: 40px;
+    padding: 0 14px;
+    background: var(--background);
+    border: 1px solid var(--outline);
+    border-radius: var(--radius);
+    color: inherit;
+    font: inherit;
+    font-size: var(--size-m);
+    cursor: pointer;
+
+    &:disabled {
+      opacity: .45;
+      cursor: default;
+    }
+
+    /* The main thing to do */
+    &.primary {
+      background: var(--text);
+      border-color: var(--text);
+      color: var(--background);
+    }
+
+    /* Less important, such as "Reset" */
+    &.quiet {
+      background: none;
+      border-color: transparent;
+      color: var(--text-soft);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    /* Looks like a link within a sentence */
+    &.link {
+      min-height: 0;
+      padding: 0;
+      background: none;
+      border: 0;
+      color: inherit;
+      font: inherit;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+
+  input {
+    height: 40px;
+    padding: 0 10px;
+    background: var(--background);
+    border: 1px solid var(--outline);
+    border-radius: var(--radius);
+    color: var(--text);
+    font: var(--size-l) var(--mono);
+  }
+
+  /* Less important text */
+  .soft {
+    color: var(--text-soft);
+  }
+
+  /* Short remarks such as "3 of 5 modules done" */
+  .state {
+    color: var(--text-soft);
+    font-size: var(--size-s);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    /* Has to win over every component, so this is the one `!important`. */
+    *, *::before, *::after {
+      transition: none !important;
+    }
+  }
+}

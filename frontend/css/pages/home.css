@@ -1,0 +1,40 @@
+/* The landing page: subjects side by side, each with its topics. */
+
+@layer pages {
+  .subjects {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2xl);
+    margin-bottom: var(--space-3xl);
+
+    @media (max-width: 859px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    section {
+      display: flex;
+      flex-direction: column;
+      padding-top: var(--space-l);
+      border-top: 2px solid var(--text);
+    }
+
+    h2 {
+      font-size: 23px;
+    }
+
+    ul {
+      margin: 14px 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    li {
+      padding: 5px 0;
+    }
+
+    /* At the bottom, so that it lines up between subjects */
+    .state {
+      margin-top: auto;
+    }
+  }
+}

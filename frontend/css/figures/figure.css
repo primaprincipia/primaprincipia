@@ -1,0 +1,131 @@
+/* The frame of every figure, and the parts that drawings share. */
+
+@layer figures {
+  figure {
+    max-width: 620px;
+    margin: 0 auto;
+
+    svg {
+      display: block;
+      width: 100%;
+    }
+  }
+
+  figcaption {
+    margin-top: 18px;
+    color: var(--text-soft);
+    font-size: var(--size-s);
+    line-height: 1.5;
+
+    b {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    @media (max-height: 790px) {
+      .slot & {
+        margin-top: 10px;
+      }
+    }
+  }
+
+  /* Arrow tips, which all drawings use */
+  .defs {
+    position: absolute;
+
+    .accent {
+      fill: var(--accent);
+    }
+
+    .contrast {
+      fill: var(--contrast);
+    }
+  }
+
+  figure svg {
+    text {
+      fill: var(--text);
+      font: var(--size-m) var(--mono);
+      text-anchor: middle;
+    }
+
+    .label {
+      font: 600 var(--size-m) var(--sans);
+
+      &.small {
+        fill: var(--text-soft);
+        font-size: var(--size-s);
+        font-weight: 400;
+      }
+    }
+
+    .left {
+      text-anchor: start;
+    }
+
+    /* Appears at some step */
+    .reveal {
+      opacity: 0;
+      transition: opacity .4s;
+
+      &.on {
+        opacity: 1;
+      }
+    }
+
+    /* A box with a value, coloured while it is being explained */
+    .field {
+      rect {
+        fill: var(--background);
+        stroke: var(--outline);
+        transition: fill .3s, stroke .3s;
+      }
+
+      &.on.accent rect {
+        fill: var(--accent-fill);
+        stroke: var(--accent);
+      }
+
+      &.on.tint rect {
+        fill: var(--accent-tint);
+        stroke: var(--accent);
+      }
+
+      &.on.contrast rect {
+        fill: var(--contrast-fill);
+        stroke: var(--contrast);
+      }
+    }
+
+    /* Draws itself when it appears. Paths have a length of 1, so moving a dash
+       of that length reveals them from start to end. */
+    .arrow {
+      fill: none;
+      stroke-width: 1.8;
+      stroke-dasharray: 1;
+      stroke-dashoffset: 1;
+      opacity: 0;
+      transition: stroke-dashoffset .6s ease-in-out, opacity .15s;
+      pointer-events: none;
+
+      &.on {
+        stroke-dashoffset: 0;
+        opacity: 1;
+      }
+
+      &.accent {
+        stroke: var(--accent);
+      }
+
+      &.contrast {
+        stroke: var(--contrast);
+      }
+
+      /* Follows a pointer instead of drawing itself */
+      &.moving {
+        stroke-dasharray: none;
+        transition: d .45s ease-in-out, opacity .3s;
+      }
+    }
+  }
+}

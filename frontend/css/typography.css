@@ -1,0 +1,74 @@
+/* The text of a lesson: passages, headings, lists and quotes.
+
+   This is in the base layer, because figures and quizzes also sit within the
+   article and have to win over it. */
+
+@layer base {
+  article {
+    h1 {
+      margin-bottom: 20px;
+      font-size: var(--size-4xl);
+
+      @media (max-width: 599px) {
+        font-size: 32px;
+      }
+    }
+
+    section {
+      font: var(--size-xl)/1.65 var(--serif);
+
+      h2 {
+        padding-top: 1.7em;
+        font: 600 var(--size-3xl)/1.25 var(--sans);
+      }
+
+      p, ul {
+        margin: 1em 0 0;
+      }
+
+      li + li {
+        margin-top: .3em;
+      }
+    }
+
+    p code {
+      padding: .1em .3em;
+      background: var(--panel);
+      border-radius: 3px;
+      font-size: .86em;
+    }
+
+    sup {
+      font-size: .7em;
+      /* Keeps the lines evenly spaced */
+      line-height: 0;
+    }
+
+    /* Hints and warnings */
+    blockquote {
+      margin: 1.2em 0 0;
+      padding: 12px 18px 14px;
+      background: var(--contrast-fill);
+      border-left: 3px solid var(--contrast);
+      font: var(--size-l)/1.6 var(--sans);
+
+      p {
+        margin: 0;
+      }
+
+      p code {
+        padding: 0;
+        background: none;
+      }
+    }
+
+    /* Licence and source */
+    footer {
+      margin-top: var(--space-3xl);
+      padding-top: var(--space-l);
+      border-top: var(--border);
+      color: var(--text-soft);
+      font-size: var(--size-s);
+    }
+  }
+}

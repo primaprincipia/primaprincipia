@@ -1,0 +1,19 @@
+/* Address spaces of two processes, and the rows of page tables. */
+
+@layer figures {
+  figure svg {
+    /* All the addresses of a process, most of them unused */
+    .space {
+      fill: none;
+      stroke: var(--outline);
+      stroke-dasharray: 3 4;
+    }
+
+    /* Number of a row in a page table */
+    .index {
+      fill: var(--text-soft);
+      font-size: var(--size-s);
+      text-anchor: end;
+    }
+  }
+}

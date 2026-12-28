@@ -1,0 +1,76 @@
+/* Memory as a grid of cells, with the C code that changes it. */
+
+@layer figures {
+  .memory {
+    .cell {
+      outline: none;
+
+      rect {
+        fill: var(--background);
+        stroke: var(--outline);
+        transition: fill .25s;
+      }
+
+      /* Can be selected and changed */
+      &.live {
+        cursor: pointer;
+      }
+
+      /* Belongs to a variable */
+      &.named rect {
+        fill: var(--accent-tint);
+      }
+
+      /* Being read right now */
+      &.look rect {
+        fill: var(--contrast-fill);
+        stroke: var(--contrast);
+        stroke-width: 2;
+      }
+
+      &.selected rect, &:focus-visible rect {
+        stroke: var(--accent);
+        stroke-width: 3;
+      }
+
+      .addr {
+        fill: var(--text-soft);
+        font-size: var(--size-xs);
+        text-anchor: start;
+      }
+
+      .value {
+        font-size: 19px;
+        font-weight: 600;
+      }
+
+      /* The value as a character */
+      .glyph {
+        fill: var(--text-soft);
+        font-size: var(--size-s);
+      }
+    }
+
+    /* Bracket with the name of a variable */
+    .tag line {
+      stroke: var(--text);
+      stroke-width: 1.5;
+    }
+
+    .snippet {
+      min-height: 4.8em;
+      margin: var(--space-l) 0 0;
+      font-size: var(--size-m);
+      line-height: 1.6;
+
+      /* Beside the text the gap stays, so that the drawing doesn't move. */
+      &.hidden {
+        visibility: hidden;
+
+        .inline & {
+          display: none;
+        }
+      }
+    }
+  }
+}

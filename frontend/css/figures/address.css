@@ -1,0 +1,59 @@
+/* An address as hexadecimal digits with their bits, coloured by meaning. */
+
+@layer figures {
+  .address {
+    label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    input {
+      width: 8.6em;
+    }
+
+    /* Eight columns, each with a digit above its four bits */
+    .nibbles {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 3px;
+      margin-top: 20px;
+
+      & > div {
+        display: grid;
+        gap: 3px;
+      }
+
+      span {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+
+      b, i {
+        background: var(--background);
+        font: 26px/1.7 var(--mono);
+        text-align: center;
+        transition: background .3s, color .3s;
+      }
+
+      i {
+        font-size: clamp(11px, 1.4vw, 15px);
+      }
+
+      .accent {
+        background: var(--accent-fill);
+        color: var(--accent);
+      }
+
+      .tint {
+        background: var(--accent-tint);
+        color: var(--accent);
+      }
+
+      .contrast {
+        background: var(--contrast-fill);
+        color: var(--contrast);
+      }
+    }
+  }
+}

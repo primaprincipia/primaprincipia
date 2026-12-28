@@ -1,0 +1,38 @@
+/* Tables from Markdown, and the ones in simulations. */
+
+@layer figures {
+  .table {
+    overflow-x: auto;
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--size-m);
+      font-variant-numeric: tabular-nums;
+
+      @media (max-width: 599px) {
+        font-size: var(--size-s);
+      }
+    }
+
+    th, td {
+      padding: var(--space-s) var(--space-m) var(--space-s) 0;
+      vertical-align: top;
+    }
+
+    th {
+      border-bottom: 1.5px solid var(--text);
+      font-weight: 600;
+      text-align: left;
+    }
+
+    td {
+      border-bottom: var(--border);
+    }
+
+    sup {
+      font-size: .75em;
+      line-height: 0;
+    }
+  }
+}

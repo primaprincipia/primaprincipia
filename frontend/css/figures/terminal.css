@@ -1,0 +1,54 @@
+/* A terminal session. The command being explained is highlighted. */
+
+@layer figures {
+  .terminal {
+    padding: var(--space-m) 0;
+    background: var(--background);
+    border: var(--border);
+    border-radius: var(--radius);
+    font: var(--size-s)/1.55 var(--mono);
+
+    /* A command and its output */
+    & > div {
+      padding: 3px 14px;
+      border-left: 3px solid transparent;
+      transition: background .3s;
+
+      &.on {
+        background: var(--accent-tint);
+        border-color: var(--accent);
+      }
+
+      /* Not run yet. Keeps its space, so that nothing moves. */
+      &.hidden {
+        visibility: hidden;
+      }
+    }
+
+    pre {
+      margin: 0;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+
+    /* Indented by the prompt, so that long commands wrap next to it */
+    .command {
+      margin: 0;
+      padding-left: 2ch;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+
+      &::before {
+        content: "$ ";
+        margin-left: -2ch;
+        color: var(--text-soft);
+        font-weight: 400;
+      }
+    }
+
+    /* A single command above a drawing, without output */
+    & > .command {
+      padding-left: calc(14px + 2ch);
+    }
+  }
+}

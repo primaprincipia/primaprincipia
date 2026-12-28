@@ -82,7 +82,7 @@ pub fn Markers() -> impl IntoView {
     view! {
         <svg class="defs" width="0" height="0" aria-hidden="true">
             <defs>
-                {["page", "off"].map(|c| view! {
+                {["accent", "contrast"].map(|c| view! {
                     <marker id=format!("tip-{c}") class=c viewBox="0 0 10 10" refX="9" refY="5"
                         markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
                         <path d="M0 0 L10 5 L0 10 z" />

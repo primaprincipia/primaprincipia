@@ -1,0 +1,80 @@
+/* Three programs connected by pipes, with lines of text moving through. */
+
+@layer figures {
+  .pipeline {
+    margin-top: 20px;
+
+    .slot & {
+      /* Leaves room for the command, buttons and caption around it */
+      max-height: calc(100vh - 340px);
+    }
+
+    .pipe {
+      fill: var(--accent-tint);
+      stroke: var(--line);
+    }
+
+    .program {
+      transition: opacity .4s;
+
+      rect {
+        stroke: var(--text);
+      }
+
+      text {
+        font-weight: 600;
+      }
+
+      &.ended {
+        rect {
+          stroke: var(--outline);
+          stroke-dasharray: 4 4;
+        }
+
+        text {
+          fill: var(--text-soft);
+          font-weight: 400;
+        }
+      }
+    }
+
+    /* A line in the file */
+    .source {
+      font-size: var(--size-s);
+      transition: opacity .4s;
+
+      &.read {
+        opacity: .4;
+      }
+    }
+
+    /* A line on its way through the pipes */
+    .chip {
+      opacity: 0;
+      transition: transform .6s ease-in-out, opacity .3s;
+
+      &.on {
+        opacity: 1;
+      }
+
+      rect {
+        fill: var(--accent-fill);
+        stroke: var(--accent);
+      }
+
+      &.dropped rect {
+        fill: var(--contrast-fill);
+        stroke: var(--contrast);
+      }
+
+      text {
+        font-size: var(--size-s);
+      }
+    }
+
+    .result {
+      font-size: 19px;
+      font-weight: 600;
+    }
+  }
+}

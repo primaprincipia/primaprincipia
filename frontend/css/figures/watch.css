@@ -1,0 +1,48 @@
+/* Names and their current values, below a listing or an address. */
+
+@layer figures {
+  .watch {
+    display: grid;
+    gap: var(--space-xs);
+    margin: var(--space-l) 0 0;
+    font: var(--size-s)/1.6 var(--mono);
+
+    &.hidden {
+      visibility: hidden;
+    }
+
+    /* Room for all variables of a program, so that the listing above doesn't
+       move when one is added */
+    .beside aside .listing & {
+      align-content: start;
+      min-height: 8.6em;
+
+      @media (max-height: 790px) {
+        margin-top: 10px;
+        line-height: 1.45;
+      }
+    }
+
+    div {
+      display: flex;
+      gap: 1em;
+    }
+
+    dt {
+      width: 11.5em;
+      color: var(--text-soft);
+    }
+
+    dd {
+      margin: 0;
+    }
+
+    .accent dd {
+      color: var(--accent);
+    }
+
+    .contrast dd {
+      color: var(--contrast);
+    }
+  }
+}

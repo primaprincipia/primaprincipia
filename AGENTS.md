@@ -29,6 +29,7 @@ Three modules with lessons, and placeholders for others. Needs
   - `machine.rs`, `vm.rs`, `pipeline.rs`: the simulations behind them.
   - `pages.rs`: landing page, subjects, topics, courses and modules.
   - `progress.rs`: finished lessons, stored in the browser for now.
+- `frontend/css/`: the styles, see below. `index.html` lists the files.
 
 Text should make sense with figures in either place, so it never refers to "the
 right".
@@ -101,6 +102,23 @@ out the structure.
 - URLs: `/subject/<id>`, `/subject/<id>/topic/<id>`, `/course/<id>`,
   `/module/<id>` and `/module/<id>/lesson/<id>`. `/login` and `/profile` are
   meant for accounts.
+
+### Styles
+
+- Plain CSS. Nesting, variables and layers are built into browsers, so there is
+  no SASS and there are no generated class names.
+- `design.css` has all colours, fonts, sizes and spacing. Changing the design
+  starts there, and other files take their values from it.
+- One component, one file, one root class. Everything else is nested inside it,
+  so that short names such as `.on` can't affect other components.
+- Layers decide what wins: base, components, figures, pages. Text of lessons is
+  in the base layer, because figures and quizzes sit within it. No
+  `!important`, except to turn off motion.
+- One property per line. Each file starts with what it styles, and odd rules
+  say why they are there.
+- Two colours have a meaning. The accent is what is current, done or explained,
+  and in figures the first of two things. The contrast is the second of them,
+  or something that went wrong.
 
 ### Licences
 

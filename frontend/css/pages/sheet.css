@@ -1,0 +1,51 @@
+/* What all pages except lessons share: width, headings and introduction. */
+
+@layer pages {
+  .sheet {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 48px var(--space-xl) 96px;
+
+    h1 {
+      font-size: clamp(30px, 3.4vw, 40px);
+    }
+
+    h2 {
+      font-size: var(--size-2xl);
+
+      /* Starts another part of the page */
+      &.more {
+        margin-top: 56px;
+        margin-bottom: 20px;
+      }
+    }
+
+    h3 {
+      font-size: var(--size-xl);
+    }
+
+    p {
+      max-width: 40rem;
+    }
+
+    h2 a, h3 a {
+      text-decoration: none;
+    }
+
+    h2 a:hover, h3 a:hover, li a:hover {
+      text-decoration: underline;
+    }
+
+    .intro {
+      margin-bottom: var(--space-2xl);
+
+      p {
+        font-size: var(--size-xl);
+      }
+    }
+
+    .lead {
+      font-size: var(--size-xl);
+    }
+  }
+}

@@ -1,0 +1,73 @@
+/* A listing with line numbers. The lines being explained are highlighted. */
+
+@layer figures {
+  .listing {
+    pre {
+      margin: 0;
+      padding: 14px 0;
+      overflow-x: auto;
+      background: var(--background);
+      border: var(--border);
+      border-radius: var(--radius);
+      font-size: var(--size-s);
+      line-height: 1.65;
+
+      /* Keeps a whole listing visible on small laptops */
+      @media (max-height: 790px) {
+        .slot & {
+          padding: var(--space-s) 0;
+          line-height: 1.45;
+        }
+      }
+    }
+
+    /* As wide as the longest line, so that highlights span all of it */
+    code {
+      display: block;
+      width: max-content;
+      min-width: 100%;
+    }
+
+    .line {
+      display: block;
+      padding-right: var(--space-l);
+      border-left: 3px solid transparent;
+      transition: background .3s, opacity .3s;
+    }
+
+    /* Line number */
+    .n {
+      display: inline-block;
+      width: 2.2em;
+      margin-right: 1em;
+      color: var(--outline);
+      text-align: right;
+      user-select: none;
+    }
+
+    /* While some lines are being explained, the others step back. */
+    &.focus .line {
+      opacity: .5;
+
+      &.on {
+        background: var(--accent-fill);
+        border-color: var(--accent);
+        opacity: 1;
+      }
+    }
+
+    /* Keywords, numbers and comments */
+    .kw {
+      color: var(--accent);
+    }
+
+    .num {
+      color: var(--contrast);
+    }
+
+    .com {
+      color: var(--text-soft);
+      font-style: italic;
+    }
+  }
+}

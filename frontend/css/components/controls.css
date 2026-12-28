@@ -1,0 +1,43 @@
+/* Buttons and inputs below an interactive figure, and the line that says what
+   just happened. */
+
+@layer components {
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-s);
+    margin-top: var(--space-m);
+
+    @media print {
+      display: none;
+    }
+
+    input {
+      width: 5.2em;
+    }
+
+    /* The selected one of several choices */
+    [aria-pressed="true"] {
+      background: var(--accent-fill);
+      border-color: var(--accent);
+    }
+  }
+
+  .status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-m);
+    /* Room for a button, so that nothing moves when one appears */
+    min-height: 40px;
+    margin: var(--space-m) 0 0;
+    white-space: pre-wrap;
+
+    @media print {
+      button {
+        display: none;
+      }
+    }
+  }
+}

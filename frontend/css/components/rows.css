@@ -1,0 +1,72 @@
+/* A list of modules or courses, one per row. */
+
+@layer components {
+  /* Circle that shows whether a module is done, or its number in a course */
+  .mark {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: 1.5px solid var(--outline);
+    border-radius: 50%;
+    font-size: var(--size-xs);
+
+    &.done {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--background);
+    }
+  }
+
+  .rows {
+    margin-top: 20px;
+    border-bottom: var(--border);
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 64px;
+    padding: 10px var(--space-m);
+    border-top: var(--border);
+    text-decoration: none;
+
+    &:hover {
+      background: var(--panel);
+    }
+
+    b {
+      margin-right: 10px;
+      font-weight: 600;
+    }
+
+    .about {
+      display: block;
+      color: var(--text-soft);
+      font-size: var(--size-m);
+    }
+
+    & > .state {
+      flex: none;
+      max-width: 40%;
+      margin-left: auto;
+      text-align: right;
+    }
+
+    /* A module that the course is about, not one that prepares for it */
+    &.goal {
+      background: var(--accent-tint);
+
+      &:hover {
+        background: var(--accent-fill);
+      }
+
+      .mark:not(.done) {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+    }
+  }
+}

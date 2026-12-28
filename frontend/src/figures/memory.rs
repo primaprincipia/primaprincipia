@@ -209,10 +209,10 @@ pub fn Memory(state: Signal<State>, live: bool) -> impl IntoView {
             <svg viewBox="0 0 480 278" role="group" aria-label="16 bytes of memory">
                 {(0..SIZE).map(cell).collect_view()}
                 <For each=move || vars.get() key=|v| v.name let:var>{tag(var)}</For>
-                <path class="arrow page moving" class:on=move || pointer.get().is_some()
+                <path class="arrow accent moving" class:on=move || pointer.get().is_some()
                     d=move || pointer.get().unwrap_or_else(|| curve(P, P))
                     style=move || format!("d: path('{}')", pointer.get().unwrap_or_else(|| curve(P, P)))
-                    marker-end="url(#tip-page)" />
+                    marker-end="url(#tip-accent)" />
             </svg>
             <pre class="snippet" class:hidden=move || STEPS[step.get()].0.is_empty()>
                 <code>{move || STEPS[step.get()].0}</code>

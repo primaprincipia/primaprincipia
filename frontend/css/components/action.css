@@ -1,0 +1,15 @@
+/* The link that starts or continues a course or a module. */
+
+@layer components {
+  .action {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 18px;
+    padding: var(--space-s) 18px;
+    background: var(--text);
+    border-radius: var(--radius);
+    color: var(--background);
+    text-decoration: none;
+  }
+}

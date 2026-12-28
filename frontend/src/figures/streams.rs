@@ -81,11 +81,11 @@ pub fn Streams(state: Signal<State>) -> impl IntoView {
         }>
             <g class="field"><rect x="0" y="103" width="120" height="44" /><text x="60" y="130">{move || now().input}</text></g>
             {field((220.0, 65.0, 100.0, 120.0), "grep", "", || false)}
-            {arrow("M124 125 H216", "page", || true)}
-            {arrow("M324 95 C370 95 370 115 416 115", "page", joined)}
-            {arrow("M324 155 C370 155 370 135 416 135", "off", joined)}
-            {arrow("M324 95 C370 95 370 57 416 57", "page", move || !joined())}
-            {arrow("M324 155 C370 155 370 193 416 193", "off", move || !joined())}
+            {arrow("M124 125 H216", "accent", || true)}
+            {arrow("M324 95 C370 95 370 115 416 115", "accent", joined)}
+            {arrow("M324 155 C370 155 370 135 416 135", "contrast", joined)}
+            {arrow("M324 95 C370 95 370 57 416 57", "accent", move || !joined())}
+            {arrow("M324 155 C370 155 370 193 416 193", "contrast", move || !joined())}
             {target(103.0, |s| s.output, |joined| joined)}
             {target(35.0, |s| s.output, |joined| !joined)}
             {target(171.0, |s| s.errors, |joined| !joined)}

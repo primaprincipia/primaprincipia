@@ -1,0 +1,71 @@
+/* Drawing of what a module builds on, and what it leads to. */
+
+@layer components {
+  .neighbours {
+    display: block;
+    width: 100%;
+    max-width: 340px;
+
+    text {
+      fill: var(--text);
+      font: var(--size-m) var(--sans);
+    }
+
+    .heading {
+      fill: var(--text-soft);
+      font-size: var(--size-s);
+    }
+
+    marker path {
+      fill: var(--outline);
+    }
+
+    /* Solid for what is needed, dashed for what only helps */
+    .edge {
+      fill: none;
+      stroke: var(--outline);
+      stroke-width: 1.5;
+
+      &.help {
+        stroke-dasharray: 4 4;
+      }
+    }
+
+    .node {
+      outline: none;
+      cursor: pointer;
+
+      rect {
+        fill: var(--background);
+        stroke: var(--outline);
+      }
+
+      &.help rect {
+        stroke-dasharray: 4 4;
+      }
+
+      &:hover rect {
+        fill: var(--panel);
+      }
+
+      /* The module of this page */
+      &.main {
+        rect {
+          fill: var(--text);
+          stroke: var(--text);
+        }
+
+        text {
+          fill: var(--background);
+          font-weight: 600;
+        }
+      }
+
+      /* In place of the outline, which browsers draw differently in SVG */
+      &:focus-visible rect {
+        stroke: var(--accent);
+        stroke-width: 3;
+      }
+    }
+  }
+}

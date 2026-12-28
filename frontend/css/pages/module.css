@@ -1,0 +1,42 @@
+/* The page of a module: its lessons, and beside them how it relates to other
+   modules. */
+
+@layer pages {
+  .module {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: var(--space-2xl) 72px;
+
+    @media (max-width: 859px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    h2 {
+      margin-top: 36px;
+    }
+
+    aside {
+      align-self: start;
+      padding-top: var(--space-s);
+    }
+
+    .lessons, .helps {
+      margin: 10px 0 0;
+      padding-left: 1.4em;
+
+      li {
+        padding: 5px 0;
+      }
+    }
+
+    .lessons .state {
+      margin-left: var(--space-m);
+    }
+
+    /* "I already know this" */
+    .link {
+      margin-top: 32px;
+      font-size: var(--size-m);
+    }
+  }
+}

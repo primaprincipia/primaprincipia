@@ -1,0 +1,167 @@
+/* Layout of a lesson: the text on the left, and the figure for the current
+   passage on the right. On small screens, or if the reader prefers it, figures
+   are within the text. The text itself is in typography.css. */
+
+@layer pages {
+  .lesson {
+    article {
+      padding: 56px var(--space-xl) 80px;
+
+      @media (max-width: 599px) {
+        padding: 32px 18px 60px;
+      }
+
+      & > * {
+        max-width: 36rem;
+        margin-inline: auto;
+      }
+    }
+
+    section {
+      position: relative;
+    }
+
+    /* "Lesson 1 of 2" */
+    .crumb {
+      margin-top: 0;
+      margin-bottom: 6px;
+      color: var(--text-soft);
+      font-size: var(--size-m);
+    }
+
+    /* "This lesson hasn't been translated yet" */
+    .note {
+      margin: 0;
+      padding: 10px var(--space-l);
+      background: var(--panel);
+      border-radius: var(--radius);
+      color: var(--text-soft);
+      font-size: var(--size-m);
+    }
+
+    /* A figure within the text */
+    .inline {
+      margin: 28px 0;
+      padding: 20px;
+      background: var(--panel);
+      border-radius: 6px;
+      font: var(--size-l)/1.55 var(--sans);
+
+      /* As wide as the screen */
+      @media (max-width: 599px) {
+        margin-inline: -18px;
+        padding: 18px;
+        border-radius: 0;
+      }
+
+      @media print {
+        background: none;
+        break-inside: avoid;
+      }
+    }
+
+    /* The figures beside the text, all in the same place */
+    aside {
+      display: none;
+    }
+
+    /* Whether the lesson is done, and the way to the next one */
+    .finish {
+      margin-top: 28px;
+
+      @media print {
+        display: none;
+      }
+
+      p {
+        margin-bottom: 18px;
+        color: var(--text-soft);
+      }
+
+      & > a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0 18px;
+        border: 1px solid var(--outline);
+        border-radius: var(--radius);
+        text-decoration: none;
+      }
+
+      &.done {
+        p {
+          color: var(--text);
+        }
+
+        & > a {
+          background: var(--text);
+          border-color: var(--text);
+          color: var(--background);
+        }
+      }
+    }
+  }
+
+  /* On paper, figures are always within the text. */
+  @media screen and (min-width: 960px) {
+    .lesson.beside {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+
+      .inline {
+        display: none;
+      }
+
+      article {
+        /* Lets the last passage reach the middle of the screen */
+        padding: 56px var(--space-2xl) 50vh;
+      }
+
+      /* Line between the current passage and its figure */
+      section::after {
+        content: "";
+        position: absolute;
+        top: 1.2em;
+        right: -28px;
+        bottom: 0;
+        width: 2px;
+        background: var(--accent);
+        opacity: 0;
+        transition: opacity .3s;
+      }
+
+      section.active::after {
+        opacity: 1;
+      }
+
+      aside {
+        position: sticky;
+        top: var(--header-height);
+        display: grid;
+        align-items: center;
+        height: calc(100vh - var(--header-height));
+        overflow: hidden auto;
+        background: var(--panel);
+        border-left: var(--border);
+      }
+
+      /* All figures share one cell, and only the current one is visible. */
+      .slot {
+        grid-area: 1 / 1;
+        padding: var(--space-xl) clamp(20px, 3vw, 48px);
+        visibility: hidden;
+        opacity: 0;
+        transition: opacity .25s, visibility .25s;
+
+        @media (max-height: 790px) {
+          padding-block: var(--space-m);
+        }
+
+        &.on {
+          visibility: visible;
+          opacity: 1;
+        }
+      }
+    }
+  }
+}

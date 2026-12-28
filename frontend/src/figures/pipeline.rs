@@ -63,7 +63,7 @@ pub fn Pipeline(state: Signal<State>, live: bool) -> impl IntoView {
             {(0..LOG.len()).map(|i| view! {
                 <text class="left source" class:read=move || at(i) != Place::File x="10" y=row(i) + 18.0>{LOG[i]}</text>
             }).collect_view()}
-            {arrow("M214 52 H256", "page", || true)}
+            {arrow("M214 52 H256", "accent", || true)}
             {[74, 238].map(|y| view! {
                 <rect class="pipe" x="295" y=y width="230" height="120" />
                 <text class="label small" x="270" y=y + 65>{t("pipe")}</text>
@@ -74,7 +74,7 @@ pub fn Pipeline(state: Signal<State>, live: bool) -> impl IntoView {
             {program(2, 358.0, Signal::derive(|| "wc -l".to_owned()))}
             <text class="label small left reveal" class:on=move || (0..LOG.len()).any(|i| at(i) == Place::Dropped) x="10" y="250">{t("not passed on")}</text>
             <text class="label small left" x="10" y="385">{move || tf("counted so far: {}", &[&counted(word.get(), step())])}</text>
-            {arrow("M410 404 V432", "page", finished)}
+            {arrow("M410 404 V432", "accent", finished)}
             <text class="label small left" x="10" y="460">{t("on the screen:")}</text>
             <text class="result" x="410" y="460">{move || if finished() { counted(word.get(), step()).to_string() } else { String::new() }}</text>
         </svg>

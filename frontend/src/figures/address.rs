@@ -9,9 +9,9 @@ pub fn Address(state: Signal<State>) -> impl IntoView {
     // Which part bit `n` (31 is the highest) belongs to.
     let part = move |n: u32| match (step(), n) {
         (0, _) => "bit",
-        (_, 0..12) => "bit off",
-        (2, 12..22) => "bit alt",
-        _ => "bit page",
+        (_, 0..12) => "bit contrast",
+        (2, 12..22) => "bit tint",
+        _ => "bit accent",
     };
     let input = move |e| {
         let text = event_target_value(&e);
@@ -40,8 +40,8 @@ pub fn Address(state: Signal<State>) -> impl IntoView {
                 }).collect_view()}
             </div>
             <dl class="watch" class:hidden=move || step() == 0>
-                <div class="page"><dt>"page number"</dt><dd>{move || format!("0x{:05X} = {}", addr.get() >> 12, addr.get() >> 12)}</dd></div>
-                <div class="off"><dt>"offset"</dt><dd>{move || format!("0x{:03X} = {}", addr.get() & 0xFFF, addr.get() & 0xFFF)}</dd></div>
+                <div class="accent"><dt>"page number"</dt><dd>{move || format!("0x{:05X} = {}", addr.get() >> 12, addr.get() >> 12)}</dd></div>
+                <div class="contrast"><dt>"offset"</dt><dd>{move || format!("0x{:03X} = {}", addr.get() & 0xFFF, addr.get() & 0xFFF)}</dd></div>
             </dl>
         </div>
     }

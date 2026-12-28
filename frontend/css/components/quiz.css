@@ -1,0 +1,94 @@
+/* The questions at the end of a lesson. */
+
+@layer components {
+  .quiz {
+    margin-top: 72px;
+    padding-top: 28px;
+    border-top: var(--border);
+
+    @media print {
+      display: none;
+    }
+
+    h2 {
+      font-size: var(--size-3xl);
+    }
+
+    p {
+      margin: 0;
+    }
+
+    code {
+      font-size: .88em;
+    }
+
+    ol {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    li {
+      padding: 26px 0;
+      border-bottom: var(--border);
+    }
+
+    form {
+      display: grid;
+      justify-items: start;
+      gap: var(--space-m);
+
+      /* The question */
+      & > div:first-child {
+        font: var(--size-xl)/1.6 var(--serif);
+      }
+    }
+
+    input[type="text"] {
+      width: 14em;
+      max-width: 100%;
+    }
+
+    /* Answered correctly */
+    input[readonly] {
+      background: var(--panel);
+    }
+
+    button.gone {
+      display: none;
+    }
+
+    .options {
+      display: grid;
+      gap: var(--space-xs);
+
+      label {
+        display: flex;
+        gap: var(--space-m);
+        padding: 7px 0;
+        cursor: pointer;
+      }
+
+      input {
+        flex: none;
+        width: 18px;
+        height: 18px;
+        margin: var(--space-xs) 0 0;
+        accent-color: var(--accent);
+      }
+    }
+
+    .feedback > div {
+      padding: var(--space-m) var(--space-l);
+      border-radius: var(--radius);
+
+      &.right {
+        background: var(--accent-fill);
+      }
+
+      &.wrong {
+        background: var(--contrast-fill);
+      }
+    }
+  }
+}

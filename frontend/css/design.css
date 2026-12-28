@@ -1,0 +1,60 @@
+/* The look of the site: colours, fonts, sizes and spacing. Only variables.
+
+   To change the design, start here. Other files take their values from this
+   one. Numbers they still contain are either specific to one component, or
+   don't fit the scales below yet.
+
+   Widths at which the layout changes can't be variables in CSS. They are:
+     960px  figures can sit beside the text
+     859px  pages have one column
+     599px  phones */
+
+/* Later layers win over earlier ones, however specific a selector is. */
+@layer base, components, figures, pages;
+
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces and text, each as light and dark */
+  --background: light-dark(#ffffff, #16181c);
+  --panel: light-dark(#f4f5f7, #1d2026);
+  --text: light-dark(#1b1e23, #e4e6ea);
+  --text-soft: light-dark(#5b626d, #a2a9b4);
+  --outline: light-dark(#a9b0bb, #59616d);
+  --line: light-dark(#d8dce2, #363c46);
+
+  /* The accent marks what is current, done or being explained. In figures it
+     stands for the first of two things, such as a page number. */
+  --accent: light-dark(#2257a5, #8db6f2);
+  --accent-fill: light-dark(#dde8f8, #24364f);
+  --accent-tint: light-dark(#eef4fc, #1e2a3b);
+
+  /* The second of two things, such as an offset, and anything that went wrong */
+  --contrast: light-dark(#875800, #e2b661);
+  --contrast-fill: light-dark(#f7eace, #41351c);
+
+  --serif: Charter, "Iowan Old Style", "Source Serif 4", Georgia, serif;
+  --sans: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --size-xs: 13px;
+  --size-s: 14px;
+  --size-m: 15px;
+  --size-l: 16px;
+  --size-xl: 18px;
+  --size-2xl: 21px;
+  --size-3xl: 25px;
+  --size-4xl: 38px;
+
+  --space-xs: 4px;
+  --space-s: 8px;
+  --space-m: 12px;
+  --space-l: 16px;
+  --space-xl: 24px;
+  --space-2xl: 40px;
+  --space-3xl: 64px;
+
+  --radius: 5px;
+  --border: 1px solid var(--line);
+  --header-height: 52px;
+}

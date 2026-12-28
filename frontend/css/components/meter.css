@@ -1,0 +1,31 @@
+/* Progress in a course, with one segment per module. */
+
+@layer components {
+  .meter {
+    display: flex;
+    align-items: center;
+    gap: var(--space-l);
+    margin-top: 22px;
+
+    & > div {
+      display: flex;
+      flex: 0 1 26rem;
+      gap: 3px;
+    }
+
+    i {
+      flex: 1;
+      height: 8px;
+      background: var(--line);
+      border-radius: 2px;
+
+      &.done {
+        background: var(--accent);
+      }
+    }
+
+    .state {
+      flex: none;
+    }
+  }
+}

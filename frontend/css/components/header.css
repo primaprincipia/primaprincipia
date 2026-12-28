@@ -1,0 +1,118 @@
+/* The bar at the top of every page: where you are, how to show figures, and
+   the language. */
+
+@layer components {
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-l);
+    height: var(--header-height);
+    padding: 0 var(--space-xl);
+    background: var(--background);
+    border-bottom: var(--border);
+    font-size: var(--size-m);
+    white-space: nowrap;
+
+    @media (max-width: 859px) {
+      padding: 0 var(--space-l);
+    }
+
+    @media print {
+      display: none;
+    }
+
+    nav {
+      display: flex;
+      gap: var(--space-xs);
+    }
+
+    .crumbs {
+      display: flex;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+
+      li {
+        display: flex;
+        align-items: center;
+        overflow: hidden;
+
+        /* The name of the site */
+        &:first-child {
+          flex: none;
+          font-weight: 600;
+        }
+
+        & + li::before {
+          content: "/";
+          margin: 0 9px;
+          color: var(--outline);
+        }
+
+        @media (max-width: 859px) {
+          /* Only the name of the site, the way up and the page itself */
+          &:not(:first-child):not(:nth-last-child(-n+2)) {
+            display: none;
+          }
+        }
+      }
+
+      a, span {
+        padding: 6px 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      a {
+        color: var(--text-soft);
+        text-decoration: none;
+
+        &:hover {
+          text-decoration: underline;
+        }
+      }
+
+      li:first-child a {
+        color: var(--text);
+      }
+    }
+
+    /* Figures beside the text, or within it */
+    .layout {
+      flex: none;
+      margin-left: auto;
+
+      /* Below this width, figures are always within the text. */
+      @media (max-width: 959px) {
+        display: none;
+      }
+
+      button {
+        min-height: 36px;
+        padding: 0 10px;
+        background: none;
+        border: 0;
+        color: var(--text-soft);
+
+        &[aria-pressed="true"] {
+          background: var(--panel);
+          color: var(--text);
+        }
+      }
+    }
+
+    .language {
+      flex: none;
+      min-height: 36px;
+      background: var(--background);
+      border: 0;
+      color: var(--text-soft);
+      font: inherit;
+      cursor: pointer;
+    }
+  }
+}
