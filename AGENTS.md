@@ -8,6 +8,7 @@ Three modules with lessons, and placeholders for others. Needs
     just test    # or: cargo test
     just setup   # once, installs Python packages and browsers for the checks
     just check   # everything that CI runs, `just check firefox` for one browser
+    just image   # builds the container image and checks it, needs podman
 
 - `content/<subject>/`: a subject, with a `subject.md`, its `courses/` and its
   `topics/`.
@@ -17,7 +18,8 @@ Three modules with lessons, and placeholders for others. Needs
 - `content/interface.de.txt`: translations of all texts in the Rust code.
 - `checks/`: starts the built server, opens its pages in real browsers, and runs
   the code from the lessons. New lessons are picked up automatically, but their
-  quizzes and figures need their own checks.
+  quizzes and figures need their own checks. `image.sh` checks the container.
+- `Containerfile`: the image, made from the finished release build.
 - `common/`: what the site, its build script and the server share.
   `catalog.rs` reads and checks the content. The rules are described at the top.
 - `backend/`: the server. `site.rs` says what is served where, and how long the

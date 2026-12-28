@@ -75,3 +75,17 @@ jobs:
           name: screenshots-${{ matrix.browser }}
           path: target/checks
           if-no-files-found: ignore
+
+  image:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: target
+      # Artifacts don't keep permissions.
+      - run: chmod +x target/release/backend
+      - run: podman build --tag primaprincipia .
+      - run: checks/image.sh primaprincipia

@@ -15,6 +15,11 @@ format:
 build:
     cargo leptos build --release
 
+# Build the container image, and check that it runs
+image: build
+    podman build --tag primaprincipia .
+    checks/image.sh primaprincipia
+
 # Install what the checks need into target
 setup:
     python3 -m venv target/venv
