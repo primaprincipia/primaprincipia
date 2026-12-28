@@ -17,7 +17,7 @@ Three modules with lessons, and placeholders for others. Needs
 - `content/**/*.de.md`: translations, next to their originals.
 - `content/interface.de.txt`: translations of all texts in the Rust code.
 - `checks/`: starts the built server, opens its pages in real browsers, and runs
-  the code from the lessons. New lessons are picked up automatically, but their
+  the code from the lessons. `provider.py` stands in for GitHub and Google. New lessons are picked up automatically, but their
   quizzes and figures need their own checks. `image.sh` checks the container.
 - `Containerfile`: the image, made from the finished release build.
 - `.github/`: CI. Once everything passes on the main branch, it pushes the image
@@ -28,10 +28,13 @@ Three modules with lessons, and placeholders for others. Needs
   `catalog.rs` reads and checks the content. The rules are described at the top.
 - `backend/`: the server. `site.rs` says what is served where, and how long the
   CDN and browsers may keep it. `database.rs` connects to the database, and
-  lists the changes to its tables. Locally it is `target/database.sqlite`.
+  lists the changes to its tables, which are in `migrations/`. Locally it is
+  `target/database.sqlite`. `accounts.rs` has all queries about accounts, and
+  `login.rs` logs readers in with GitHub and Google.
 - `frontend/`: the pages, built both for the server and for the browser.
   `build.rs` checks the content and embeds it. In `src/`:
   - `lib.rs`: the document, and which page belongs to which path.
+  - `account.rs`: who is logged in, and the login page.
   - `language.rs`: the language of the page. Use `t("…")` for texts in the code.
   - `content.rs`: reads lessons. The syntax for figures and quizzes is described
     at the top.
@@ -122,6 +125,10 @@ out the structure.
   differs, and is never kept.
 - The database is Bunny Database, which speaks libSQL, and a file everywhere
   else. We write plain SQL, without an ORM. Lessons work without the database.
+- Accounts belong to us, and GitHub and Google only say who someone is. An
+  account can have several logins. If someone comes with a new login and the
+  email address of an existing account, they have to log in the old way first,
+  because an address alone should let nobody in.
 - Lessons can be read without JavaScript, with the figures within the text.
 - Progress is stored in the browser for now, and only `progress.rs` knows about
   that. Later there will be accounts, with progress stored on a server.

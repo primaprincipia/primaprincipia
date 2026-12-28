@@ -11,6 +11,7 @@ import pytest
 from playwright.sync_api import expect
 
 from content import ROOT
+from provider import serve
 from reader import ready
 
 expect.set_options(timeout=10_000)
@@ -41,8 +42,17 @@ def base_url(pytestconfig, tmp_path_factory):
         "LEPTOS_SITE_ADDR": address,
         "LEPTOS_SITE_ROOT": str(ROOT / pytestconfig.getoption("--site")),
         "RUST_LOG": "warn",
-        # Never the one from the environment, which could be the real one.
-        "BUNNY_DATABASE_URL": f"file:{tmp_path_factory.mktemp('database')}/test.sqlite",
+        # Never BUNNY_DATABASE_URL from outside, which could be the real one.
+        "BUNNY_DATABASE_URL": os.environ.get(
+            "TEST_DATABASE_URL",
+            f"file:{tmp_path_factory.mktemp('database')}/test.sqlite",
+        ),
+        "SITE_URL": f"http://{address}",
+        "LOGIN_TEST_SERVER": serve(),
+        "GITHUB_CLIENT_ID": "github",
+        "GITHUB_CLIENT_SECRET": "secret",
+        "GOOGLE_CLIENT_ID": "google",
+        "GOOGLE_CLIENT_SECRET": "secret",
     }
     process = subprocess.Popen([server], env=os.environ | settings)
     url = f"http://{address}"

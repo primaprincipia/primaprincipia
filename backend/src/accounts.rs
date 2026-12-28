@@ -1,0 +1,265 @@
+//! Accounts, how people log in to them, and who is logged in. All queries for
+//! that are here.
+
+use frontend::account::Me;
+use libsql::{Connection, Rows, TransactionBehavior, params};
+use sha2::{Digest, Sha256};
+
+use crate::database::Error;
+
+/// How long someone stays logged in.
+pub const SESSION_SECONDS: i64 = 90 * 24 * 60 * 60;
+
+/// Who someone is, according to a provider.
+#[derive(Debug)]
+pub struct Identity {
+    pub provider: &'static str,
+    pub subject: String,
+    pub name: String,
+    /// Only if the provider has checked it.
+    pub email: Option<String>,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Entry {
+    /// Id of the account.
+    Allowed(i64),
+    /// There is an account with this email address, but with another provider.
+    /// An address alone lets nobody in, so they have to log in there first.
+    Exists { with: String },
+    /// Asked to connect a login that belongs to a different account.
+    Taken,
+}
+
+/// Finds or creates the account for someone. With `connect`, the login is added
+/// to that account instead.
+pub async fn enter(
+    connection: &Connection,
+    identity: &Identity,
+    connect: Option<i64>,
+) -> Result<Entry, Error> {
+    // Immediate, so that logging in twice at once can't create two accounts.
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .await?;
+    let known = transaction
+        .query(
+            "SELECT user FROM login WHERE provider = ?1 AND subject = ?2",
+            params![identity.provider, identity.subject.as_str()],
+        )
+        .await?;
+    if let Some(user) = id(known).await? {
+        transaction.rollback().await?;
+        return Ok(match connect {
+            Some(other) if other != user => Entry::Taken,
+            _ => Entry::Allowed(user),
+        });
+    }
+
+    let same_email = transaction
+        .query(
+            "SELECT id FROM user WHERE email = ?1",
+            params![identity.email.as_deref()],
+        )
+        .await?;
+    let same_email = id(same_email).await?;
+    if let Some(owner) = same_email.filter(|owner| connect != Some(*owner)) {
+        let mut logins = transaction
+            .query(
+                "SELECT provider FROM login WHERE user = ?1 ORDER BY created_at",
+                [owner],
+            )
+            .await?;
+        let with = logins.next().await?.map(|row| row.get(0)).transpose()?;
+        let with = with.unwrap_or_default();
+        drop(logins);
+        transaction.rollback().await?;
+        return Ok(Entry::Exists { with });
+    }
+
+    let user = match connect {
+        Some(user) => user,
+        None => {
+            transaction
+                .execute(
+                    "INSERT INTO user (name, email) VALUES (?1, ?2)",
+                    params![identity.name.as_str(), identity.email.as_deref()],
+                )
+                .await?;
+            transaction.last_insert_rowid()
+        }
+    };
+    transaction
+        .execute(
+            "INSERT INTO login (provider, subject, user) VALUES (?1, ?2, ?3)",
+            params![identity.provider, identity.subject.as_str(), user],
+        )
+        .await?;
+    transaction.commit().await?;
+    Ok(Entry::Allowed(user))
+}
+
+/// Remembers that someone is logged in, and forgets sessions that have ended.
+pub async fn start_session(connection: &Connection, user: i64, token: &str) -> Result<(), Error> {
+    connection
+        .execute("DELETE FROM session WHERE valid_until <= unixepoch()", ())
+        .await?;
+    connection
+        .execute(
+            "INSERT INTO session (token_hash, user, valid_until) VALUES (?1, ?2, unixepoch() + ?3)",
+            params![hash(token), user, SESSION_SECONDS],
+        )
+        .await?;
+    Ok(())
+}
+
+pub async fn end_session(connection: &Connection, token: &str) -> Result<(), Error> {
+    connection
+        .execute("DELETE FROM session WHERE token_hash = ?1", [hash(token)])
+        .await?;
+    Ok(())
+}
+
+/// The account that a session belongs to.
+pub async fn user(connection: &Connection, token: &str) -> Result<Option<i64>, Error> {
+    let rows = connection
+        .query(
+            "SELECT user FROM session WHERE token_hash = ?1 AND valid_until > unixepoch()",
+            [hash(token)],
+        )
+        .await?;
+    id(rows).await
+}
+
+/// What the reader sees about their own account.
+pub async fn me(connection: &Connection, user: i64) -> Result<Option<Me>, Error> {
+    let mut rows = connection
+        .query("SELECT name, email FROM user WHERE id = ?1", [user])
+        .await?;
+    let Some(row) = rows.next().await? else {
+        return Ok(None);
+    };
+    let (name, email) = (row.get(0)?, row.get(1)?);
+    let mut rows = connection
+        .query(
+            "SELECT DISTINCT provider FROM login WHERE user = ?1 ORDER BY provider",
+            [user],
+        )
+        .await?;
+    let mut logins = Vec::new();
+    while let Some(row) = rows.next().await? {
+        logins.push(row.get(0)?);
+    }
+    Ok(Some(Me {
+        name,
+        email,
+        logins,
+    }))
+}
+
+fn hash(token: &str) -> Vec<u8> {
+    Sha256::digest(token).to_vec()
+}
+
+/// The first column of the first row, for queries that look for an id.
+async fn id(mut rows: Rows) -> Result<Option<i64>, Error> {
+    Ok(rows.next().await?.map(|row| row.get(0)).transpose()?)
+}
+
+#[cfg(test)]
+mod tests {
+    use tempfile::TempDir;
+
+    use super::*;
+    use crate::database::Database;
+
+    async fn open(folder: &TempDir) -> Connection {
+        Database::test(folder).await.connect().await.unwrap()
+    }
+
+    fn github(subject: &str, email: Option<&str>) -> Identity {
+        Identity {
+            provider: "github",
+            subject: subject.to_owned(),
+            name: "Ada".to_owned(),
+            email: email.map(str::to_owned),
+        }
+    }
+
+    fn google(subject: &str, email: Option<&str>) -> Identity {
+        let provider = "google";
+        Identity {
+            provider,
+            ..github(subject, email)
+        }
+    }
+
+    async fn allowed(connection: &Connection, who: &Identity, connect: Option<i64>) -> i64 {
+        match enter(connection, who, connect).await.unwrap() {
+            Entry::Allowed(user) => user,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn everyone_has_one_account() {
+        let folder = TempDir::new().unwrap();
+        let db = open(&folder).await;
+        let ada = allowed(&db, &github("1", Some("ada@example.org")), None).await;
+        // Also after changing the address.
+        let again = allowed(&db, &github("1", Some("new@example.org")), None).await;
+        assert_eq!(ada, again);
+        // The same id elsewhere is someone else, and so are people without one.
+        let mut all = vec![ada];
+        for who in [google("1", None), github("2", None), google("2", None)] {
+            all.push(allowed(&db, &who, None).await);
+        }
+        all.dedup();
+        assert_eq!(all.len(), 4);
+    }
+
+    #[tokio::test]
+    async fn an_address_alone_lets_nobody_in() {
+        let folder = TempDir::new().unwrap();
+        let db = open(&folder).await;
+        let ada = allowed(&db, &github("1", Some("ada@example.org")), None).await;
+        let same = google("9", Some("Ada@Example.org"));
+        let exists = Entry::Exists {
+            with: "github".to_owned(),
+        };
+        assert_eq!(enter(&db, &same, None).await.unwrap(), exists);
+        // Not even for someone who is logged in to a different account.
+        let other = allowed(&db, &github("2", None), None).await;
+        assert_eq!(enter(&db, &same, Some(other)).await.unwrap(), exists);
+
+        assert_eq!(allowed(&db, &same, Some(ada)).await, ada);
+        assert_eq!(allowed(&db, &same, None).await, ada);
+        let me = me(&db, ada).await.unwrap().unwrap();
+        assert_eq!(me.logins, ["github", "google"]);
+        assert_eq!(enter(&db, &same, Some(other)).await.unwrap(), Entry::Taken);
+    }
+
+    #[tokio::test]
+    async fn sessions_end() {
+        let folder = TempDir::new().unwrap();
+        let db = open(&folder).await;
+        let ada = allowed(&db, &github("1", None), None).await;
+        for token in ["one", "two", "three"] {
+            start_session(&db, ada, token).await.unwrap();
+        }
+        assert_eq!(user(&db, "one").await.unwrap(), Some(ada));
+        assert_eq!(user(&db, "nope").await.unwrap(), None);
+        end_session(&db, "one").await.unwrap();
+        assert_eq!(user(&db, "one").await.unwrap(), None);
+        db.execute(
+            "UPDATE session SET valid_until = unixepoch() WHERE token_hash = ?1",
+            [hash("two")],
+        )
+        .await
+        .unwrap();
+        assert_eq!(user(&db, "two").await.unwrap(), None);
+        assert_eq!(user(&db, "three").await.unwrap(), Some(ada));
+        db.execute("DELETE FROM user", ()).await.unwrap();
+        assert_eq!(user(&db, "three").await.unwrap(), None);
+    }
+}

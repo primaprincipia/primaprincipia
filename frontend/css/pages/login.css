@@ -1,0 +1,44 @@
+/* Logging in, and the account of someone who is. */
+
+@layer pages {
+  .login {
+    /* What went wrong */
+    .problem {
+      padding: var(--space-m) var(--space-l);
+      background: var(--contrast-fill);
+      border-radius: var(--radius);
+      font-family: var(--sans);
+    }
+
+    .ways {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-m);
+      margin: 0 0 var(--space-xl);
+      padding: 0;
+      list-style: none;
+    }
+
+    .remark {
+      color: var(--text-soft);
+      font-family: var(--sans);
+      font-size: var(--size-s);
+    }
+
+    dl {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: var(--space-s) var(--space-xl);
+      margin: var(--space-xl) 0;
+    }
+
+    dt {
+      color: var(--text-soft);
+    }
+
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+}

@@ -12,7 +12,7 @@ use axum::{
 use frontend::{
     DOWNLOADS,
     content::permalink,
-    language::{self, COOKIE, Requested},
+    language::{self, COOKIE, Language, Requested},
     shell,
 };
 use leptos::{nonce::Nonce, prelude::*};
@@ -23,6 +23,8 @@ use tower_http::{
     trace::{DefaultOnResponse, TraceLayer},
 };
 use tracing::Level;
+
+use crate::login::Logins;
 
 /// Files with a hash in their name never change.
 const FOREVER: &str = "public, max-age=31536000, immutable";
@@ -36,7 +38,7 @@ const MISSING: &str = "public, max-age=60";
 /// Depends on the reader.
 const NEVER: &str = "no-store";
 
-pub fn router(options: LeptosOptions) -> Router {
+pub fn router(options: LeptosOptions, logins: Logins) -> Router {
     // Only fails if it has been done already, as it has in all but one test.
     let _ = Executor::init_tokio();
     let files = ServeDir::new(&*options.site_root).append_index_html_on_directories(false);
@@ -61,6 +63,7 @@ pub fn router(options: LeptosOptions) -> Router {
         .route("/api/health", get(|| async { "ok" }))
         .route("/api/version", get(version))
         .route("/files/{module}/{file}", get(download))
+        .merge(logins.routes())
         // Everything else is a file, a page, or missing.
         .fallback_service(files.fallback(get(page)))
         .layer(middleware::from_fn(cache))
@@ -77,14 +80,17 @@ async fn version() -> String {
 
 /// Leads to the start page in the reader's language.
 async fn start(headers: HeaderMap) -> Redirect {
+    Redirect::temporary(&format!("/{}", preferred(&headers).code))
+}
+
+/// The language that the reader chose, or else that of their browser.
+pub fn preferred(headers: &HeaderMap) -> &'static Language {
     let text = |name| headers.get(name).and_then(|v| v.to_str().ok());
     let chosen = text(header::COOKIE)
         .unwrap_or_default()
         .split("; ")
         .find_map(|c| c.strip_prefix(COOKIE)?.strip_prefix('='));
-    let accepted = text(header::ACCEPT_LANGUAGE).unwrap_or_default();
-    let language = language::preferred(chosen, accepted);
-    Redirect::temporary(&format!("/{}", language.code))
+    language::preferred(chosen, text(header::ACCEPT_LANGUAGE).unwrap_or_default())
 }
 
 /// For `/en/module/cs-shell` or `/en/module/cs-shell/pipes`, where that is now.
@@ -167,7 +173,8 @@ mod tests {
             request = request.header(*name, *value);
         }
         let request = request.body(Body::empty()).unwrap();
-        router(options).oneshot(request).await.unwrap()
+        let logins = Logins::new(None, Vec::new(), String::new());
+        router(options, logins).oneshot(request).await.unwrap()
     }
 
     fn header(response: &Response, name: &str) -> String {

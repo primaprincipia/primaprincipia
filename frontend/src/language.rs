@@ -170,11 +170,13 @@ mod tests {
                 continue;
             }
             let source = fs::read_to_string(&path).unwrap();
-            for call in ["t(\"", "tf(\""] {
-                for (i, _) in source.match_indices(call) {
-                    if !source[..i].ends_with(|c: char| c.is_alphanumeric() || c == '_') {
-                        let rest = &source[i + call.len()..];
-                        out.insert(rest[..rest.find('"').unwrap()].to_owned());
+            for call in ["t", "tf"].map(|name| format!("{name}(")) {
+                for (i, _) in source.match_indices(&call) {
+                    let part = source[..i].ends_with(|c: char| c.is_alphanumeric() || c == '_');
+                    // The text may be on a line of its own.
+                    let text = source[i + call.len()..].trim_start().strip_prefix('"');
+                    if let Some(text) = text.filter(|_| !part) {
+                        out.insert(text[..text.find('"').unwrap()].to_owned());
                     }
                 }
             }

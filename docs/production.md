@@ -2,7 +2,7 @@
 
 The site runs at <https://primaprincipia.org>, on
 [Bunny](https://dash.bunny.net). A container renders the pages, and a CDN in
-front of it answers most requests. A database is prepared, but nothing uses it
+front of it answers most requests. A database is prepared, but not set up
 yet.
 
 This file has what the code can't tell, mostly settings in Bunny's dashboard.
@@ -69,6 +69,30 @@ them.
 
 Backups don't exist yet. They have to before anyone has an account.
 
+## Logging in
+
+Not set up yet. Before it is, the site needs backups, a privacy policy, and a
+way to delete an account. Until then no page mentions accounts.
+
+It appears as soon as the container has a database and the settings of at least
+one provider:
+
+| Provider | Settings | Where to get them |
+| --- | --- | --- |
+| GitHub | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | [New OAuth app](https://github.com/settings/applications/new), better in the organisation |
+| Google | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | [Google Cloud](https://console.cloud.google.com/auth/clients), a client of the type "Web application" |
+
+Both ask for the address that they lead back to, which has to match exactly:
+`https://primaprincipia.org/api/login/github/callback`, and the same with
+`google`. Logins only work on `primaprincipia.org`, so `www` has to redirect
+there.
+
+To try it locally, create separate apps with `http://localhost:3000` instead, and
+put the settings into `.env`, which `just serve` reads.
+
+Never set `LOGIN_TEST_SERVER`. It is for our checks, and lets anyone in as
+anyone.
+
 ## CDN
 
 The pull zone is `7277518`. Its hostnames are `primaprincipia.org`,
@@ -82,6 +106,7 @@ The CDN only has to follow that:
 | --- | --- | --- |
 | Smart Cache | Off | It never keeps pages or WebAssembly |
 | Request Coalescing | Off | It gives one reader's answer to others |
+| Disable Cookies | Off | It removes cookies from answers, so nobody could log in |
 
 Request Coalescing looks useful, but also applies to answers that must not be
 shared. When we tried it, German readers who opened `/` at the same time as

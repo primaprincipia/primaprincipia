@@ -4,6 +4,7 @@
 //! A page has to be the same for everyone, so that the CDN can keep it. Anything
 //! that depends on the reader is added in the browser, from an `Effect`.
 
+pub mod account;
 pub mod content;
 mod figures;
 pub mod language;
@@ -59,12 +60,14 @@ pub fn App() -> impl IntoView {
     provide_meta_context();
     provide_context(lesson::Beside(RwSignal::new(true)));
     provide_context(progress::Progress::new());
+    provide_context(account::Account::new());
     view! {
         <pages::Prototype />
         <Router>
             <Routes fallback=pages::NotFound>
                 <ParentRoute path=StaticSegment(language().code) view=Outlet>
                     <Route path=path!("") view=pages::Landing />
+                    <Route path=path!("/login") view=account::AccountPage />
                     <Route path=path!("/:subject") view=pages::SubjectPage />
                     <Route path=path!("/:subject/courses/:course") view=pages::CoursePage />
                     <Route path=path!("/:subject/:topic") view=pages::TopicPage />

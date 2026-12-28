@@ -10,7 +10,7 @@ crate-type = ["cdylib", "rlib"]
 # The same pages are built twice: `ssr` renders them on the server, and
 # `hydrate` brings them to life in the browser.
 [features]
-hydrate = ["dep:console_error_panic_hook", "leptos/hydrate"]
+hydrate = ["dep:console_error_panic_hook", "dep:gloo-net", "leptos/hydrate"]
 ssr = [
   "dep:http", "dep:leptos_axum",
   "leptos/ssr", "leptos_meta/ssr", "leptos_router/ssr",
@@ -19,12 +19,14 @@ ssr = [
 [dependencies]
 common.workspace = true
 console_error_panic_hook = { version = "0.1", optional = true }
+gloo-net = { version = "0.6", default-features = false, features = ["http", "json"], optional = true }
 http = { version = "1", optional = true }
 leptos.workspace = true
 leptos_axum = { workspace = true, optional = true }
 leptos_meta = "0.8"
 leptos_router = "0.8"
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+serde = { version = "1", features = ["derive"] }
 wasm-bindgen = "0.2"
 web-sys = { version = "0.3", features = [
   "DomRect", "Element", "HtmlDocument", "HtmlElement", "KeyboardEvent",

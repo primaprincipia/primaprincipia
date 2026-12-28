@@ -10,6 +10,7 @@ use leptos_router::{
 };
 
 use crate::{
+    account::AccountLink,
     content::{catalog, lesson, markdown, written},
     language::{LanguageChoice, root, t, tf},
     progress::Progress,
@@ -59,6 +60,7 @@ pub fn Bar(
                 </ol>
             </nav>
             {children.map(|c| c())}
+            <AccountLink />
             <LanguageChoice />
         </header>
     }

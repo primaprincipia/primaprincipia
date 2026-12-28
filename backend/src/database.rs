@@ -24,7 +24,7 @@ const PATIENCE: Duration = Duration::from_secs(10);
 /// During a deployment, the previous version of the server still runs for a
 /// while. So every change has to work with that one too: add a column first, and
 /// remove the old one with a later deployment.
-const MIGRATIONS: &[Migration] = &[];
+const MIGRATIONS: &[Migration] = &[("accounts", include_str!("../migrations/0001_accounts.sql"))];
 
 type Migration = (&'static str, &'static str);
 
@@ -73,6 +73,13 @@ impl Database {
         };
         let token = setting("BUNNY_DATABASE_AUTH_TOKEN").unwrap_or_default();
         Self::open(&url, token, MIGRATIONS).await.map(Some)
+    }
+
+    /// An empty one with all tables, in a folder that the test keeps.
+    #[cfg(test)]
+    pub async fn test(folder: &tempfile::TempDir) -> Self {
+        let url = format!("file:{}", folder.path().join("test.sqlite").display());
+        Self::open(&url, String::new(), MIGRATIONS).await.unwrap()
     }
 
     /// Doesn't connect yet, so this works even if the database is down.

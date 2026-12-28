@@ -16,6 +16,8 @@ ENV LEPTOS_ENV=PROD
 ENV LEPTOS_HASH_FILES=true
 ENV LEPTOS_SITE_ADDR=0.0.0.0:8080
 ENV LEPTOS_SITE_ROOT=/app/site
+# Where GitHub and Google lead back to after a login.
+ENV SITE_URL=https://primaprincipia.org
 
 # The commit, which /api/version tells.
 ARG VERSION=unknown

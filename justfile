@@ -1,3 +1,6 @@
+# Settings for `just serve`, such as those for logging in. Not in the repository.
+set dotenv-load
+
 export PLAYWRIGHT_BROWSERS_PATH := justfile_directory() / "target/browsers"
 export PYTHONDONTWRITEBYTECODE := "1"
 
