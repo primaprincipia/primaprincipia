@@ -5,7 +5,7 @@ use frontend::account::Me;
 use libsql::{Connection, Rows, TransactionBehavior, params};
 use sha2::{Digest, Sha256};
 
-use crate::database::Error;
+use crate::{database::Error, progress};
 
 /// How long someone stays logged in.
 pub const SESSION_SECONDS: i64 = 90 * 24 * 60 * 60;
@@ -150,10 +150,12 @@ pub async fn me(connection: &Connection, user: i64) -> Result<Option<Me>, Error>
     while let Some(row) = rows.next().await? {
         logins.push(row.get(0)?);
     }
+    let progress = progress::all(connection, user).await?;
     Ok(Some(Me {
         name,
         email,
         logins,
+        progress,
     }))
 }
 

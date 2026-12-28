@@ -24,7 +24,10 @@ const PATIENCE: Duration = Duration::from_secs(10);
 /// During a deployment, the previous version of the server still runs for a
 /// while. So every change has to work with that one too: add a column first, and
 /// remove the old one with a later deployment.
-const MIGRATIONS: &[Migration] = &[("accounts", include_str!("../migrations/0001_accounts.sql"))];
+const MIGRATIONS: &[Migration] = &[
+    ("accounts", include_str!("../migrations/0001_accounts.sql")),
+    ("progress", include_str!("../migrations/0002_progress.sql")),
+];
 
 type Migration = (&'static str, &'static str);
 

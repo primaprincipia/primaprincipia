@@ -4,7 +4,7 @@ import re
 
 from playwright.sync_api import expect
 
-from reader import answer, go, heading, lesson_path, module_path, ready
+from reader import answer, go, heading, lesson_path, log_in, module_path, ready
 
 
 def path(page):
@@ -45,6 +45,7 @@ def test_path_decides(visit):
 
 def test_switching_keeps_progress(visit):
     page = visit(lesson_path("cs-shell/pipes", "de"))
+    log_in(page, "Two Languages")
     for question, value in enumerate((1, 2, 1, "3", 2)):
         answer(page, question, value, "Richtig")
     expect(page.locator(".finish")).to_contain_text("abgeschlossen")
@@ -66,7 +67,7 @@ def test_german_practical_lesson(visit):
     heading(page, "Praxis: ein erstes Skript")
     for question, value in enumerate(("8", "22", "14", 1, 1)):
         answer(page, question, value, "Richtig")
-    expect(page.locator(".finish")).to_contain_text("abgeschlossen")
+    expect(page.locator(".finish")).to_contain_text("alle Fragen beantwortet")
 
 
 def test_untranslated_lesson(visit):

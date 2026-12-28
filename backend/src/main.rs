@@ -9,6 +9,7 @@
 mod accounts;
 mod database;
 mod login;
+mod progress;
 mod site;
 
 use database::Database;

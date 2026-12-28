@@ -10,10 +10,10 @@ use leptos_router::{
 };
 
 use crate::{
-    account::AccountLink,
+    account::{Account, AccountLink},
     content::{catalog, lesson, markdown, written},
     language::{LanguageChoice, root, t, tf},
-    progress::Progress,
+    progress::{Progress, Unsaved},
 };
 
 const NAME: &str = "Prima Principia";
@@ -446,6 +446,7 @@ pub fn ModulePage() -> impl IntoView {
 #[component]
 fn ModuleView(module: &'static Module) -> impl IntoView {
     let progress = expect_context::<Progress>();
+    let account = expect_context::<Account>();
     let id = module.id.as_str();
     let next = move || written(module).find(|l| !progress.lesson(l));
     let started = move || written(module).any(|l| progress.lesson(l));
@@ -497,9 +498,13 @@ fn ModuleView(module: &'static Module) -> impl IntoView {
                         {courses.into_iter().map(|c| view! { <li><A href=c.url.as_str()>{c.title.as_str()}</A></li> }).collect_view()}
                     </ul>
                 })}
-                <button class="link soft" on:click=move |_| progress.set_known(module, !progress.known(module))>
-                    {move || if progress.known(module) { t("I don't know this after all") } else { t("I already know this") }}
-                </button>
+                {move || account.is_logged_in().then(|| view! {
+                    <button class="link soft" on:click=move |_| progress.set_known(module, !untrack(|| progress.known(module)))>
+                        {move || if progress.known(module) { t("I don't know this after all") } else { t("I already know this") }}
+                    </button>
+                })}
+                " "
+                <Unsaved />
             </div>
             <aside aria-label=t("How this module connects to others")><Neighbours module=module /></aside>
         </main>

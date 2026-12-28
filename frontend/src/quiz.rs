@@ -1,11 +1,11 @@
-//! Questions at the end of a lesson. Answering all of them finishes it.
+//! Questions at the end of a lesson. Answering all of them finishes it, for
+//! readers with an account.
 
 use leptos::{ev, prelude::*};
 
 use crate::{
     content::{Answer, Lesson, Question},
     language::t,
-    progress::Progress,
 };
 
 #[derive(Clone, Copy, PartialEq)]
@@ -31,8 +31,12 @@ pub fn matches(given: &str, expected: &str) -> bool {
 }
 
 #[component]
-pub fn Quiz(lesson: &'static Lesson, go_to: Callback<usize>) -> impl IntoView {
-    let progress = expect_context::<Progress>();
+pub fn Quiz(
+    lesson: &'static Lesson,
+    go_to: Callback<usize>,
+    /// Set once all answers are right.
+    passed: RwSignal<bool>,
+) -> impl IntoView {
     let statuses: Vec<_> = lesson
         .quiz
         .iter()
@@ -42,7 +46,7 @@ pub fn Quiz(lesson: &'static Lesson, go_to: Callback<usize>) -> impl IntoView {
     let finished = Memo::new(move |_| all.iter().all(|s| s.get() == Status::Right));
     Effect::new(move |_| {
         if finished.get() && !lesson.quiz.is_empty() {
-            progress.set_lesson(lesson, true);
+            passed.set(true);
         }
     });
 

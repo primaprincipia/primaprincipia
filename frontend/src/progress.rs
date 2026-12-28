@@ -1,28 +1,29 @@
 //! What the reader has finished.
 //!
-//! This is the only place that knows where progress is stored. For now that is
-//! the browser; later it can become an account on a server.
-
-use std::collections::BTreeSet;
+//! It belongs to their account, so without one nothing is marked as done. This
+//! is the only place that knows how it gets there.
 
 use common::catalog::{Entry, Module};
 use leptos::prelude::*;
 
-use crate::content::{Lesson, catalog, written};
+use crate::{
+    account::Account,
+    content::{Lesson, catalog, written},
+    language::t,
+};
 
-const KEY: &str = "courses.progress";
-
-/// Holds keys of finished lessons (`module/lesson`), and of whole modules that
-/// the reader says they already know (`module`).
+/// The account has keys of finished lessons (`module/lesson`), and of whole
+/// modules that the reader says they already know (`module`).
 #[derive(Clone, Copy)]
-pub struct Progress(RwSignal<BTreeSet<String>>);
-
-fn storage() -> Option<web_sys::Storage> {
-    window().local_storage().ok().flatten()
+pub struct Progress {
+    account: Account,
+    /// The last change couldn't be saved.
+    failed: RwSignal<bool>,
 }
 
 /// Update a key that was saved before its module got a new id.
-fn current(key: &str) -> String {
+#[cfg_attr(not(feature = "hydrate"), allow(dead_code))]
+pub fn current(key: &str) -> String {
     let (module, lesson) = key
         .split_once('/')
         .map_or((key, None), |(m, l)| (m, Some(l)));
@@ -31,32 +32,33 @@ fn current(key: &str) -> String {
 }
 
 impl Progress {
-    /// Starts out empty, since the server renders the same page for everyone.
-    /// The browser adds what it has stored once the page is there.
-    pub fn new() -> Self {
-        let progress = RwSignal::new(BTreeSet::new());
-        Effect::new(move |_| {
-            let saved = storage().and_then(|s| s.get_item(KEY).ok().flatten());
-            if let Some(saved) = saved {
-                progress.update(|p| p.extend(saved.lines().map(current)));
-            }
-        });
-        Self(progress)
+    pub fn new(account: Account) -> Self {
+        Self {
+            account,
+            failed: RwSignal::new(false),
+        }
     }
 
+    /// Only shows once the server has saved it.
     fn set(self, key: String, done: bool) {
-        self.0.update(|p| {
-            if done {
-                p.insert(key);
+        self.failed.set(false);
+        #[cfg(feature = "hydrate")]
+        leptos::task::spawn_local(async move {
+            let url = format!("/api/progress/{key}");
+            let request = if done {
+                gloo_net::http::Request::put(&url)
             } else {
-                p.remove(&key);
+                gloo_net::http::Request::delete(&url)
+            };
+            match request.send().await {
+                Ok(response) if response.ok() => self.account.mark(key, done),
+                // Logged out in the meantime
+                Ok(response) if response.status() == 401 => self.account.load(),
+                _ => self.failed.set(true),
             }
         });
-        if let Some(storage) = storage() {
-            let all: Vec<_> = self.0.get_untracked().into_iter().collect();
-            // Private windows may refuse; progress then lasts until reload.
-            let _ = storage.set_item(KEY, &all.join("\n"));
-        }
+        #[cfg(not(feature = "hydrate"))]
+        let _ = (key, done);
     }
 
     pub fn set_lesson(self, lesson: &Lesson, done: bool) {
@@ -68,11 +70,11 @@ impl Progress {
     }
 
     pub fn lesson(self, lesson: &Lesson) -> bool {
-        self.0.with(|p| p.contains(&lesson.key()))
+        self.account.has(&lesson.key())
     }
 
     pub fn known(self, module: &Module) -> bool {
-        self.0.with(|p| p.contains(&module.id))
+        self.account.has(&module.id)
     }
 
     /// Finished every lesson, or known already.
@@ -94,5 +96,20 @@ impl Progress {
             .filter(|n| !self.module(n))
             .map(|n| n.title.as_str())
             .collect()
+    }
+}
+
+/// Says so if the last change couldn't be saved.
+#[component]
+pub fn Unsaved() -> impl IntoView {
+    let failed = expect_context::<Progress>().failed;
+    // Not about the page that the reader goes to next.
+    on_cleanup(move || {
+        let _ = failed.try_set(false);
+    });
+    move || {
+        failed.get().then(|| {
+            view! { <span class="unsaved" role="alert">{t("That couldn't be saved. Please try again.")}</span> }
+        })
     }
 }

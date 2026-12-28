@@ -30,7 +30,8 @@ Three modules with lessons, and placeholders for others. Needs
   CDN and browsers may keep it. `database.rs` connects to the database, and
   lists the changes to its tables, which are in `migrations/`. Locally it is
   `target/database.sqlite`. `accounts.rs` has all queries about accounts, and
-  `login.rs` logs readers in with GitHub and Google.
+  `login.rs` logs readers in with GitHub and Google. `progress.rs` stores what
+  they have finished.
 - `frontend/`: the pages, built both for the server and for the browser.
   `build.rs` checks the content and embeds it. In `src/`:
   - `lib.rs`: the document, and which page belongs to which path.
@@ -43,7 +44,7 @@ Three modules with lessons, and placeholders for others. Needs
   - `figures/`: code, tables, terminals and interactive drawings.
   - `machine.rs`, `vm.rs`, `pipeline.rs`: the simulations behind them.
   - `pages.rs`: landing page, subjects, topics, courses and modules.
-  - `progress.rs`: finished lessons, stored in the browser for now.
+  - `progress.rs`: finished lessons, which belong to the account.
 - `frontend/css/`: the styles, see below. `main.css` lists the files.
 - `frontend/assets/`: fonts, icons, and the logo in the header, which CSS
   colours.
@@ -80,7 +81,8 @@ What we agreed on, and why. These can change, but not by accident.
   but can use modules from any.
 - Practical lessons belong to the module they practise, not to a separate
   section.
-- Each lesson ends with a quiz, and passing it marks the lesson as done.
+- Each lesson ends with a quiz, and passing it marks the lesson as done, for
+  readers with an account.
 - Broken content fails the build: unknown ids, circular dependencies, dead
   links, unlisted files.
 
@@ -130,8 +132,8 @@ out the structure.
   email address of an existing account, they have to log in the old way first,
   because an address alone should let nobody in.
 - Lessons can be read without JavaScript, with the figures within the text.
-- Progress is stored in the browser for now, and only `progress.rs` knows about
-  that. Later there will be accounts, with progress stored on a server.
+- Progress is stored in the account, and nowhere else. Without one, lessons and
+  quizzes work the same, but nothing is marked as done.
 - URLs follow the folders: `/en/<subject>`, `/en/<subject>/<topic>`,
   `/en/<subject>/<topic>/<module>`,
   `/en/<subject>/<topic>/<module>/<lesson>` and

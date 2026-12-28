@@ -7,7 +7,7 @@ import re
 
 from playwright.sync_api import expect
 
-from reader import heading, lesson_path, ready, too_wide
+from reader import agree, heading, lesson_path, ready, too_wide
 
 
 def account(page):
@@ -15,14 +15,7 @@ def account(page):
     return page.locator(".bar .account")
 
 
-def agree(page, name):
-    page.get_by_label("Name").fill(name)
-    page.get_by_role("button", name="Agree").click()
-    page.wait_for_url(re.compile("/(en|de)(/|$)"))
-    ready(page)
-
-
-def log_in(page, provider, name):
+def choose(page, provider, name):
     page.get_by_role("link", name=provider).click()
     agree(page, name)
 
@@ -33,7 +26,7 @@ def test_login_leads_back(visit):
     page = visit(lesson, languages=("de",))
     account(page).get_by_role("link", name="Anmelden").click()
     heading(page, "Anmelden")
-    log_in(page, "Weiter mit GitHub", "Ada Back")
+    choose(page, "Weiter mit GitHub", "Ada Back")
     assert page.evaluate("location.pathname") == lesson
     expect(account(page)).to_have_text("Ada Back")
     page.reload()
@@ -52,9 +45,9 @@ def test_login_leads_back(visit):
 def test_second_provider(visit):
     """The same address from another provider has to be connected first."""
     page = visit("/en/login")
-    log_in(page, "Continue with GitHub", "Ada Twice")
+    choose(page, "Continue with GitHub", "Ada Twice")
     page = visit("/en/login?to=/en/mathematics")
-    log_in(page, "Continue with Google", "Ada Twice")
+    choose(page, "Continue with Google", "Ada Twice")
     expect(page.get_by_role("alert")).to_contain_text("an account with GitHub")
     expect(page.locator("main .ways a")).to_have_count(1)
 
@@ -71,9 +64,9 @@ def test_second_provider(visit):
 
 def test_connect_from_the_account(visit):
     page = visit("/en/login")
-    log_in(page, "Continue with Google", "Ada Adds")
+    choose(page, "Continue with Google", "Ada Adds")
     account(page).get_by_role("link", name="Ada Adds").click()
-    log_in(page, "Connect GitHub", "Someone Else")
+    choose(page, "Connect GitHub", "Someone Else")
     heading(page, "Your account")
     expect(page.locator("main")).to_contain_text("GitHub, Google")
     expect(account(page)).to_have_text("Ada Adds")
@@ -89,7 +82,7 @@ def test_cancelled(visit):
 
 def test_long_names_fit(visit):
     page = visit("/en/login", phone=True)
-    log_in(page, "Continue with GitHub", "Ada Augusta King Countess of Lovelace")
+    choose(page, "Continue with GitHub", "Ada Augusta King Countess of Lovelace")
     page.goto(lesson_path("cs-shell/pipes"))
     ready(page)
     expect(account(page)).to_contain_text("Ada Augusta")

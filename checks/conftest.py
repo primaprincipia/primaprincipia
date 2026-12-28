@@ -70,8 +70,9 @@ def base_url(pytestconfig, tmp_path_factory):
 
 @pytest.fixture
 def visit(new_context, browser_name):
-    """Opens a path as a new reader. Fails the test if the page logs a problem."""
-    problems = []
+    """Opens a path as a new reader. Fails the test if the page logs a problem,
+    except for the `problems` that it should have."""
+    found = []
 
     expected = list(HARMLESS)
 
@@ -79,9 +80,9 @@ def visit(new_context, browser_name):
         if message.type in ("error", "warning") and not any(
             text in message.text for text in expected
         ):
-            problems.append(f"{message.type}: {message.text}")
+            found.append(f"{message.type}: {message.text}")
 
-    def visit(path, width=1280, height=800, phone=False, languages=("en",), status=200, **options):
+    def visit(path, width=1280, height=800, phone=False, languages=("en",), status=200, problems=(), **options):
         if phone:
             width, height = 390, 844
             # Firefox can't emulate a phone, only its size.
@@ -92,6 +93,7 @@ def visit(new_context, browser_name):
             # A locale is only one language, and replaces this header.
             headers = {"Accept-Language": ",".join(languages)}
             options["extra_http_headers"] = headers
+        expected.extend(problems)
         context = new_context(
             viewport={"width": width, "height": height},
             **options,
@@ -101,11 +103,11 @@ def visit(new_context, browser_name):
             expected.append(f"the server responded with a status of {status}")
         page = context.new_page()
         page.on("console", console)
-        page.on("pageerror", lambda error: problems.append(f"exception: {error}"))
+        page.on("pageerror", lambda error: found.append(f"exception: {error}"))
         assert page.goto(path).status == status
         ready(page)
         expect(page.locator("main")).to_be_visible()
         return page
 
     yield visit
-    assert not problems, "\n".join(problems)
+    assert not found, "\n".join(found)

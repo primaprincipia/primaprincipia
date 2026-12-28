@@ -2,8 +2,8 @@
 
 The site runs at <https://primaprincipia.org>, on
 [Bunny](https://dash.bunny.net). A container renders the pages, and a CDN in
-front of it answers most requests. A database is prepared, but not set up
-yet.
+front of it answers most requests. A database has the accounts of our readers,
+and what they have finished.
 
 This file has what the code can't tell, mostly settings in Bunny's dashboard.
 Change it together with them.
@@ -67,15 +67,15 @@ When the server starts, it makes all changes to the tables that are still
 missing, see `backend/src/database.rs`. Going back to an older image doesn't undo
 them.
 
-Backups don't exist yet. They have to before anyone has an account.
+There are no backups yet.
 
 ## Logging in
 
-Not set up yet. Before it is, the site needs backups, a privacy policy, and a
-way to delete an account. Until then no page mentions accounts.
+Anyone can create an account, even though the site is a prototype. It still
+needs backups, a privacy policy, and a way to delete an account.
 
-It appears as soon as the container has a database and the settings of at least
-one provider:
+Without a database, or without the settings of at least one provider, no page
+offers to log in:
 
 | Provider | Settings | Where to get them |
 | --- | --- | --- |
@@ -84,8 +84,8 @@ one provider:
 
 Both ask for the address that they lead back to, which has to match exactly:
 `https://primaprincipia.org/api/login/github/callback`, and the same with
-`google`. Logins only work on `primaprincipia.org`, so `www` has to redirect
-there.
+`google`. Logins only work on `primaprincipia.org`. `www` should redirect
+there, but doesn't yet.
 
 To try it locally, create separate apps with `http://localhost:3000` instead, and
 put the settings into `.env`, which `just serve` reads.
@@ -126,6 +126,7 @@ should always say `MISS`, with `cache-control: no-store`.
 | --- | --- | --- |
 | `BUNNY_TOKEN` | GitHub, environment `production` | `MagicContainers.Update` for the app, `PullZone.Purge` for the zone |
 | `BUNNY_DATABASE_AUTH_TOKEN` | Container settings in Bunny | Read and write the database |
+| `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_SECRET` | Container settings in Bunny | Ask the providers who logs in |
 
 Only jobs on `main` can use the environment. `BUNNY_TOKEN` is a
 [scoped API key](https://dash.bunny.net/account/scoped-api-keys), and these

@@ -26,6 +26,7 @@ use tower_http::timeout::TimeoutLayer;
 use crate::{
     accounts::{self, Entry, Identity},
     database::{self, Database},
+    progress,
     site::preferred,
 };
 
@@ -143,6 +144,7 @@ impl Logins {
             .route("/api/login/{provider}", get(start))
             .route("/api/login/{provider}/callback", get(callback))
             .route("/api/logout", post(logout))
+            .merge(progress::routes())
             .layer(timeout)
             .with_state(self)
     }
@@ -158,6 +160,20 @@ impl Logins {
     async fn connect(&self) -> Result<libsql::Connection, Error> {
         let database = self.0.database.as_ref().ok_or(Error::NoDatabase)?;
         Ok(database.connect().await?)
+    }
+
+    /// The account that the reader is logged in to. Nothing is looked up for all
+    /// those who aren't.
+    pub async fn reader(
+        &self,
+        jar: &CookieJar,
+    ) -> Result<Option<(libsql::Connection, i64)>, Error> {
+        let Some(session) = jar.get(SESSION).filter(|_| !self.0.providers.is_empty()) else {
+            return Ok(None);
+        };
+        let connection = self.connect().await?;
+        let user = accounts::user(&connection, session.value()).await?;
+        Ok(user.map(|user| (connection, user)))
     }
 
     /// A cookie that scripts can't read, and that other sites can't send along
@@ -181,7 +197,7 @@ impl Logins {
 }
 
 #[derive(Debug)]
-enum Error {
+pub enum Error {
     NoDatabase,
     Database(database::Error),
     /// The provider didn't answer as expected.
@@ -476,16 +492,11 @@ async fn identify(
     }
 }
 
-/// Who is logged in, for the browser. Nothing is looked up for all the readers
-/// who aren't.
+/// Who is logged in, for the browser.
 async fn account(State(logins): State<Logins>, jar: CookieJar) -> Response {
     let me = async {
-        let Some(session) = jar.get(SESSION).filter(|_| !logins.0.providers.is_empty()) else {
-            return Ok(None);
-        };
-        let connection = logins.connect().await?;
-        match accounts::user(&connection, session.value()).await? {
-            Some(user) => Ok::<_, Error>(accounts::me(&connection, user).await?),
+        match logins.reader(&jar).await? {
+            Some((connection, user)) => Ok::<_, Error>(accounts::me(&connection, user).await?),
             None => Ok(None),
         }
     };
@@ -711,6 +722,27 @@ mod tests {
             browser.status().await.me.unwrap().logins,
             ["github", "google"]
         );
+    }
+
+    #[tokio::test]
+    async fn progress_needs_an_account() {
+        let mut browser = Browser::new().await;
+        let pipes = "/api/progress/cs-shell/pipes";
+        let status = browser.send("PUT", pipes).await.status();
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        browser.log_in("github", "ada", "").await;
+        for path in [pipes, "/api/progress/cs-shell"] {
+            let status = browser.send("PUT", path).await.status();
+            assert_eq!(status, StatusCode::NO_CONTENT);
+        }
+        let status = browser
+            .send("PUT", "/api/progress/cs-shell/x")
+            .await
+            .status();
+        assert_eq!(status, StatusCode::NOT_FOUND);
+        browser.send("DELETE", "/api/progress/cs-shell").await;
+        let me = browser.status().await.me.unwrap();
+        assert_eq!(Vec::from_iter(me.progress), ["cs-shell/pipes"]);
     }
 
     #[tokio::test]

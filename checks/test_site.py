@@ -10,6 +10,7 @@ from reader import (
     go,
     heading,
     lesson_path,
+    log_in,
     module_path,
     ready,
     row,
@@ -79,6 +80,8 @@ def test_course(home):
 
 def test_finishing_a_course(home):
     course = "From Python to Rust"
+    log_in(home, "Course Reader")
+    home.evaluate("window.kept = true")  # Logging in has loaded the page again.
     follow(home, "How computers work")
     follow(home, "Pointers")
     follow(home, course)

@@ -5,16 +5,25 @@
 
 use common::catalog::Entry;
 use leptos::{ev, html, prelude::*};
-use leptos_router::{components::A, hooks::use_params_map};
+use leptos_router::{
+    NavigateOptions,
+    components::A,
+    hooks::{use_navigate, use_params_map, use_query_map},
+};
 
 use crate::{
+    account::{Account, login_page},
     content::{Lesson, Passage, State, catalog, lesson as find_lesson, written},
     figures::{FigureView, Markers},
     language::{language, t, tf},
     pages::{Bar, NotFound, crumbs_to, module_at},
-    progress::Progress,
+    progress::{Progress, Unsaved},
     quiz::Quiz,
 };
+
+/// Added to the address when someone passes the quiz and then logs in. The page
+/// is loaded again, and would have forgotten it.
+const PASSED: &str = "passed";
 
 /// Whether the reader wants figures beside the text. Shared by all lessons.
 #[derive(Clone, Copy)]
@@ -95,6 +104,9 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
             window().scroll_to_with_x_and_y(0.0, top - height() * 0.45 + 40.0);
         }
     });
+    let passed = RwSignal::new(false);
+    finish_once_passed(lesson, passed);
+
     let module = catalog().module(lesson.module);
     let this = Entry::Written(lesson.id.to_owned());
     let position = module
@@ -150,8 +162,8 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
                     <p class="note" lang=language().code>{t("This lesson hasn't been translated yet, so you see the original.")}</p>
                 })}
                 {lesson.passages.iter().enumerate().map(passage).collect_view()}
-                <Quiz lesson=lesson go_to=go_to />
-                <Finish lesson=lesson />
+                <Quiz lesson=lesson go_to=go_to passed=passed />
+                <Finish lesson=lesson passed=passed />
                 <footer>
                     {lesson.source.as_ref().map(|(name, url, changes)| view! {
                         <p>{t("Adapted from")} " " <a href=url.as_str()>{name.as_str()}</a> ". " {changes.as_str()}</p>
@@ -166,10 +178,38 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
     }
 }
 
+/// Marks the lesson as done after the quiz, or after logging in, whichever comes
+/// last.
+fn finish_once_passed(lesson: &'static Lesson, passed: RwSignal<bool>) {
+    let progress = expect_context::<Progress>();
+    let account = expect_context::<Account>();
+    let logged_in = Memo::new(move |_| account.is_logged_in());
+    let query = use_query_map();
+    let navigate = use_navigate();
+    Effect::new(move |_| {
+        if query.with_untracked(|q| q.get(PASSED).is_some()) {
+            passed.set(true);
+            // Or else reloading the page would mark it again.
+            let options = NavigateOptions {
+                replace: true,
+                scroll: false,
+                ..Default::default()
+            };
+            navigate(&lesson.url(), options);
+        }
+    });
+    Effect::new(move |_| {
+        if passed.get() && logged_in.get() {
+            progress.set_lesson(lesson, true);
+        }
+    });
+}
+
 /// Where to go from here, and a way to finish without the quiz.
 #[component]
-fn Finish(lesson: &'static Lesson) -> impl IntoView {
+fn Finish(lesson: &'static Lesson, passed: RwSignal<bool>) -> impl IntoView {
     let progress = expect_context::<Progress>();
+    let account = expect_context::<Account>();
     let done = move || progress.lesson(lesson);
     let next = written(catalog().module(lesson.module))
         .skip_while(|l| l.id != lesson.id)
@@ -177,11 +217,26 @@ fn Finish(lesson: &'static Lesson) -> impl IntoView {
     view! {
         <div class="finish" class:done=done>
             <p aria-live="polite">
-                {move || if done() { format!("✓ {}", t("You have finished this lesson.")) } else { t("Answer all questions to finish this lesson.").to_owned() }}
+                {move || if done() {
+                    format!("✓ {}", t("You have finished this lesson."))
+                } else if passed.get() && !account.is_logged_in() {
+                    t("You have answered all questions.").to_owned()
+                } else {
+                    t("Answer all questions to finish this lesson.").to_owned()
+                }}
                 " "
-                <button class="link" on:click=move |_| progress.set_lesson(lesson, !progress.lesson(lesson))>
-                    {move || if done() { t("Mark as not done") } else { t("Mark as done without the quiz") }}
-                </button>
+                {move || account.is_logged_in().then(|| view! {
+                    <button class="link" on:click=move |_| progress.set_lesson(lesson, !untrack(|| progress.lesson(lesson)))>
+                        {move || if done() { t("Mark as not done") } else { t("Mark as done without the quiz") }}
+                    </button>
+                })}
+                {move || account.can_log_in().then(|| {
+                    let query = if passed.get() { format!("?{PASSED}=1") } else { String::new() };
+                    let to = format!("{}{query}", lesson.url());
+                    view! { <A href=login_page(&to)>{t("Log in to save your progress")}</A> }
+                })}
+                " "
+                <Unsaved />
             </p>
             {match next {
                 Some(l) => view! { <A href=l.url()>{tf("Next: {}", &[&l.title])}</A> }.into_any(),

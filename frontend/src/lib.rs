@@ -59,8 +59,9 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
 pub fn App() -> impl IntoView {
     provide_meta_context();
     provide_context(lesson::Beside(RwSignal::new(true)));
-    provide_context(progress::Progress::new());
-    provide_context(account::Account::new());
+    let account = account::Account::new();
+    provide_context(account);
+    provide_context(progress::Progress::new(account));
     view! {
         <pages::Prototype />
         <Router>

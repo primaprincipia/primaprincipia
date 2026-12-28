@@ -102,11 +102,20 @@ fn moved(path: &str) -> Option<String> {
     if parts.next().is_some() {
         return None;
     }
-    // Like a request, so that the content is in the right language.
+    in_language(language, || permalink(module, lesson))
+}
+
+/// Like a request, so that the content is in the right language.
+fn in_language<T>(language: &'static Language, look: impl FnOnce() -> T) -> T {
     Owner::new().with(|| {
         provide_context(Requested(language));
-        permalink(module, lesson)
+        look()
     })
+}
+
+/// For ids and other things that are the same in every language.
+pub fn in_original<T>(look: impl FnOnce() -> T) -> T {
+    in_language(language::of(""), look)
 }
 
 async fn download(Path((module, file)): Path<(String, String)>) -> Response {

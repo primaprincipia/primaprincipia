@@ -4,6 +4,8 @@
 //! is there. Until then, and if the server can't be reached, the header shows
 //! nothing about it. The same goes for a site without any providers set up.
 
+use std::collections::BTreeSet;
+
 use leptos::{either::Either, prelude::*};
 use leptos_router::{
     components::A,
@@ -13,6 +15,8 @@ use leptos_router::{
 };
 use serde::{Deserialize, Serialize};
 
+#[cfg(feature = "hydrate")]
+use crate::progress;
 use crate::{
     language::{root, t, tf},
     pages::Bar,
@@ -33,6 +37,8 @@ pub struct Me {
     pub email: Option<String>,
     /// Ids of the providers that are connected.
     pub logins: Vec<String>,
+    /// See `progress.rs`.
+    pub progress: BTreeSet<String>,
 }
 
 /// Name of a provider, which is the same in every language.
@@ -56,13 +62,51 @@ impl Account {
     }
 
     #[cfg(feature = "hydrate")]
-    fn load(self) {
+    pub fn load(self) {
         leptos::task::spawn_local(async move {
-            let status = match gloo_net::http::Request::get("/api/account").send().await {
+            let mut status: Status = match gloo_net::http::Request::get("/api/account").send().await
+            {
                 Ok(response) if response.ok() => response.json().await.unwrap_or_default(),
                 _ => Status::default(),
             };
+            if let Some(me) = &mut status.me {
+                me.progress = me.progress.iter().map(|k| progress::current(k)).collect();
+            }
             self.0.set(Some(status));
+        });
+    }
+
+    /// Whether the server says that this is possible, and the reader hasn't.
+    pub fn can_log_in(self) -> bool {
+        self.0.with(|status| {
+            let status = status.as_ref();
+            status.is_some_and(|s| s.me.is_none() && !s.providers.is_empty())
+        })
+    }
+
+    pub fn is_logged_in(self) -> bool {
+        self.0.with(|s| s.as_ref().is_some_and(|s| s.me.is_some()))
+    }
+
+    /// Whether the reader has finished something.
+    pub fn has(self, key: &str) -> bool {
+        self.0.with(|status| {
+            let me = status.as_ref().and_then(|s| s.me.as_ref());
+            me.is_some_and(|me| me.progress.contains(key))
+        })
+    }
+
+    /// Shows what the server has saved.
+    #[cfg(feature = "hydrate")]
+    pub fn mark(self, key: String, done: bool) {
+        self.0.update(|status| {
+            if let Some(me) = status.as_mut().and_then(|s| s.me.as_mut()) {
+                if done {
+                    me.progress.insert(key);
+                } else {
+                    me.progress.remove(&key);
+                }
+            }
         });
     }
 
@@ -87,6 +131,11 @@ fn connect(provider: &str, to: &str) -> String {
     format!("/api/login/{provider}?connect=1&to={}", Url::escape(to))
 }
 
+/// Path of the login page, which then leads back to `to`.
+pub fn login_page(to: &str) -> String {
+    format!("{}/login?to={}", root(), Url::escape(to))
+}
+
 /// In the header: a link to log in, or the name of the reader.
 #[component]
 pub fn AccountLink() -> impl IntoView {
@@ -98,10 +147,7 @@ pub fn AccountLink() -> impl IntoView {
         let (url, label) = match status.me {
             Some(me) => (page.clone(), me.name),
             None if path.get() == page => (page.clone(), t("Log in").to_owned()),
-            None => (
-                format!("{page}?to={}", Url::escape(&path.get())),
-                t("Log in").to_owned(),
-            ),
+            None => (login_page(&path.get()), t("Log in").to_owned()),
         };
         Some(view! { <span class="account"><A href=url exact=true>{label}</A></span> })
     }
@@ -182,14 +228,14 @@ fn LoggedOut(
     Either::Right(view! {
         <h1>{t("Log in")}</h1>
         {problem}
-        <p>{t("All lessons work without an account. Later, an account will keep your progress on all your devices.")}</p>
+        <p>{t("All lessons work without an account. With one, we save what you have finished, and you see it on all your devices.")}</p>
         <ul class="ways">
             {ways.into_iter().map(|(url, name)| view! {
                 // Not a page of this app, so the browser has to load it.
                 <li><a class="action" href=url rel="external">{tf("Continue with {}", &[&name])}</a></li>
             }).collect_view()}
         </ul>
-        <p class="remark">{t("We store your name, your email address, and which of these you use. Nothing is posted in your name.")}</p>
+        <p class="remark">{t("We store your name, your email address, which of these you use, and what you have finished. Nothing is posted in your name.")}</p>
     })
 }
 

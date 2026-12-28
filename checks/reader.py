@@ -1,5 +1,7 @@
 """What a reader does and sees on a page."""
 
+import re
+
 from playwright.sync_api import expect
 
 from content import CONTENT, MODULES
@@ -26,6 +28,24 @@ def ready(page):
 def go(page, path):
     page.goto(path)
     ready(page)
+
+
+def agree(page, name):
+    """Continues as this person on the page of our stand-in provider."""
+    page.get_by_label("Name").fill(name)
+    page.get_by_role("button", name="Agree").click()
+    page.wait_for_url(re.compile("/(en|de)(/|$)"))
+    ready(page)
+
+
+def log_in(page, name):
+    """Logs in, and returns to the same page. All checks share a database, so
+    each needs a name of its own."""
+    path = page.evaluate("location.pathname")
+    go(page, f"/en/login?to={path}")
+    page.get_by_role("link", name="Continue with GitHub").click()
+    agree(page, name)
+    expect(page.locator(".bar .account")).to_have_text(name)
 
 
 def heading(page, text):
