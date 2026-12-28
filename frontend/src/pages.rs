@@ -107,11 +107,12 @@ fn offers(subject: &'static Subject) -> impl IntoView {
         return Either::Left(t("Planned"));
     }
     let courses = match subject.courses.len() {
-        1 => t("1 course").to_owned(),
-        n => tf("{} courses", &[&n]),
+        0 => String::new(),
+        1 => format!("{} · ", t("1 course")),
+        n => format!("{} · ", tf("{} courses", &[&n])),
     };
     let modules = tally(subject.modules().map(|m| m.id.as_str()).collect());
-    Either::Right(view! { {courses} " · " {modules} })
+    Either::Right(view! { {courses} {modules} })
 }
 
 #[component]

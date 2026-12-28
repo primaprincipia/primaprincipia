@@ -156,7 +156,7 @@ def test_icons(visit, icon):
 @pytest.mark.parametrize("language", ["en", "de"])
 def test_landing(visit, language):
     page = visit("/", languages=(language,))
-    expect(page.locator(".subjects h3")).to_have_count(5)
+    expect(page.locator(".subjects h3")).to_have_count(6)
     expect(page.locator(".rows .row")).to_have_count(3)
     first = page.locator(".row b").first
     expect(first).to_have_text(
