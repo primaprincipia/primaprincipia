@@ -2,7 +2,8 @@
 
 The site runs at <https://primaprincipia.org>, on
 [Bunny](https://dash.bunny.net). A container renders the pages, and a CDN in
-front of it answers most requests. There is no database yet.
+front of it answers most requests. A database is prepared, but nothing uses it
+yet.
 
 This file has what the code can't tell, mostly settings in Bunny's dashboard.
 Change it together with them.
@@ -55,6 +56,19 @@ again, so revert the commit as well.
 The image contains all settings that the server needs, see `Containerfile`. It
 has no shell, so Bunny's console can't open one.
 
+## Database
+
+Bunny Database, which is still a public preview. Data is stored in Frankfurt.
+"Add Secrets to Magic Container App" on its Access page sets the address and the
+token in the container. Without them the site runs as well, only without
+accounts. The log says which one it is.
+
+When the server starts, it makes all changes to the tables that are still
+missing, see `backend/src/database.rs`. Going back to an older image doesn't undo
+them.
+
+Backups don't exist yet. They have to before anyone has an account.
+
 ## CDN
 
 The pull zone is `7277518`. Its hostnames are `primaprincipia.org`,
@@ -86,8 +100,9 @@ should always say `MISS`, with `cache-control: no-store`.
 | Name | Where | What it may do |
 | --- | --- | --- |
 | `BUNNY_TOKEN` | GitHub, environment `production` | `MagicContainers.Update` for the app, `PullZone.Purge` for the zone |
+| `BUNNY_DATABASE_AUTH_TOKEN` | Container settings in Bunny | Read and write the database |
 
-Only jobs on `main` can use the environment. It is a
+Only jobs on `main` can use the environment. `BUNNY_TOKEN` is a
 [scoped API key](https://dash.bunny.net/account/scoped-api-keys), and these
 expire. Deployments fail from then on, so replace it in time. They can't be
 changed either, so new permissions need a new key.

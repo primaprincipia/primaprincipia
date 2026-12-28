@@ -29,7 +29,7 @@ def pytest_addoption(parser):
 
 
 @pytest.fixture(scope="session")
-def base_url(pytestconfig):
+def base_url(pytestconfig, tmp_path_factory):
     server = ROOT / pytestconfig.getoption("--server")
     assert server.is_file(), f"no server at {server}, see `just check`"
     with socket.socket() as free:
@@ -41,6 +41,8 @@ def base_url(pytestconfig):
         "LEPTOS_SITE_ADDR": address,
         "LEPTOS_SITE_ROOT": str(ROOT / pytestconfig.getoption("--site")),
         "RUST_LOG": "warn",
+        # Never the one from the environment, which could be the real one.
+        "BUNNY_DATABASE_URL": f"file:{tmp_path_factory.mktemp('database')}/test.sqlite",
     }
     process = subprocess.Popen([server], env=os.environ | settings)
     url = f"http://{address}"

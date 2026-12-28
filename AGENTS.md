@@ -27,7 +27,8 @@ Three modules with lessons, and placeholders for others. Needs
 - `common/`: what the site, its build script and the server share.
   `catalog.rs` reads and checks the content. The rules are described at the top.
 - `backend/`: the server. `site.rs` says what is served where, and how long the
-  CDN and browsers may keep it.
+  CDN and browsers may keep it. `database.rs` connects to the database, and
+  lists the changes to its tables. Locally it is `target/database.sqlite`.
 - `frontend/`: the pages, built both for the server and for the browser.
   `build.rs` checks the content and embeds it. In `src/`:
   - `lib.rs`: the document, and which page belongs to which path.
@@ -119,6 +120,8 @@ out the structure.
 - So that the CDN can keep them, pages are the same for everyone. Anything that
   depends on the reader, such as progress, is added in the browser. Only `/`
   differs, and is never kept.
+- The database is Bunny Database, which speaks libSQL, and a file everywhere
+  else. We write plain SQL, without an ORM. Lessons work without the database.
 - Lessons can be read without JavaScript, with the figures within the text.
 - Progress is stored in the browser for now, and only `progress.rs` knows about
   that. Later there will be accounts, with progress stored on a server.
