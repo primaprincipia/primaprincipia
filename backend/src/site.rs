@@ -59,6 +59,7 @@ pub fn router(options: LeptosOptions) -> Router {
     Router::new()
         .route("/", get(start))
         .route("/api/health", get(|| async { "ok" }))
+        .route("/api/version", get(version))
         .route("/files/{module}/{file}", get(download))
         // Everything else is a file, a page, or missing.
         .fallback_service(files.fallback(get(page)))
@@ -66,6 +67,12 @@ pub fn router(options: LeptosOptions) -> Router {
         .layer(middleware::map_response(unlisted))
         .layer(CompressionLayer::new())
         .layer(TraceLayer::new_for_http().on_response(DefaultOnResponse::new().level(Level::INFO)))
+}
+
+/// The commit that this was built from, which the container image knows.
+/// Deployments wait until they see the new one.
+async fn version() -> String {
+    std::env::var("VERSION").unwrap_or_else(|_| "unknown".to_owned())
 }
 
 /// Leads to the start page in the reader's language.
@@ -201,6 +208,13 @@ mod tests {
             let response = get(path, &[]).await;
             assert_eq!(header(&response, "x-robots-tag"), "noindex", "{path}");
         }
+    }
+
+    #[tokio::test]
+    async fn the_version_is_never_kept() {
+        let response = get("/api/version", &[]).await;
+        assert_eq!(header(&response, "cache-control"), NEVER);
+        assert_eq!(text(response).await, "unknown");
     }
 
     #[tokio::test]

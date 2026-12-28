@@ -17,5 +17,9 @@ ENV LEPTOS_HASH_FILES=true
 ENV LEPTOS_SITE_ADDR=0.0.0.0:8080
 ENV LEPTOS_SITE_ROOT=/app/site
 
+# The commit, which /api/version tells.
+ARG VERSION=unknown
+ENV VERSION=$VERSION
+
 EXPOSE 8080
 CMD ["/app/backend"]

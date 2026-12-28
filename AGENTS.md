@@ -20,6 +20,8 @@ Three modules with lessons, and placeholders for others. Needs
   the code from the lessons. New lessons are picked up automatically, but their
   quizzes and figures need their own checks. `image.sh` checks the container.
 - `Containerfile`: the image, made from the finished release build.
+- `.github/`: CI. Once everything passes on the main branch, it pushes the image
+  to GHCR, and `deploy.sh` deploys it to Bunny Magic Containers.
 - `common/`: what the site, its build script and the server share.
   `catalog.rs` reads and checks the content. The rules are described at the top.
 - `backend/`: the server. `site.rs` says what is served where, and how long the

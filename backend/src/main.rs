@@ -2,7 +2,8 @@
 //!
 //! Settings come from the environment: `LEPTOS_SITE_ADDR` and
 //! `LEPTOS_SITE_ROOT`, the folder that `cargo leptos build` creates, as well as
-//! `RUST_LOG`. `cargo leptos` sets those that it needs.
+//! `RUST_LOG`. `cargo leptos` sets those that it needs. `VERSION` is the commit,
+//! for `/api/version`.
 
 mod site;
 

@@ -87,7 +87,7 @@ jobs:
           path: target
       # Artifacts don't keep permissions.
       - run: chmod +x target/release/backend
-      - run: podman build --tag primaprincipia .
+      - run: podman build --build-arg VERSION="$GITHUB_SHA" --tag primaprincipia .
       - run: checks/image.sh primaprincipia
       - if: github.ref == 'refs/heads/main'
         run: podman save --output image.tar primaprincipia
@@ -118,3 +118,17 @@ jobs:
       - run: |
           podman push primaprincipia "docker://$IMAGE:$GITHUB_SHA"
           podman push primaprincipia "docker://$IMAGE:latest"
+
+  deploy:
+    needs: publish
+    runs-on: ubuntu-24.04
+    environment:
+      name: production
+      url: https://mc-mh26d034ap.bunny.run
+    steps:
+      - uses: actions/checkout@v7
+      - run: .github/deploy.sh "$GITHUB_SHA"
+        env:
+          APP: 8ODK78U0F9WJJHN
+          SITE: https://mc-mh26d034ap.bunny.run
+          BUNNY_TOKEN: ${{ secrets.BUNNY_TOKEN }}
