@@ -7,7 +7,7 @@ from playwright.sync_api import expect
 
 from reader import heading, lesson_path, row, too_wide
 
-START = re.compile("^Start anywhere")
+START = re.compile("^Understanding")
 
 
 @pytest.fixture
@@ -151,3 +151,16 @@ def test_phone(visit, page, language):
 def test_icons(visit, icon):
     response = visit("/").request.get(f"/{icon}")
     assert response.headers["content-type"].startswith("image/")
+
+
+@pytest.mark.parametrize("language", ["en", "de"])
+def test_landing(visit, language):
+    page = visit("/", languages=(language,))
+    expect(page.locator(".subjects h3")).to_have_count(3)
+    expect(page.locator(".rows .row")).to_have_count(3)
+    first = page.locator(".row b").first
+    expect(first).to_have_text(
+        "Learn to code" if language == "en" else "Programmieren lernen"
+    )
+    help = page.locator("footer a")
+    expect(help).to_have_attribute("href", re.compile("^https://github.com/"))

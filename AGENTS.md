@@ -119,9 +119,9 @@ out the structure.
   `!important`, except to turn off motion.
 - One property per line. Each file starts with what it styles, and odd rules
   say why they are there.
-- Manrope for headings, menus, buttons and labels in drawings, Source Serif 4
-  for the text of lessons, and Source Code Pro for code. The site serves them
-  itself, so that no other server learns who reads it.
+- Source Serif 4 for everything that is read as prose, on any page. Manrope for
+  headings, menus, buttons, labels and short remarks. Source Code Pro for code.
+  The site serves them itself, so that no other server learns who reads it.
 - Two colours have a meaning. The accent is what is current, done or explained,
   and in figures the first of two things. The contrast is the second of them,
   or something that went wrong.

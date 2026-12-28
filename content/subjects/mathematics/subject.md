@@ -9,4 +9,5 @@ topics:
   - analysis
 ---
 
-The ideas that the other subjects are built on.
+The ideas that the other subjects are built on. Logic to reason about programs,
+vectors and matrices to describe space, and calculus for anything that changes.

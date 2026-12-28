@@ -7,7 +7,7 @@
 //!   files/<module>/<file>             downloads for lessons
 //!   subjects/<id>/subject.md          title, courses and topics in order
 //!   subjects/<id>/topics/<id>.md      title, modules
-//!   subjects/<id>/courses/<id>.md     title, modules, optional
+//!   subjects/<id>/courses/<id>.md     title, modules, optional, featured
 //! ```
 //!
 //! Each file has settings at the top and a description as its body. Lists only
@@ -103,6 +103,8 @@ pub struct Course {
     pub about: Text,
     pub goals: Vec<String>,
     pub optional: Vec<String>,
+    /// Whether the landing page shows it: `featured: yes`.
+    pub featured: bool,
 }
 
 /// A course with everything it needs, in an order that works.
@@ -234,6 +236,15 @@ impl<'a> Source<'a> {
         title.map(str::to_owned).ok_or("has no title".to_owned())
     }
 
+    /// A setting that is either `yes` or left out.
+    fn yes(&mut self, key: &str) -> Result<bool, String> {
+        match self.fields.remove(key).map(|f| f.value) {
+            None => Ok(false),
+            Some(Some("yes")) => Ok(true),
+            Some(_) => Err(format!("“{key}” can only be “yes”, or left out")),
+        }
+    }
+
     /// Indented items, or a short list on one line, separated by commas.
     fn list(&mut self, key: &str) -> Vec<String> {
         let field = self.fields.remove(key).unwrap_or_default();
@@ -335,6 +346,7 @@ fn course(subject: &str, id: &str, source: &str) -> Result<Course, String> {
         title: source.title()?,
         goals: source.list("modules"),
         optional: source.list("optional"),
+        featured: source.yes("featured")?,
         about: source.finish()?,
     })
 }
@@ -902,6 +914,12 @@ mod tests {
         );
         assert!(p.errors.is_empty(), "{:?}", p.errors);
         assert!(p.warnings[0].contains("“a” can't be optional"));
+        let featured = "---\ntitle: K\nmodules: b\nfeatured: no\n---\nText";
+        error(
+            &[("b", "")],
+            &[WITH_COURSE, (COURSE_B.0, featured)],
+            "“featured” can only be “yes”",
+        );
     }
 
     #[test]

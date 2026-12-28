@@ -8,6 +8,7 @@ modules:
 optional:
   - caches
   - linking
+featured: yes
 ---
 
 From a line of C down to the processor, and what the operating system does in between.

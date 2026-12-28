@@ -7,6 +7,7 @@ modules:
 optional:
   - version-control
   - unit-testing
+featured: yes
 ---
 
 Your first programs in Python and C, and the tools around them.

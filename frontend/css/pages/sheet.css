@@ -26,6 +26,11 @@
 
     p {
       max-width: 40rem;
+      font-family: var(--serif);
+    }
+
+    .state {
+      font-family: var(--sans);
     }
 
     h2 a, h3 a {
@@ -44,6 +49,7 @@
       }
     }
 
+    /* What a subject, topic, course or module is about */
     .lead {
       font-size: var(--size-xl);
     }

@@ -50,7 +50,6 @@
       padding: 12px 18px 14px;
       background: var(--accent-tint);
       border-left: 3px solid var(--accent);
-      font: var(--size-l)/1.6 var(--sans);
 
       p {
         margin: 0;

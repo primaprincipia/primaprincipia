@@ -64,6 +64,7 @@
 
       label {
         display: flex;
+        font: var(--size-xl)/1.5 var(--serif);
         gap: var(--space-m);
         padding: 7px 0;
         cursor: pointer;
@@ -73,7 +74,7 @@
         flex: none;
         width: 18px;
         height: 18px;
-        margin: var(--space-xs) 0 0;
+        margin: 5px 0 0;
         accent-color: var(--accent);
       }
     }
@@ -81,6 +82,7 @@
     .feedback > div {
       padding: var(--space-m) var(--space-l);
       border-radius: var(--radius);
+      font: var(--size-xl)/1.5 var(--serif);
 
       &.right {
         background: var(--accent-fill);

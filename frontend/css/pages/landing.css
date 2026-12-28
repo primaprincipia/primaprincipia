@@ -1,0 +1,92 @@
+/* The landing page: what this is, the subjects as cards, some courses, and an
+   invitation to help. */
+
+@layer pages {
+  .landing {
+    .intro {
+      max-width: 46rem;
+      margin-bottom: var(--space-3xl);
+
+      h1 {
+        font-size: clamp(32px, 4.6vw, 52px);
+        line-height: 1.1;
+        letter-spacing: -.02em;
+      }
+
+      p {
+        margin-top: var(--space-xl);
+        font-size: clamp(18px, 1.7vw, 21px);
+      }
+    }
+  }
+
+  .subjects {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-xl);
+    margin-top: 20px;
+
+    @media (max-width: 859px) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-l);
+    }
+
+    a {
+      display: flex;
+      flex-direction: column;
+      padding: var(--space-xl);
+      background: var(--panel);
+      border: 1px solid transparent;
+      border-radius: var(--radius);
+      text-decoration: none;
+
+      &:hover {
+        background: var(--accent-tint);
+        border-color: var(--accent);
+      }
+    }
+
+    p {
+      font: var(--size-l)/1.55 var(--serif);
+    }
+
+    /* At the bottom, so that it lines up between subjects */
+    .state {
+      margin-top: auto;
+      padding-top: var(--space-l);
+      font: var(--size-s) var(--sans);
+    }
+  }
+
+  .closing {
+    padding: 56px var(--space-xl);
+    background: var(--panel);
+    border-top: var(--border);
+
+    /* As wide as the page above */
+    & > div {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: var(--space-xl) var(--space-2xl);
+      max-width: calc(1080px - 2 * var(--space-xl));
+      margin: 0 auto;
+
+      @media (max-width: 859px) {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    h2 {
+      font-size: var(--size-3xl);
+    }
+
+    p {
+      margin: 0 0 var(--space-l);
+      font: var(--size-xl)/1.55 var(--serif);
+    }
+
+    @media print {
+      display: none;
+    }
+  }
+}

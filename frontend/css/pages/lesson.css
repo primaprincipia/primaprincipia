@@ -36,7 +36,7 @@
       background: var(--panel);
       border-radius: var(--radius);
       color: var(--text-soft);
-      font-size: var(--size-m);
+      font: var(--size-l)/1.5 var(--serif);
     }
 
     /* A figure within the text */

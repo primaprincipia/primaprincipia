@@ -29,6 +29,14 @@
       }
     }
 
+    .helps li {
+      font: var(--size-l)/1.5 var(--serif);
+
+      a {
+        font: var(--size-m) var(--sans);
+      }
+    }
+
     .lessons .state {
       margin-left: var(--space-m);
     }

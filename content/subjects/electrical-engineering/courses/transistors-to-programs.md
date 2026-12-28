@@ -7,6 +7,7 @@ modules:
   - compiling
 optional:
   - microcontrollers
+featured: yes
 ---
 
 Build up a computer from its smallest parts.

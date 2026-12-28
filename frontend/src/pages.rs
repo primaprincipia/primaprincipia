@@ -14,6 +14,7 @@ use crate::{
 };
 
 const NAME: &str = "Prima Principia";
+const REPOSITORY: &str = "https://github.com/primaprincipia/primaprincipia";
 
 /// Within the page rather than a file of its own, so that CSS can colour it.
 const LOGO: &str = include_str!("../assets/logo.svg");
@@ -102,31 +103,46 @@ fn topic_modules(topic: &'static Topic) -> Vec<&'static str> {
 
 #[component]
 pub fn Landing() -> impl IntoView {
+    let featured = CATALOG
+        .subjects
+        .iter()
+        .flat_map(courses_of)
+        .filter(|c| c.featured);
     view! {
         <Bar />
-        <main class="sheet">
+        <main class="sheet landing">
             <div class="intro">
-                <h1>{t("Start anywhere. Go as deep as you like.")}</h1>
-                <p>{t("Computing, electronics and mathematics from first principles, in small modules. Each module says what it builds on, so you can jump in where it suits you and fill in the gaps when you need them.")}</p>
+                <h1>{t("Understanding, built up from first principles")}</h1>
+                <p>{t("Free, open-source courses that show you why things work, not just how. Optimized for building an intuition, rather than just memorizing facts. Follow the illustrations, try things out, and build from there.")}</p>
             </div>
+            <h2>{t("Subjects")}</h2>
             <div class="subjects">
                 {CATALOG.subjects.iter().map(|s| view! {
-                    <section>
-                        <h2><A href=s.url()>{s.title.as_str()}</A></h2>
+                    <A href=s.url()>
+                        <h3>{s.title.as_str()}</h3>
                         <p>{s.about.summary.as_str()}</p>
-                        <ul>
-                            {s.topics.iter().map(|t| view! {
-                                <li><A href=s.topic_url(t)>{t.title.as_str()}</A></li>
-                            }).collect_view()}
-                        </ul>
-                        <p class="state">{tally(s.modules().map(|l| l.id.as_str()).collect())}</p>
-                    </section>
+                        <p class="state">
+                            {match s.courses.len() {
+                                1 => t("1 course").to_owned(),
+                                n => tf("{} courses", &[&n]),
+                            }}
+                            " · " {tally(s.modules().map(|l| l.id.as_str()).collect())}
+                        </p>
+                    </A>
                 }).collect_view()}
             </div>
-            <h2>{t("Courses")}</h2>
-            <p class="soft">{t("Not sure where to start? A course picks modules that belong together, and puts them in order.")}</p>
-            <Courses courses=CATALOG.subjects.iter().flat_map(courses_of).collect() labelled=true />
+            <h2 class="more">{t("Featured courses")}</h2>
+            <Courses courses=featured.collect() labelled=true />
         </main>
+        <footer class="closing">
+            <div>
+                <h2>{t("Free to learn.")} <br /> {t("Open to improve.")}</h2>
+                <div>
+                    <p>{t("Found a mistake, or a lesson that could be clearer? The lessons and the site are open for you to help with.")}</p>
+                    <a href=REPOSITORY>{t("Help out on GitHub")}</a>
+                </div>
+            </div>
+        </footer>
     }
 }
 
