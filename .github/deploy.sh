@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
-# Deploys an image to Bunny Magic Containers, and waits until the site runs it.
+# Deploys an image to Bunny Magic Containers, waits until the site runs it, and
+# then clears old pages from the CDN.
 #
-#     APP=<app id> SITE=<address> BUNNY_TOKEN=<token> .github/deploy.sh <commit>
+#     APP=<app id> ZONE=<pull zone id> SITE=<address> BUNNY_TOKEN=<token> \
+#         .github/deploy.sh <commit>
 #
 # This also goes back to an older version, because every one has its own image.
 set -euo pipefail
 
 version=$1
-api=${API:-https://api.bunny.net/mc}/apps/$APP
+bunny=${API:-https://api.bunny.net}
+api=$bunny/mc/apps/$APP
+zone=$bunny/pullzone/$ZONE
 
 # The token comes from a file, so that it doesn't show up in the process list.
 bunny() {
@@ -44,3 +48,8 @@ while [ "$seen" -lt 10 ]; do
     fi
 done
 echo "$SITE runs $version"
+
+# Only now, or else the CDN would get old pages again. The server sets this tag
+# on everything except files with a hash in their name.
+bunny --request POST --json '{"CacheTag": "changing"}' --output /dev/null "$zone/purgeCache"
+echo "cleared the CDN"

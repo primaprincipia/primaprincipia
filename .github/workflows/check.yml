@@ -124,11 +124,12 @@ jobs:
     runs-on: ubuntu-24.04
     environment:
       name: production
-      url: https://mc-mh26d034ap.bunny.run
+      url: https://primaprincipia.org
     steps:
       - uses: actions/checkout@v7
       - run: .github/deploy.sh "$GITHUB_SHA"
         env:
           APP: 8ODK78U0F9WJJHN
-          SITE: https://mc-mh26d034ap.bunny.run
+          ZONE: 7277518
+          SITE: https://primaprincipia.org
           BUNNY_TOKEN: ${{ secrets.BUNNY_TOKEN }}

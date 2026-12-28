@@ -1,6 +1,6 @@
 # Production
 
-The site runs at <https://mc-mh26d034ap.bunny.run>, on
+The site runs at <https://primaprincipia.org>, on
 [Bunny](https://dash.bunny.net). A container renders the pages, and a CDN in
 front of it answers most requests. There is no database yet.
 
@@ -18,27 +18,30 @@ Every push to `main` is deployed, if all checks pass. In
    the commit and as `latest`.
 3. `deploy` runs `.github/deploy.sh`. It tells Bunny to use the new image, and
    waits until Bunny has finished the update and `/api/version` only answers
-   with the new commit.
+   with the new commit. Then it clears old pages from the CDN.
 
 Bunny starts new containers before it stops old ones. If a new one doesn't get
 healthy within ten minutes, Bunny brings the old ones back, and then tries
 again. The job fails after 15 minutes.
 
-**After a deployment, clear the cache by hand:** open the pull zone and choose
-"Purge Cache". Otherwise old pages stay for up to an hour, and refer to files
-that the new container doesn't have. This should become part of `deploy.sh`.
+Without clearing them, old pages would stay for up to an hour, and refer to
+files that the new container doesn't have. Only answers with the tag `changing`
+are cleared, which the server sets in `cdn-tag`. Files with a hash in their name
+stay, for readers who still have an older page open. The CDN may forget them at
+any time though, so this doesn't always help.
 
 ### Going back to an older version
 
 Every commit on `main` since the first deployment has an image. Either choose
 its tag in the container settings of the app, or run this with a token:
 
-    APP=8ODK78U0F9WJJHN SITE=https://mc-mh26d034ap.bunny.run \
+    APP=8ODK78U0F9WJJHN ZONE=7277518 SITE=https://primaprincipia.org \
         BUNNY_TOKEN=<token> .github/deploy.sh <full commit hash>
 
 Images from before `/api/version` existed work too, but the script can't see
-them, and fails after 15 minutes. Clear the cache afterwards. The next push
-to `main` deploys the newest version again, so revert the commit as well.
+them, and fails after 15 minutes. Clear the cache by hand then, with "Purge
+Cache" in the pull zone. The next push to `main` deploys the newest version
+again, so revert the commit as well.
 
 ## Container
 
@@ -54,8 +57,12 @@ has no shell, so Bunny's console can't open one.
 
 ## CDN
 
-The pull zone is `7277518`. The server decides what may be kept and for how
-long, in `backend/src/site.rs`. The CDN only has to follow that:
+The pull zone is `7277518`. Its hostnames are `primaprincipia.org`,
+`www.primaprincipia.org` and `mc-mh26d034ap.bunny.run`, which Bunny chose. New
+ones belong into the same zone. The DNS is at Namecheap.
+
+The server decides what may be kept and for how long, in `backend/src/site.rs`.
+The CDN only has to follow that:
 
 | Setting | Value | Why |
 | --- | --- | --- |
@@ -69,7 +76,7 @@ someone else's data.
 
 To see what the CDN does, look at `cdn-cache` in its answers:
 
-    curl -sI https://mc-mh26d034ap.bunny.run/en | grep -i cache
+    curl -sI https://primaprincipia.org/en | grep -i cache
 
 The second request for a page should say `HIT`. `/` and everything below `/api`
 should always say `MISS`, with `cache-control: no-store`.
@@ -78,7 +85,7 @@ should always say `MISS`, with `cache-control: no-store`.
 
 | Name | Where | What it may do |
 | --- | --- | --- |
-| `BUNNY_TOKEN` | GitHub, environment `production` | `MagicContainers.Update`, for this app |
+| `BUNNY_TOKEN` | GitHub, environment `production` | `MagicContainers.Update` for the app, `PullZone.Purge` for the zone |
 
 Only jobs on `main` can use the environment. It is a
 [scoped API key](https://dash.bunny.net/account/scoped-api-keys), and these

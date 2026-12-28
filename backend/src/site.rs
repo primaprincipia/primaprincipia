@@ -137,6 +137,11 @@ async fn cache(request: Request, next: Next) -> Response {
     };
     let headers = response.headers_mut();
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(value));
+    // What deployments clear from the CDN. Files that never change stay, for
+    // readers who still have an older page open.
+    if value != FOREVER {
+        headers.insert("cdn-tag", HeaderValue::from_static("changing"));
+    }
     response
 }
 
@@ -191,6 +196,7 @@ mod tests {
         let one = get(path, &[]).await;
         assert_eq!(one.status(), StatusCode::OK);
         assert_eq!(header(&one, "cache-control"), PAGE);
+        assert_eq!(header(&one, "cdn-tag"), "changing");
         assert_eq!(header(&one, "set-cookie"), "");
         let one = text(one).await;
         assert!(one.contains("<html lang=\"de\"") && one.contains("Programme verbinden"));
