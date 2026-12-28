@@ -9,9 +9,13 @@ use crate::content::{Command, State};
 pub fn Terminal(commands: &'static [Command], state: Signal<State>, live: bool) -> impl IntoView {
     let playback = Playback::follow(state, live);
     // The commands that the passage is about.
-    let current = move |i: usize| state.with(|s| (s.from.min(s.to.saturating_sub(1))..s.to).contains(&i));
+    let current =
+        move |i: usize| state.with(|s| (s.from.min(s.to.saturating_sub(1))..s.to).contains(&i));
     // Within the text, only those are shown.
-    let shown = commands.iter().enumerate().filter(|(i, _)| live || untrack(|| current(*i)));
+    let shown = commands
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| live || untrack(|| current(*i)));
     view! {
         <div class="terminal">
             {shown.map(|(i, c)| view! {

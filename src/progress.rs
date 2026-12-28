@@ -25,14 +25,18 @@ pub fn storage() -> Option<web_sys::Storage> {
 
 /// Update a key that was saved before its module got a new id.
 fn current(key: &str) -> String {
-    let (module, lesson) = key.split_once('/').map_or((key, None), |(m, l)| (m, Some(l)));
+    let (module, lesson) = key
+        .split_once('/')
+        .map_or((key, None), |(m, l)| (m, Some(l)));
     let module = CATALOG.resolve(module).map_or(module, |m| &m.id);
     lesson.map_or(module.to_owned(), |l| format!("{module}/{l}"))
 }
 
 impl Progress {
     pub fn load() -> Self {
-        let saved = storage().and_then(|s| s.get_item(KEY).ok().flatten()).unwrap_or_default();
+        let saved = storage()
+            .and_then(|s| s.get_item(KEY).ok().flatten())
+            .unwrap_or_default();
         Self(RwSignal::new(saved.lines().map(current).collect()))
     }
 
@@ -70,7 +74,10 @@ impl Progress {
     /// Finished every lesson, or known already.
     pub fn module(self, module: &Module) -> bool {
         self.known(module)
-            || !module.lessons.iter().any(|l| matches!(l, Entry::Planned(_)))
+            || !module
+                .lessons
+                .iter()
+                .any(|l| matches!(l, Entry::Planned(_)))
                 && written(module).all(|l| self.lesson(l))
     }
 

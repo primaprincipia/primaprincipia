@@ -14,17 +14,55 @@ const P: usize = 13;
 /// Code and operations of each step. Steps continue from one another.
 pub const STEPS: &[(&str, &[Op])] = &[
     ("", &[]),
-    ("char x = 72;", &[Op::Declare { name: "x", addr: 1, bytes: &[72], pointer: false }]),
-    ("char *p = &x;", &[Op::Declare { name: "p", addr: P, bytes: &[1], pointer: true }]),
+    (
+        "char x = 72;",
+        &[Op::Declare {
+            name: "x",
+            addr: 1,
+            bytes: &[72],
+            pointer: false,
+        }],
+    ),
+    (
+        "char *p = &x;",
+        &[Op::Declare {
+            name: "p",
+            addr: P,
+            bytes: &[1],
+            pointer: true,
+        }],
+    ),
     ("char y = *p;  // y is 72", &[Op::LoadVia { ptr: P }]),
     ("*p = 74;", &[Op::StoreVia { ptr: P, value: 74 }]),
-    ("char s[] = \"Hi!\";", &[Op::Declare { name: "s", addr: 4, bytes: b"Hi!\0", pointer: false }]),
-    ("p = s;\nputs(p);", &[Op::Store { addr: P, value: 4 }, Op::Puts { ptr: P }]),
-    ("char pin[] = \"42\";\ns[3] = '?';\nputs(p);", &[
-        Op::Declare { name: "pin", addr: 8, bytes: b"42\0", pointer: false },
-        Op::Store { addr: 7, value: b'?' },
-        Op::Puts { ptr: P },
-    ]),
+    (
+        "char s[] = \"Hi!\";",
+        &[Op::Declare {
+            name: "s",
+            addr: 4,
+            bytes: b"Hi!\0",
+            pointer: false,
+        }],
+    ),
+    (
+        "p = s;\nputs(p);",
+        &[Op::Store { addr: P, value: 4 }, Op::Puts { ptr: P }],
+    ),
+    (
+        "char pin[] = \"42\";\ns[3] = '?';\nputs(p);",
+        &[
+            Op::Declare {
+                name: "pin",
+                addr: 8,
+                bytes: b"42\0",
+                pointer: false,
+            },
+            Op::Store {
+                addr: 7,
+                value: b'?',
+            },
+            Op::Puts { ptr: P },
+        ],
+    ),
     ("", &[]),
 ];
 const PLAYGROUND: usize = STEPS.len() - 1;
@@ -32,18 +70,21 @@ const PLAYGROUND: usize = STEPS.len() - 1;
 /// Every snapshot of every step.
 fn timeline() -> Vec<Vec<Machine>> {
     let mut m = Machine::default();
-    STEPS.iter().map(|(_, ops)| {
-        let mut frames = Vec::new();
-        for op in *ops {
-            frames.extend(m.run(op));
-            m = frames.last().unwrap().clone();
-        }
-        if frames.is_empty() {
-            m = m.at_rest();
-            frames.push(m.clone());
-        }
-        frames
-    }).collect()
+    STEPS
+        .iter()
+        .map(|(_, ops)| {
+            let mut frames = Vec::new();
+            for op in *ops {
+                frames.extend(m.run(op));
+                m = frames.last().unwrap().clone();
+            }
+            if frames.is_empty() {
+                m = m.at_rest();
+                frames.push(m.clone());
+            }
+            frames
+        })
+        .collect()
 }
 
 const COLS: usize = 8;
@@ -51,7 +92,10 @@ const W: f64 = 58.0;
 const H: f64 = 66.0;
 
 fn corner(addr: usize) -> (f64, f64) {
-    (8.0 + (addr % COLS) as f64 * W, 34.0 + (addr / COLS) as f64 * 142.0)
+    (
+        8.0 + (addr % COLS) as f64 * W,
+        34.0 + (addr / COLS) as f64 * 142.0,
+    )
 }
 
 /// From the pointer's cell to the one it points at. Always one cubic segment,
@@ -63,14 +107,22 @@ fn curve(from: usize, to: usize) -> String {
         x0 -= 16.0;
         x1 += 16.0;
     }
-    let (y1, c1) = if to < COLS { (y1 + H + 2.0, y1 + H + 42.0) } else { (y1 - 2.0, y1 - 42.0) };
+    let (y1, c1) = if to < COLS {
+        (y1 + H + 2.0, y1 + H + 42.0)
+    } else {
+        (y1 - 2.0, y1 - 42.0)
+    };
     format!("M {x0} {y0} C {x0} {} {x1} {c1} {x1} {y1}", y0 - 40.0)
 }
 
 fn tag(var: Var) -> impl IntoView {
     let (x, y) = corner(var.addr);
     let w = var.len as f64 * W;
-    let (line, text) = if var.addr < COLS { (y - 8.0, y - 14.0) } else { (y + H + 8.0, y + H + 26.0) };
+    let (line, text) = if var.addr < COLS {
+        (y - 8.0, y - 14.0)
+    } else {
+        (y + H + 8.0, y + H + 26.0)
+    };
     view! {
         <g class="tag">
             <line x1=x + 3.0 x2=x + w - 3.0 y1=line y2=line />
@@ -104,16 +156,23 @@ pub fn Memory(state: Signal<State>, live: bool) -> impl IntoView {
         });
     }
 
-    let machine = Memo::new(move |_| clip.with(|c| c[playback.shown.get().min(c.len() - 1)].clone()));
+    let machine =
+        Memo::new(move |_| clip.with(|c| c[playback.shown.get().min(c.len() - 1)].clone()));
     let run = move |op: Op| play(machine.with_untracked(|m| m.run(&op)), true);
     let playground = move || step.get() == PLAYGROUND;
-    let select = move |addr| if step.get_untracked() == PLAYGROUND { selected.set(Some(addr)) };
+    let select = move |addr| {
+        if step.get_untracked() == PLAYGROUND {
+            selected.set(Some(addr))
+        }
+    };
     let vars = Memo::new(move |_| machine.with(|m| m.vars.clone()));
-    let pointer = Memo::new(move |_| machine.with(|m| {
-        let p = m.vars.iter().find(|v| v.pointer)?;
-        let to = m.mem[p.addr] as usize;
-        (to < SIZE).then(|| curve(p.addr, to))
-    }));
+    let pointer = Memo::new(move |_| {
+        machine.with(|m| {
+            let p = m.vars.iter().find(|v| v.pointer)?;
+            let to = m.mem[p.addr] as usize;
+            (to < SIZE).then(|| curve(p.addr, to))
+        })
+    });
 
     let cell = move |addr: usize| {
         let (x, y) = corner(addr);

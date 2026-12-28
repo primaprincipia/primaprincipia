@@ -8,8 +8,11 @@ pub const PROCESS_A: [(u32, u32, &str); 5] = [
     (0x80002, 0x46, "heap"),
     (0xBFFFF, 0x41, "stack"),
 ];
-pub const PROCESS_B: [(u32, u32, &str); 3] =
-    [(0x00400, 0x43, "code"), (0x80001, 0x45, "heap"), (0xBFFFF, 0x48, "stack")];
+pub const PROCESS_B: [(u32, u32, &str); 3] = [
+    (0x00400, 0x43, "code"),
+    (0x80001, 0x45, "heap"),
+    (0xBFFFF, 0x48, "stack"),
+];
 
 pub fn frame_of(page: u32) -> Option<u32> {
     PROCESS_A.iter().find(|p| p.0 == page).map(|p| p.1)
@@ -45,19 +48,33 @@ impl Tlb {
     fn access(&mut self, addr: u32) {
         let page = addr >> 12;
         let now = self.hits + self.misses + 1;
-        let found = self.slots.iter().position(|s| s.is_some_and(|s| s.0 == page));
+        let found = self
+            .slots
+            .iter()
+            .position(|s| s.is_some_and(|s| s.0 == page));
         // An empty slot if there is one, otherwise the least recently used.
         let slot = found.unwrap_or_else(|| {
-            (0..TLB_SIZE).min_by_key(|&i| self.slots[i].map_or(0, |s| s.2)).unwrap()
+            (0..TLB_SIZE)
+                .min_by_key(|&i| self.slots[i].map_or(0, |s| s.2))
+                .unwrap()
         });
-        let evicted = if found.is_none() { self.slots[slot].map(|s| s.0) } else { None };
+        let evicted = if found.is_none() {
+            self.slots[slot].map(|s| s.0)
+        } else {
+            None
+        };
         if found.is_some() {
             self.hits += 1;
         } else {
             self.misses += 1;
         }
         self.slots[slot] = Some((page, frame_of(page).expect("mapped page"), now));
-        self.last = Some(Access { addr, slot, hit: found.is_some(), evicted });
+        self.last = Some(Access {
+            addr,
+            slot,
+            hit: found.is_some(),
+            evicted,
+        });
     }
 }
 

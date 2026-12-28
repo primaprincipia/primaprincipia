@@ -40,18 +40,30 @@ pub static LESSONS: LazyLock<Vec<Lesson>> = LazyLock::new(|| {
     FILES
         .iter()
         .filter_map(|(path, source)| {
-            let (module, id) = path.strip_prefix("modules/")?.strip_suffix(".md")?.split_once('/')?;
+            let (module, id) = path
+                .strip_prefix("modules/")?
+                .strip_suffix(".md")?
+                .split_once('/')?;
             // Skip descriptions of modules, and translations.
-            (id != "module" && !id.contains('.')).then(|| translated(module, id, source, LANGUAGE.code))
+            (id != "module" && !id.contains('.'))
+                .then(|| translated(module, id, source, LANGUAGE.code))
         })
         .collect()
 });
 
-fn translated(module: &'static str, id: &'static str, source: &str, language: &'static str) -> Lesson {
+fn translated(
+    module: &'static str,
+    id: &'static str,
+    source: &str,
+    language: &'static str,
+) -> Lesson {
     let original = parse(module, id, source, None);
     let path = format!("modules/{module}/{id}.{language}.md");
     match FILES.iter().find(|(p, _)| *p == path) {
-        Some((_, source)) => Lesson { language, ..parse(module, id, source, Some(&original)) },
+        Some((_, source)) => Lesson {
+            language,
+            ..parse(module, id, source, Some(&original))
+        },
         None => original,
     }
 }
@@ -168,7 +180,8 @@ fn links(text: &str) -> String {
         let (module, lesson) = link.split_once('/').expect("module/lesson");
         out.push_str(&format!("]({}){rest}", lesson_url(module, lesson)));
     }
-    out.replace("](module:", "](/module/").replace("](file:", "](/files/")
+    out.replace("](module:", "](/module/")
+        .replace("](file:", "](/files/")
 }
 
 pub fn markdown(text: &str) -> String {
@@ -222,9 +235,16 @@ fn session<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<Command> {
     let mut commands: Vec<Command> = Vec::new();
     for line in lines {
         if let Some(input) = line.strip_prefix("$ ") {
-            commands.push(Command { input: input.to_owned(), output: Vec::new() });
+            commands.push(Command {
+                input: input.to_owned(),
+                output: Vec::new(),
+            });
         } else {
-            commands.last_mut().expect("a command first").output.push(line.to_owned());
+            commands
+                .last_mut()
+                .expect("a command first")
+                .output
+                .push(line.to_owned());
         }
     }
     commands
@@ -232,7 +252,9 @@ fn session<'a>(lines: impl Iterator<Item = &'a str>) -> Vec<Command> {
 
 fn figure(id: &str, body: &str, original: Option<&Lesson>) -> Figure {
     let field = |name: &str| {
-        body.lines().find_map(|l| l.strip_prefix(name)).map(|v| v.trim().to_owned())
+        body.lines()
+            .find_map(|l| l.strip_prefix(name))
+            .map(|v| v.trim().to_owned())
     };
     let kind = if let Some(widget) = field("widget:") {
         Kind::Widget(widget)
@@ -249,22 +271,40 @@ fn figure(id: &str, body: &str, original: Option<&Lesson>) -> Figure {
         }
     } else if let Some(original) = original.filter(|_| !body.contains("\n|")) {
         let figure = original.figures.iter().find(|f| f.id == id);
-        figure.unwrap_or_else(|| panic!("no figure {id} in the original")).kind.clone()
+        figure
+            .unwrap_or_else(|| panic!("no figure {id} in the original"))
+            .kind
+            .clone()
     } else {
-        let table: String =
-            body.lines().filter(|l| l.starts_with('|')).map(|l| format!("{l}\n")).collect();
+        let table: String = body
+            .lines()
+            .filter(|l| l.starts_with('|'))
+            .map(|l| format!("{l}\n"))
+            .collect();
         Kind::Table(markdown(&table))
     };
-    Figure { id: id.to_owned(), caption: field("caption:").expect("caption"), kind }
+    Figure {
+        id: id.to_owned(),
+        caption: field("caption:").expect("caption"),
+        kind,
+    }
 }
 
 /// Markdown without the surrounding paragraph.
 fn inline(text: &str) -> String {
-    markdown(text).trim().trim_start_matches("<p>").trim_end_matches("</p>").to_owned()
+    markdown(text)
+        .trim()
+        .trim_start_matches("<p>")
+        .trim_end_matches("</p>")
+        .to_owned()
 }
 
 fn question(body: &str, passages: &[(Passage, String)]) -> Question {
-    let field = |name: &str| body.lines().find_map(|l| l.strip_prefix(name)).map(str::trim);
+    let field = |name: &str| {
+        body.lines()
+            .find_map(|l| l.strip_prefix(name))
+            .map(str::trim)
+    };
     let options: Vec<_> = body
         .lines()
         .filter_map(|l| {
@@ -275,7 +315,11 @@ fn question(body: &str, passages: &[(Passage, String)]) -> Question {
     let answer = match field("answer:") {
         Some(text) => Answer::Text(text.to_owned()),
         None => {
-            assert_eq!(options.iter().filter(|o| o.0).count(), 1, "one right option: {body}");
+            assert_eq!(
+                options.iter().filter(|o| o.0).count(),
+                1,
+                "one right option: {body}"
+            );
             Answer::Choice {
                 right: options.iter().position(|o| o.0).unwrap(),
                 options: options.iter().map(|o| inline(o.1)).collect(),
@@ -296,7 +340,12 @@ fn question(body: &str, passages: &[(Passage, String)]) -> Question {
     }
 }
 
-fn parse(module: &'static str, id: &'static str, source: &str, original: Option<&Lesson>) -> Lesson {
+fn parse(
+    module: &'static str,
+    id: &'static str,
+    source: &str,
+    original: Option<&Lesson>,
+) -> Lesson {
     let (_, rest) = source.split_once("---\n").expect("front matter");
     let (meta, body) = rest.split_once("\n---\n").expect("front matter end");
     let meta = |key: &str| {
@@ -319,7 +368,11 @@ fn parse(module: &'static str, id: &'static str, source: &str, original: Option<
             let figure = figures.iter().position(|f| f.id == id);
             let figure = figure.unwrap_or_else(|| panic!("no figure named {id}"));
             passages.push((
-                Passage { html: String::new(), figure, state: state(args) },
+                Passage {
+                    html: String::new(),
+                    figure,
+                    state: state(args),
+                },
                 String::new(),
             ));
         } else if line == "::: quiz" {
@@ -338,18 +391,29 @@ fn parse(module: &'static str, id: &'static str, source: &str, original: Option<
         id,
         language: "en",
         title: meta("title").expect("title"),
-        license: meta("license").or(original.map(|o| o.license.clone())).expect("license"),
-        license_url: meta("license_url").or(original.map(|o| o.license_url.clone())).expect("license_url"),
+        license: meta("license")
+            .or(original.map(|o| o.license.clone()))
+            .expect("license"),
+        license_url: meta("license_url")
+            .or(original.map(|o| o.license_url.clone()))
+            .expect("license_url"),
         source: match original.and_then(|o| o.source.clone()) {
             Some((name, url, changes)) => Some((name, url, meta("changes").unwrap_or(changes))),
             None => meta("source").map(|name| {
-                (name, meta("source_url").expect("source_url"), meta("changes").expect("changes"))
+                (
+                    name,
+                    meta("source_url").expect("source_url"),
+                    meta("changes").expect("changes"),
+                )
             }),
         },
         figures,
         passages: passages
             .into_iter()
-            .map(|(p, text)| Passage { html: markdown(&text), ..p })
+            .map(|(p, text)| Passage {
+                html: markdown(&text),
+                ..p
+            })
             .collect(),
         quiz,
     }
@@ -372,11 +436,15 @@ mod tests {
                     }
                     Kind::Widget(w) => assert!(
                         p.state.from <= p.state.to && p.state.to <= last_step(w),
-                        "{}: step {}", f.id, p.state.to
+                        "{}: step {}",
+                        f.id,
+                        p.state.to
                     ),
                     Kind::Terminal(commands) => assert!(
                         p.state.from <= p.state.to && (1..=commands.len()).contains(&p.state.to),
-                        "{}: step {}", f.id, p.state.to
+                        "{}: step {}",
+                        f.id,
+                        p.state.to
                     ),
                     Kind::Table(html) => assert!(html.contains("<table>")),
                 }
@@ -394,12 +462,24 @@ mod tests {
                 let key = format!("{} ({language})", original.key());
                 let ids = |l: &Lesson| l.figures.iter().map(|f| f.id.clone()).collect::<Vec<_>>();
                 assert_eq!(ids(original), ids(&new), "{key}");
-                let shows = |l: &Lesson| l.passages.iter().map(|p| (p.figure, p.state.clone())).collect::<Vec<_>>();
+                let shows = |l: &Lesson| {
+                    l.passages
+                        .iter()
+                        .map(|p| (p.figure, p.state.clone()))
+                        .collect::<Vec<_>>()
+                };
                 assert_eq!(shows(original), shows(&new), "{key}");
-                let answers = |l: &Lesson| l.quiz.iter().map(|q| match &q.answer {
-                    Answer::Text(a) => (q.see, a.clone(), 0),
-                    Answer::Choice { options, right } => (q.see, right.to_string(), options.len()),
-                }).collect::<Vec<_>>();
+                let answers = |l: &Lesson| {
+                    l.quiz
+                        .iter()
+                        .map(|q| match &q.answer {
+                            Answer::Text(a) => (q.see, a.clone(), 0),
+                            Answer::Choice { options, right } => {
+                                (q.see, right.to_string(), options.len())
+                            }
+                        })
+                        .collect::<Vec<_>>()
+                };
                 assert_eq!(answers(original), answers(&new), "{key}");
             }
         }
@@ -409,7 +489,11 @@ mod tests {
     fn every_figure_is_shown() {
         for lesson in LESSONS.iter() {
             for (i, f) in lesson.figures.iter().enumerate() {
-                assert!(lesson.passages.iter().any(|p| p.figure == i), "{} is unused", f.id);
+                assert!(
+                    lesson.passages.iter().any(|p| p.figure == i),
+                    "{} is unused",
+                    f.id
+                );
             }
         }
     }

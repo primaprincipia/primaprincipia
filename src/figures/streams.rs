@@ -17,17 +17,44 @@ struct Setup {
     errors: &'static str,
 }
 
-fn setup(command: &'static str, input: &'static str, output: &'static str, errors: &'static str) -> Setup {
-    Setup { command, input, output, errors }
+fn setup(
+    command: &'static str,
+    input: &'static str,
+    output: &'static str,
+    errors: &'static str,
+) -> Setup {
+    Setup {
+        command,
+        input,
+        output,
+        errors,
+    }
 }
 
-static SETUPS: LazyLock<[Setup; 5]> = LazyLock::new(|| [
-    setup("grep error", t("keyboard"), t("screen"), t("screen")),
-    setup("grep error < app.log", "app.log", t("screen"), t("screen")),
-    setup("grep error < app.log > errors.txt", "app.log", "errors.txt", t("screen")),
-    setup("grep error < app.log > errors.txt 2> problems.txt", "app.log", "errors.txt", "problems.txt"),
-    setup("grep error < app.log > all.txt 2>&1", "app.log", "all.txt", "all.txt"),
-]);
+static SETUPS: LazyLock<[Setup; 5]> = LazyLock::new(|| {
+    [
+        setup("grep error", t("keyboard"), t("screen"), t("screen")),
+        setup("grep error < app.log", "app.log", t("screen"), t("screen")),
+        setup(
+            "grep error < app.log > errors.txt",
+            "app.log",
+            "errors.txt",
+            t("screen"),
+        ),
+        setup(
+            "grep error < app.log > errors.txt 2> problems.txt",
+            "app.log",
+            "errors.txt",
+            "problems.txt",
+        ),
+        setup(
+            "grep error < app.log > all.txt 2>&1",
+            "app.log",
+            "all.txt",
+            "all.txt",
+        ),
+    ]
+});
 
 #[cfg(test)]
 pub const LAST: usize = 4;
@@ -38,11 +65,13 @@ pub fn Streams(state: Signal<State>) -> impl IntoView {
     let joined = move || now().output == now().errors;
     let label_x = move || if joined() { 372 } else { 352 };
     // A box on the right, visible while `on`.
-    let target = move |y: f64, name: fn(&Setup) -> &'static str, on: fn(bool) -> bool| view! {
-        <g class="field reveal" class:on=move || on(joined())>
-            <rect x="420" y=y width="140" height="44" />
-            <text x="490" y=y + 27.0>{move || name(now())}</text>
-        </g>
+    let target = move |y: f64, name: fn(&Setup) -> &'static str, on: fn(bool) -> bool| {
+        view! {
+            <g class="field reveal" class:on=move || on(joined())>
+                <rect x="420" y=y width="140" height="44" />
+                <text x="490" y=y + 27.0>{move || name(now())}</text>
+            </g>
+        }
     };
     view! {
         <div class="terminal"><p class="command">{move || now().command}</p></div>

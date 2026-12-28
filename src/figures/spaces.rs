@@ -33,11 +33,20 @@ pub fn Spaces(state: Signal<State>, live: bool) -> impl IntoView {
         let of = |pages: &[(u32, u32, &str)]| pages.iter().any(|p| p.1 == frame);
         (of(&PROCESS_A), of(&PROCESS_B))
     };
-    let pages = |pages: &'static [(u32, u32, &'static str)], x: f64, class: &'static str, n: usize| {
-        pages.iter().map(move |&(page, _, _)| {
-            field((x, page_y(page), W, H), format!("0x{page:05X}"), class, at(n))
-        }).collect_view()
-    };
+    let pages =
+        |pages: &'static [(u32, u32, &'static str)], x: f64, class: &'static str, n: usize| {
+            pages
+                .iter()
+                .map(move |&(page, _, _)| {
+                    field(
+                        (x, page_y(page), W, H),
+                        format!("0x{page:05X}"),
+                        class,
+                        at(n),
+                    )
+                })
+                .collect_view()
+        };
     view! {
         <svg viewBox="0 0 480 345" role="img"
             aria-label="Pages of process A and process B, with arrows to separate physical frames">

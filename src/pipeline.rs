@@ -39,7 +39,9 @@ pub fn place(line: usize, word: &str, step: usize) -> Place {
 }
 
 pub fn counted(word: &str, step: usize) -> usize {
-    (0..LOG.len()).filter(|&i| place(i, word, step) == Place::Counted).count()
+    (0..LOG.len())
+        .filter(|&i| place(i, word, step) == Place::Counted)
+        .count()
 }
 
 /// Whether `cat` (0), `grep` (1) or `wc` (2) has ended. Each one ends a step
@@ -74,7 +76,9 @@ mod tests {
     #[test]
     fn log_is_the_one_in_the_lesson() {
         let lesson = lesson("shell", "pipes").unwrap();
-        let Kind::Terminal(commands) = &lesson.figures[0].kind else { panic!("a terminal") };
+        let Kind::Terminal(commands) = &lesson.figures[0].kind else {
+            panic!("a terminal")
+        };
         assert_eq!(commands[0].output, LOG);
     }
 }

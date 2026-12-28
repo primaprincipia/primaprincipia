@@ -19,8 +19,13 @@ type Crumb = (&'static str, String);
 
 /// Header with the way back up. Also names the browser tab after the page.
 #[component]
-pub fn Bar(#[prop(optional)] crumbs: Vec<Crumb>, #[prop(optional)] children: Option<Children>) -> impl IntoView {
-    let title = crumbs.last().map_or(NAME.to_owned(), |c| format!("{} · {NAME}", c.0));
+pub fn Bar(
+    #[prop(optional)] crumbs: Vec<Crumb>,
+    #[prop(optional)] children: Option<Children>,
+) -> impl IntoView {
+    let title = crumbs
+        .last()
+        .map_or(NAME.to_owned(), |c| format!("{} · {NAME}", c.0));
     document().set_title(&title);
     let last = crumbs.len();
     let root = (NAME, "/".to_owned());
@@ -72,7 +77,11 @@ fn tally(modules: Vec<&'static str>) -> impl Fn() -> String + Clone {
     let progress = expect_context::<Progress>();
     move || {
         let all = modules.len();
-        match modules.iter().filter(|m| progress.module(CATALOG.module(m))).count() {
+        match modules
+            .iter()
+            .filter(|m| progress.module(CATALOG.module(m)))
+            .count()
+        {
             0 if all == 1 => t("1 module").to_owned(),
             0 => tf("{} modules", &[&all]),
             done => tf("{} of {} modules done", &[&done, &all]),
@@ -157,7 +166,10 @@ pub fn TopicPage() -> impl IntoView {
     let find = move || {
         let subject = find_subject(params.with(|p| p.get("subject")))?;
         let id = params.with(|p| p.get("topic"));
-        Some((subject, subject.topics.iter().find(|t| Some(&t.id) == id.as_ref())?))
+        Some((
+            subject,
+            subject.topics.iter().find(|t| Some(&t.id) == id.as_ref())?,
+        ))
     };
     move || match find() {
         None => Either::Left(view! { <NotFound /> }),
@@ -195,11 +207,19 @@ fn Courses(courses: Vec<&'static Course>, #[prop(optional)] labelled: bool) -> i
 }
 
 fn subject_of(course: &Course) -> &'static Subject {
-    CATALOG.subjects.iter().find(|s| s.id == course.subject).expect("checked by the build")
+    CATALOG
+        .subjects
+        .iter()
+        .find(|s| s.id == course.subject)
+        .expect("checked by the build")
 }
 
 fn courses_of(subject: &Subject) -> Vec<&'static Course> {
-    subject.courses.iter().filter_map(|id| CATALOG.courses.iter().find(|c| c.id == *id)).collect()
+    subject
+        .courses
+        .iter()
+        .filter_map(|id| CATALOG.courses.iter().find(|c| c.id == *id))
+        .collect()
 }
 
 #[component]
@@ -221,10 +241,14 @@ fn CourseView(course: &'static Course) -> impl IntoView {
     let subject = subject_of(course);
     let plan = CATALOG.plan(course);
     let required = StoredValue::new(plan.required.clone());
-    let ids = |modules: &[&'static Module]| modules.iter().map(|m| m.id.as_str()).collect::<Vec<_>>();
+    let ids =
+        |modules: &[&'static Module]| modules.iter().map(|m| m.id.as_str()).collect::<Vec<_>>();
     let next = move || required.with_value(|r| r.iter().copied().find(|m| !progress.module(m)));
     let started = move || {
-        required.with_value(|r| r.iter().any(|m| progress.module(m) || written(m).any(|l| progress.lesson(l))))
+        required.with_value(|r| {
+            r.iter()
+                .any(|m| progress.module(m) || written(m).any(|l| progress.lesson(l)))
+        })
     };
     // Only worth pointing out if there is anything besides the goals.
     let added = plan.required.len() > course.goals.len();
@@ -258,7 +282,11 @@ fn CourseView(course: &'static Course) -> impl IntoView {
 /// The link to what comes next.
 #[component]
 fn Action(url: String, title: &'static str, started: bool) -> impl IntoView {
-    let label = if started { tf("Continue: {}", &[&title]) } else { tf("Start: {}", &[&title]) };
+    let label = if started {
+        tf("Continue: {}", &[&title])
+    } else {
+        tf("Start: {}", &[&title])
+    };
     view! { <A href=url attr:class="action">{label}</A> }
 }
 
@@ -279,7 +307,10 @@ fn Meter(modules: Vec<&'static Module>) -> impl IntoView {
 
 /// Circle that shows whether a module is done, or its number on a path.
 #[component]
-fn Mark(module: &'static Module, #[prop(optional_no_strip)] number: Option<usize>) -> impl IntoView {
+fn Mark(
+    module: &'static Module,
+    #[prop(optional_no_strip)] number: Option<usize>,
+) -> impl IntoView {
     let progress = expect_context::<Progress>();
     view! {
         <span class="mark" aria-hidden="true" class:done=move || progress.module(module)>
@@ -345,7 +376,10 @@ fn Rows(
 #[component]
 pub fn ModulePage() -> impl IntoView {
     let params = use_params_map();
-    move || match params.with(|p| p.get("module")).and_then(|id| CATALOG.resolve(&id)) {
+    move || match params
+        .with(|p| p.get("module"))
+        .and_then(|id| CATALOG.resolve(&id))
+    {
         None => Either::Left(view! { <NotFound /> }),
         Some(module) => Either::Right(view! { <ModuleView module=module /> }),
     }
@@ -357,8 +391,11 @@ fn ModuleView(module: &'static Module) -> impl IntoView {
     let id = module.id.as_str();
     let next = move || written(module).find(|l| !progress.lesson(l));
     let started = move || written(module).any(|l| progress.lesson(l));
-    let courses: Vec<_> =
-        CATALOG.courses.iter().filter(|c| CATALOG.plan(c).required.iter().any(|m| m.id == id)).collect();
+    let courses: Vec<_> = CATALOG
+        .courses
+        .iter()
+        .filter(|c| CATALOG.plan(c).required.iter().any(|m| m.id == id))
+        .collect();
 
     view! {
         <Bar crumbs=crumbs_to(module) />
@@ -420,21 +457,23 @@ fn Neighbours(module: &'static Module) -> impl IntoView {
     let navigate = StoredValue::new_local(use_navigate());
     let open = move |m: &Module| navigate.with_value(|n| n(&m.url(), Default::default()));
 
-    let node = move |m: &'static Module, y: usize, class: &'static str| view! {
-        <g
-            class=format!("node {class}")
-            role="link" tabindex="0" aria-label=m.title.as_str()
-            on:click=move |_| open(m)
-            on:keydown=move |e| {
-                if e.key() == "Enter" {
-                    open(m);
+    let node = move |m: &'static Module, y: usize, class: &'static str| {
+        view! {
+            <g
+                class=format!("node {class}")
+                role="link" tabindex="0" aria-label=m.title.as_str()
+                on:click=move |_| open(m)
+                on:keydown=move |e| {
+                    if e.key() == "Enter" {
+                        open(m);
+                    }
                 }
-            }
-        >
-            <rect x="36" y=y width="248" height=H rx="5" />
-            <text x="50" y=y + 24>{m.title.as_str()}</text>
-            <text class="tick" x="262" y=y + 24>{move || if progress.module(m) { "✓" } else { "" }}</text>
-        </g>
+            >
+                <rect x="36" y=y width="248" height=H rx="5" />
+                <text x="50" y=y + 24>{m.title.as_str()}</text>
+                <text class="tick" x="262" y=y + 24>{move || if progress.module(m) { "✓" } else { "" }}</text>
+            </g>
+        }
     };
 
     // Stack the groups that have any modules, and remember where each node went.
@@ -443,20 +482,24 @@ fn Neighbours(module: &'static Module) -> impl IntoView {
     let next = CATALOG.leads_to(&module.id);
     let mut y = 0;
     let mut nodes = Vec::new();
-    let mut group = |title: &'static str, class: &'static str, modules: Vec<&'static Module>, y: &mut usize| {
-        if modules.is_empty() {
-            return Vec::new();
-        }
-        nodes.push(view! { <text class="heading" x="36" y=*y + 18>{title}</text> }.into_any());
-        *y += 30;
-        let middles = modules.into_iter().map(|m| {
-            nodes.push(node(m, *y, class).into_any());
-            *y += PITCH;
-            *y - PITCH + H / 2
-        }).collect();
-        *y += 6;
-        middles
-    };
+    let mut group =
+        |title: &'static str, class: &'static str, modules: Vec<&'static Module>, y: &mut usize| {
+            if modules.is_empty() {
+                return Vec::new();
+            }
+            nodes.push(view! { <text class="heading" x="36" y=*y + 18>{title}</text> }.into_any());
+            *y += 30;
+            let middles = modules
+                .into_iter()
+                .map(|m| {
+                    nodes.push(node(m, *y, class).into_any());
+                    *y += PITCH;
+                    *y - PITCH + H / 2
+                })
+                .collect();
+            *y += 6;
+            middles
+        };
     let help_at = group(t("Helpful"), "help", helps, &mut y);
     let need_at = group(t("Builds on"), "", needs, &mut y);
     y += if y == 0 { 2 } else { 14 };
@@ -464,13 +507,27 @@ fn Neighbours(module: &'static Module) -> impl IntoView {
     let main = main_y + H / 2;
     y += H + 16;
     let next_at = group(t("Leads to"), "", next, &mut y);
-    let height = if next_at.is_empty() { main_y + H + 2 } else { y };
+    let height = if next_at.is_empty() {
+        main_y + H + 2
+    } else {
+        y
+    };
 
     // Brackets: what comes before enters on the left, what follows leaves on
     // the right. Optional ones are dashed and stay outside the others.
-    let edges = help_at.iter().map(|from| ("edge help", format!("M 36 {from} H 5 V {main} H 33")))
-        .chain(need_at.iter().map(|from| ("edge", format!("M 36 {from} H 18 V {main} H 33"))))
-        .chain(next_at.iter().map(|to| ("edge", format!("M 284 {main} H 306 V {to} H 287"))));
+    let edges = help_at
+        .iter()
+        .map(|from| ("edge help", format!("M 36 {from} H 5 V {main} H 33")))
+        .chain(
+            need_at
+                .iter()
+                .map(|from| ("edge", format!("M 36 {from} H 18 V {main} H 33"))),
+        )
+        .chain(
+            next_at
+                .iter()
+                .map(|to| ("edge", format!("M 284 {main} H 306 V {to} H 287"))),
+        );
 
     view! {
         <svg class="neighbours" viewBox=format!("0 0 320 {height}") role="group">

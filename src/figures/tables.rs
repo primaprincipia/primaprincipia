@@ -13,13 +13,16 @@ fn table(
     on: impl Fn() -> bool + Copy + Send + 'static,
 ) -> impl IntoView {
     const H: f64 = 27.0;
-    rows.iter().enumerate().map(move |(i, &(index, content))| {
-        let y = y + i as f64 * H;
-        view! {
-            <text class="index" x=x + w0 - 8.0 y=y + 19.0>{index}</text>
-            {field((x + w0, y, w1, H), content, "page", move || i == hot && on())}
-        }
-    }).collect_view()
+    rows.iter()
+        .enumerate()
+        .map(move |(i, &(index, content))| {
+            let y = y + i as f64 * H;
+            view! {
+                <text class="index" x=x + w0 - 8.0 y=y + 19.0>{index}</text>
+                {field((x + w0, y, w1, H), content, "page", move || i == hot && on())}
+            }
+        })
+        .collect_view()
 }
 
 #[component]

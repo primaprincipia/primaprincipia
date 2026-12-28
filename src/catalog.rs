@@ -139,14 +139,23 @@ pub fn read(files: &[(&str, &str)]) -> (Catalog, Problems) {
     // Put topics in the order given by their subject.
     for s in &mut catalog.subjects {
         for t in &mut s.topics {
-            match topics.iter().position(|(subject, topic)| *subject == s.id && topic.id == t.id) {
+            match topics
+                .iter()
+                .position(|(subject, topic)| *subject == s.id && topic.id == t.id)
+            {
                 Some(i) => *t = topics.swap_remove(i).1,
-                None => problems.errors.push(format!("subjects/{}/subject.md: there is no topic “{}”", s.id, t.id)),
+                None => problems.errors.push(format!(
+                    "subjects/{}/subject.md: there is no topic “{}”",
+                    s.id, t.id
+                )),
             }
         }
     }
     for (s, t) in topics {
-        problems.errors.push(format!("subjects/{s}/topics/{}.md: isn't listed in subject.md", t.id));
+        problems.errors.push(format!(
+            "subjects/{s}/topics/{}.md: isn't listed in subject.md",
+            t.id
+        ));
     }
     // Only look at how things connect once all of them could be read.
     if problems.errors.is_empty() {
@@ -164,7 +173,9 @@ fn translation(path: &str) -> Option<(String, &str)> {
 
 /// Short fingerprint of a text (FNV-1a), to notice when it changes.
 fn version(text: &str) -> String {
-    let hash = text.bytes().fold(0x811c_9dc5_u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193));
+    let hash = text.bytes().fold(0x811c_9dc5_u32, |h, b| {
+        (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
+    });
     format!("{hash:08x}")
 }
 
@@ -193,15 +204,29 @@ impl<'a> Source<'a> {
                 let field = fields.get_mut(last).ok_or("starts with an indented line")?;
                 field.items.push(item.strip_prefix("- ").unwrap_or(item));
             } else {
-                let (key, value) = line.split_once(':').ok_or(format!("cannot read “{line}”"))?;
+                let (key, value) = line
+                    .split_once(':')
+                    .ok_or(format!("cannot read “{line}”"))?;
                 let value = Some(value.trim()).filter(|v| !v.is_empty());
-                if fields.insert(key, Field { value, items: Vec::new() }).is_some() {
+                if fields
+                    .insert(
+                        key,
+                        Field {
+                            value,
+                            items: Vec::new(),
+                        },
+                    )
+                    .is_some()
+                {
                     return Err(format!("has “{key}” twice"));
                 }
                 last = key;
             }
         }
-        Ok(Self { fields, body: body.trim() })
+        Ok(Self {
+            fields,
+            body: body.trim(),
+        })
     }
 
     fn title(&mut self) -> Result<String, String> {
@@ -213,13 +238,18 @@ impl<'a> Source<'a> {
     fn list(&mut self, key: &str) -> Vec<String> {
         let field = self.fields.remove(key).unwrap_or_default();
         let inline = field.value.into_iter().flat_map(|v| v.split(','));
-        inline.chain(field.items).map(|v| v.trim().to_owned()).collect()
+        inline
+            .chain(field.items)
+            .map(|v| v.trim().to_owned())
+            .collect()
     }
 
     fn helps(&mut self) -> Result<Vec<(String, String)>, String> {
         let items = self.fields.remove("helps").unwrap_or_default().items;
         let split = |line: &str| {
-            let (id, why) = line.split_once(": ").ok_or(format!("should say how “{line}” helps"))?;
+            let (id, why) = line
+                .split_once(": ")
+                .ok_or(format!("should say how “{line}” helps"))?;
             Ok((id.to_owned(), why.to_owned()))
         };
         items.into_iter().map(split).collect()
@@ -234,16 +264,22 @@ impl<'a> Source<'a> {
         if first.is_empty() {
             return Err("has no description".to_owned());
         }
-        Ok(Text { summary: first.replace('\n', " "), full: self.body.to_owned() })
+        Ok(Text {
+            summary: first.replace('\n', " "),
+            full: self.body.to_owned(),
+        })
     }
 }
 
 fn module(id: &str, source: &str) -> Result<Module, String> {
     let mut source = Source::new(source)?;
-    let lessons = source.list("lessons").into_iter().map(|l| match l.strip_prefix("planned: ") {
-        Some(title) => Entry::Planned(title.to_owned()),
-        None => Entry::Written(l),
-    });
+    let lessons = source
+        .list("lessons")
+        .into_iter()
+        .map(|l| match l.strip_prefix("planned: ") {
+            Some(title) => Entry::Planned(title.to_owned()),
+            None => Entry::Written(l),
+        });
     Ok(Module {
         id: id.to_owned(),
         lessons: lessons.collect(),
@@ -258,7 +294,10 @@ fn module(id: &str, source: &str) -> Result<Module, String> {
 fn subject(id: &str, source: &str) -> Result<Subject, String> {
     let mut source = Source::new(source)?;
     // Filled in once all topics have been read.
-    let topics = source.list("topics").into_iter().map(|id| Topic { id, ..Topic::default() });
+    let topics = source.list("topics").into_iter().map(|id| Topic {
+        id,
+        ..Topic::default()
+    });
     Ok(Subject {
         id: id.to_owned(),
         topics: topics.collect(),
@@ -270,10 +309,16 @@ fn subject(id: &str, source: &str) -> Result<Subject, String> {
 
 fn topic(id: &str, source: &str) -> Result<Topic, String> {
     let mut source = Source::new(source)?;
-    let modules = source.list("modules").into_iter().map(|l| match l.strip_prefix("also: ") {
-        Some(id) => Listing { id: id.to_owned(), home: false },
-        None => Listing { id: l, home: true },
-    });
+    let modules = source
+        .list("modules")
+        .into_iter()
+        .map(|l| match l.strip_prefix("also: ") {
+            Some(id) => Listing {
+                id: id.to_owned(),
+                home: false,
+            },
+            None => Listing { id: l, home: true },
+        });
     Ok(Topic {
         id: id.to_owned(),
         modules: modules.collect(),
@@ -306,14 +351,26 @@ impl Module {
     fn translate(&mut self, source: &str) -> Result<(), String> {
         let mut source = Source::new(source)?;
         let helps = source.helps()?;
-        if !helps.iter().map(|h| &h.0).eq(self.helps.iter().map(|h| &h.0)) {
+        if !helps
+            .iter()
+            .map(|h| &h.0)
+            .eq(self.helps.iter().map(|h| &h.0))
+        {
             return Err("should have the same “helps” as the original".to_owned());
         }
         self.helps = helps;
         let titles = source.list("planned");
-        let mut planned: Vec<_> = self.lessons.iter_mut().filter(|l| matches!(l, Entry::Planned(_))).collect();
+        let mut planned: Vec<_> = self
+            .lessons
+            .iter_mut()
+            .filter(|l| matches!(l, Entry::Planned(_)))
+            .collect();
         if titles.len() != planned.len() {
-            return Err(format!("has {} planned lessons, but the original has {}", titles.len(), planned.len()));
+            return Err(format!(
+                "has {} planned lessons, but the original has {}",
+                titles.len(),
+                planned.len()
+            ));
         }
         for (entry, title) in planned.iter_mut().zip(titles) {
             **entry = Entry::Planned(title);
@@ -327,7 +384,9 @@ impl Catalog {
     pub fn translate(&mut self, files: &[(&str, &str)], language: &str) -> Vec<String> {
         let mut errors = Vec::new();
         for (path, text) in files {
-            let Some(stem) = path.strip_suffix(&format!(".{language}.md")) else { continue };
+            let Some(stem) = path.strip_suffix(&format!(".{language}.md")) else {
+                continue;
+            };
             let parts: Vec<_> = stem.split('/').collect();
             let result = Source::new(text).and_then(|source| {
                 match parts[..] {
@@ -343,12 +402,18 @@ impl Catalog {
                     }
                     ["subjects", s, "topics", id] => {
                         let subject = self.subjects.iter_mut().find(|o| o.id == s);
-                        if let Some(t) = subject.and_then(|s| s.topics.iter_mut().find(|t| t.id == id)) {
+                        if let Some(t) =
+                            subject.and_then(|s| s.topics.iter_mut().find(|t| t.id == id))
+                        {
                             return retitle(&mut t.title, &mut t.about, source);
                         }
                     }
                     ["subjects", s, "courses", id] => {
-                        if let Some(c) = self.courses.iter_mut().find(|c| c.id == id && c.subject == s) {
+                        if let Some(c) = self
+                            .courses
+                            .iter_mut()
+                            .find(|c| c.id == id && c.subject == s)
+                        {
                             return retitle(&mut c.title, &mut c.about, source);
                         }
                     }
@@ -375,7 +440,11 @@ impl Catalog {
 
     /// Look up an id from outside, such as a URL. Understands former ids.
     pub fn resolve(&self, id: &str) -> Option<&Module> {
-        self.find(id).or_else(|| self.modules.iter().find(|m| m.formerly.iter().any(|f| f == id)))
+        self.find(id).or_else(|| {
+            self.modules
+                .iter()
+                .find(|m| m.formerly.iter().any(|f| f == id))
+        })
     }
 
     /// The subject and topic a module belongs to.
@@ -403,7 +472,10 @@ impl Catalog {
 
     /// Modules that need this one directly.
     pub fn leads_to(&self, id: &str) -> Vec<&Module> {
-        self.modules.iter().filter(|m| m.needs.iter().any(|n| n == id)).collect()
+        self.modules
+            .iter()
+            .filter(|m| m.needs.iter().any(|n| n == id))
+            .collect()
     }
 
     /// Work out what a course consists of. Modules come right before the first
@@ -446,30 +518,50 @@ impl Catalog {
                     errors.push(format!("{at}: lists “{id}” twice"));
                 }
             }
-            if m.needs.iter().all(|n| *n != m.id) && self.foundations(&m.id).contains(m.id.as_str()) {
-                errors.push(format!("{at}: needs itself, by way of {}", m.needs.join(" or ")));
+            if m.needs.iter().all(|n| *n != m.id) && self.foundations(&m.id).contains(m.id.as_str())
+            {
+                errors.push(format!(
+                    "{at}: needs itself, by way of {}",
+                    m.needs.join(" or ")
+                ));
             }
             for id in &known {
-                let via = m.needs.iter().find(|n| n != id && self.foundations(n).contains(id.as_str()));
+                let via = m
+                    .needs
+                    .iter()
+                    .find(|n| n != id && self.foundations(n).contains(id.as_str()));
                 if let Some(via) = via {
-                    warnings.push(format!("{at}: “{id}” is redundant, since “{via}” needs it already"));
+                    warnings.push(format!(
+                        "{at}: “{id}” is redundant, since “{via}” needs it already"
+                    ));
                 }
             }
             for old in &m.formerly {
-                let taken = self.modules.iter().any(|o| o.id == *old || o.id != m.id && o.formerly.contains(old));
+                let taken = self
+                    .modules
+                    .iter()
+                    .any(|o| o.id == *old || o.id != m.id && o.formerly.contains(old));
                 if taken {
                     errors.push(format!("{at}: the former id “{old}” is in use"));
                 }
             }
-            let homes = self.subjects.iter().flat_map(Subject::modules).filter(|l| l.home && l.id == m.id);
+            let homes = self
+                .subjects
+                .iter()
+                .flat_map(Subject::modules)
+                .filter(|l| l.home && l.id == m.id);
             match homes.count() {
                 0 => errors.push(format!("{at}: isn't listed in any subject")),
                 1 => {}
-                _ => errors.push(format!("{at}: has several homes, use “also:” for all but one")),
+                _ => errors.push(format!(
+                    "{at}: has several homes, use “also:” for all but one"
+                )),
             }
             for l in &m.lessons {
                 if let Entry::Written(id) = l
-                    && !files.iter().any(|(p, _)| *p == format!("modules/{}/{id}.md", m.id))
+                    && !files
+                        .iter()
+                        .any(|(p, _)| *p == format!("modules/{}/{id}.md", m.id))
                 {
                     errors.push(format!("{at}: there is no lesson “{id}”"));
                 }
@@ -486,7 +578,10 @@ impl Catalog {
             let mut seen = BTreeSet::new();
             for l in s.modules() {
                 if !exists(&l.id) {
-                    errors.push(format!("{at}: a topic lists “{}”, which doesn't exist", l.id));
+                    errors.push(format!(
+                        "{at}: a topic lists “{}”, which doesn't exist",
+                        l.id
+                    ));
                 } else if !seen.insert(&l.id) {
                     errors.push(format!("{at}: “{}” is in several topics", l.id));
                 }
@@ -507,11 +602,21 @@ impl Catalog {
                 errors.push(format!("{at}: has no required modules"));
             }
             for id in &c.optional {
-                if let Some(goal) = c.goals.iter().find(|g| self.foundations(g).contains(id.as_str())) {
-                    warnings.push(format!("{at}: “{id}” can't be optional, since “{goal}” needs it"));
+                if let Some(goal) = c
+                    .goals
+                    .iter()
+                    .find(|g| self.foundations(g).contains(id.as_str()))
+                {
+                    warnings.push(format!(
+                        "{at}: “{id}” can't be optional, since “{goal}” needs it"
+                    ));
                 }
             }
-            if !self.subjects.iter().any(|s| s.id == c.subject && s.courses.contains(&c.id)) {
+            if !self
+                .subjects
+                .iter()
+                .any(|s| s.id == c.subject && s.courses.contains(&c.id))
+            {
                 errors.push(format!("{at}: isn't listed in subject.md"));
             }
             if self.courses[..i].iter().any(|o| o.id == c.id) {
@@ -542,12 +647,23 @@ impl Catalog {
                     errors.push(format!("{path}: isn't listed in the module's module.md"));
                 }
             }
-            for link in text.split("](lesson:").skip(1).filter_map(|l| l.split(')').next()) {
-                if !files.iter().any(|(p, _)| *p == format!("modules/{link}.md")) {
+            for link in text
+                .split("](lesson:")
+                .skip(1)
+                .filter_map(|l| l.split(')').next())
+            {
+                if !files
+                    .iter()
+                    .any(|(p, _)| *p == format!("modules/{link}.md"))
+                {
                     errors.push(format!("{path}: links to “{link}”, which doesn't exist"));
                 }
             }
-            for link in text.split("](module:").skip(1).filter_map(|l| l.split(')').next()) {
+            for link in text
+                .split("](module:")
+                .skip(1)
+                .filter_map(|l| l.split(')').next())
+            {
                 if !exists(link) {
                     errors.push(format!("{path}: links to “{link}”, which doesn't exist"));
                 }
@@ -590,16 +706,30 @@ mod tests {
     fn problems(modules: &[(&str, &str)], extra: &[(&str, &str)]) -> Problems {
         let mut files: Vec<(String, String)> = modules
             .iter()
-            .map(|(id, head)| (format!("modules/{id}/module.md"), format!("---\ntitle: T\n{head}---\nText")))
+            .map(|(id, head)| {
+                (
+                    format!("modules/{id}/module.md"),
+                    format!("---\ntitle: T\n{head}---\nText"),
+                )
+            })
             .collect();
         let ids: String = modules.iter().map(|m| format!("  - {}\n", m.0)).collect();
-        files.push(("subjects/s/subject.md".into(), "---\ntitle: S\ntopics:\n  - t\n---\nText".into()));
-        files.push(("subjects/s/topics/t.md".into(), format!("---\ntitle: T\nmodules:\n{ids}---\nText")));
+        files.push((
+            "subjects/s/subject.md".into(),
+            "---\ntitle: S\ntopics:\n  - t\n---\nText".into(),
+        ));
+        files.push((
+            "subjects/s/topics/t.md".into(),
+            format!("---\ntitle: T\nmodules:\n{ids}---\nText"),
+        ));
         for (path, text) in extra {
             files.retain(|(p, _)| p != path);
             files.push((path.to_string(), text.to_string()));
         }
-        let files: Vec<_> = files.iter().map(|(p, t)| (p.as_str(), t.as_str())).collect();
+        let files: Vec<_> = files
+            .iter()
+            .map(|(p, t)| (p.as_str(), t.as_str()))
+            .collect();
         read(&files).1
     }
 
@@ -609,21 +739,38 @@ mod tests {
         assert!(errors.iter().any(|e| e.contains(expected)), "{errors:?}");
     }
 
-    const WITH_COURSE: (&str, &str) =
-        ("subjects/s/subject.md", "---\ntitle: S\ncourses:\n  - k\ntopics:\n  - t\n---\nText");
-    const COURSE_B: (&str, &str) = ("subjects/s/courses/k.md", "---\ntitle: K\nmodules: b\n---\nText");
+    const WITH_COURSE: (&str, &str) = (
+        "subjects/s/subject.md",
+        "---\ntitle: S\ncourses:\n  - k\ntopics:\n  - t\n---\nText",
+    );
+    const COURSE_B: (&str, &str) = (
+        "subjects/s/courses/k.md",
+        "---\ntitle: K\nmodules: b\n---\nText",
+    );
 
     #[test]
     fn accepts_good_content() {
         let p = problems(
             &[
                 ("a", ""),
-                ("b", "needs: a\nhelps:\n  c: for fun\nlessons:\n  - one\n  - planned: Two, three\n"),
+                (
+                    "b",
+                    "needs: a\nhelps:\n  c: for fun\nlessons:\n  - one\n  - planned: Two, three\n",
+                ),
                 ("c", "helps:\n  b: too\n"),
             ],
-            &[("modules/b/one.md", "[x](lesson:b/one)"), WITH_COURSE, COURSE_B],
+            &[
+                ("modules/b/one.md", "[x](lesson:b/one)"),
+                WITH_COURSE,
+                COURSE_B,
+            ],
         );
-        assert!(p.errors.is_empty() && p.warnings.is_empty(), "{:?} {:?}", p.errors, p.warnings);
+        assert!(
+            p.errors.is_empty() && p.warnings.is_empty(),
+            "{:?} {:?}",
+            p.errors,
+            p.warnings
+        );
     }
 
     #[test]
@@ -641,36 +788,101 @@ mod tests {
         error(&[("a", "needs: x\n")], &[], "no module “x”");
         error(&[("a", "helps:\n  x: why\n")], &[], "no module “x”");
         error(&[("a", "helps:\n  a\n")], &[], "should say how");
-        error(&[("a", "needs: b\n"), ("b", "needs: c\n"), ("c", "needs: a\n")], &[], "needs itself");
-        error(&[("a", ""), ("b", "needs: a\nhelps:\n  a: why\n")], &[], "twice");
+        error(
+            &[
+                ("a", "needs: b\n"),
+                ("b", "needs: c\n"),
+                ("c", "needs: a\n"),
+            ],
+            &[],
+            "needs itself",
+        );
+        error(
+            &[("a", ""), ("b", "needs: a\nhelps:\n  a: why\n")],
+            &[],
+            "twice",
+        );
     }
 
     #[test]
     fn finds_broken_structure() {
         let topic = "---\ntitle: T\nmodules: a\n---\nText";
-        error(&[("a", ""), ("b", "formerly: a\n")], &[], "former id “a” is in use");
+        error(
+            &[("a", ""), ("b", "formerly: a\n")],
+            &[],
+            "former id “a” is in use",
+        );
         error(&[("a", "nedes: b\n")], &[], "unknown setting “nedes”");
         error(&[("a", "lessons: gone\n")], &[], "no lesson “gone”");
-        error(&[("a", "")], &[("modules/a/stray.md", "")], "isn't listed in the module");
-        error(&[("a", "")], &[("modules/a/module.md", "---\ntitle: T\n---\n")], "has no description");
-        error(&[("a", "")], &[("modules/b/module.md", "---\ntitle: T\n---\nText")], "isn't listed in any subject");
-        error(&[("a", "")], &[("subjects/s/topics/u.md", topic)], "u.md: isn't listed in subject.md");
-        error(&[("a", "")], &[("subjects/s/topics/t.md", &topic.replace(": a", ": a, x"))], "lists “x”, which doesn't exist");
-        error(&[("a", "")], &[("subjects/s/subject.md", "---\ntitle: S\ntopics: t, u\n---\nText")], "no topic “u”");
         error(
             &[("a", "")],
-            &[("subjects/z/subject.md", "---\ntitle: Z\ntopics: t\n---\nText"), ("subjects/z/topics/t.md", topic)],
+            &[("modules/a/stray.md", "")],
+            "isn't listed in the module",
+        );
+        error(
+            &[("a", "")],
+            &[("modules/a/module.md", "---\ntitle: T\n---\n")],
+            "has no description",
+        );
+        error(
+            &[("a", "")],
+            &[("modules/b/module.md", "---\ntitle: T\n---\nText")],
+            "isn't listed in any subject",
+        );
+        error(
+            &[("a", "")],
+            &[("subjects/s/topics/u.md", topic)],
+            "u.md: isn't listed in subject.md",
+        );
+        error(
+            &[("a", "")],
+            &[("subjects/s/topics/t.md", &topic.replace(": a", ": a, x"))],
+            "lists “x”, which doesn't exist",
+        );
+        error(
+            &[("a", "")],
+            &[(
+                "subjects/s/subject.md",
+                "---\ntitle: S\ntopics: t, u\n---\nText",
+            )],
+            "no topic “u”",
+        );
+        error(
+            &[("a", "")],
+            &[
+                (
+                    "subjects/z/subject.md",
+                    "---\ntitle: Z\ntopics: t\n---\nText",
+                ),
+                ("subjects/z/topics/t.md", topic),
+            ],
             "several homes",
         );
-        error(&[("a", "")], &[("subjects/s.md", "")], "doesn't belong here");
+        error(
+            &[("a", "")],
+            &[("subjects/s.md", "")],
+            "doesn't belong here",
+        );
     }
 
     #[test]
     fn finds_broken_links() {
-        error(&[("a", "lessons: one\n")], &[("modules/a/one.md", "[x](lesson:a/two)")], "links to “a/two”");
-        error(&[("a", "lessons: one\n")], &[("modules/a/one.md", "[x](module:b)")], "links to “b”");
+        error(
+            &[("a", "lessons: one\n")],
+            &[("modules/a/one.md", "[x](lesson:a/two)")],
+            "links to “a/two”",
+        );
+        error(
+            &[("a", "lessons: one\n")],
+            &[("modules/a/one.md", "[x](module:b)")],
+            "links to “b”",
+        );
         let topic = "---\ntitle: T\nmodules: a\n---\n[x](module:b)";
-        error(&[("a", "")], &[("subjects/s/topics/t.md", topic)], "links to “b”");
+        error(
+            &[("a", "")],
+            &[("subjects/s/topics/t.md", topic)],
+            "links to “b”",
+        );
     }
 
     #[test]
@@ -680,7 +892,13 @@ mod tests {
         error(&[("b", "")], &[WITH_COURSE], "no course “k”");
         let p = problems(
             &[("a", ""), ("b", "needs: a\n")],
-            &[WITH_COURSE, (COURSE_B.0, "---\ntitle: K\nmodules: b\noptional: a\n---\nText")],
+            &[
+                WITH_COURSE,
+                (
+                    COURSE_B.0,
+                    "---\ntitle: K\nmodules: b\noptional: a\n---\nText",
+                ),
+            ],
         );
         assert!(p.errors.is_empty(), "{:?}", p.errors);
         assert!(p.warnings[0].contains("“a” can't be optional"));
@@ -696,7 +914,10 @@ mod tests {
             ("modules/d/module.md", module("needs: b, c\n")),
             ("modules/e/module.md", module("needs: a, x\n")),
             ("modules/x/module.md", module("")),
-            ("subjects/s/courses/k.md", "---\ntitle: K\nmodules: d\noptional: e\n---\nText".to_owned()),
+            (
+                "subjects/s/courses/k.md",
+                "---\ntitle: K\nmodules: d\noptional: e\n---\nText".to_owned(),
+            ),
         ];
         let files: Vec<_> = files.iter().map(|(p, t)| (*p, t.as_str())).collect();
         let (catalog, _) = read(&files);
@@ -708,7 +929,10 @@ mod tests {
 
     #[test]
     fn warns_about_redundant_dependencies() {
-        let p = problems(&[("a", ""), ("b", "needs: a\n"), ("c", "needs: a, b\n")], &[]);
+        let p = problems(
+            &[("a", ""), ("b", "needs: a\n"), ("c", "needs: a, b\n")],
+            &[],
+        );
         assert!(p.errors.is_empty());
         assert_eq!(p.warnings.len(), 1);
         assert!(p.warnings[0].contains("“a” is redundant, since “b” needs it"));
@@ -717,26 +941,68 @@ mod tests {
     #[test]
     fn checks_translations() {
         let a = "---\ntitle: T\n---\nText";
-        let german = |head: &str| format!("---\ntitle: D\noriginal: {}\n{head}---\nText", version(a));
-        error(&[("a", "")], &[("modules/a/module.xx.md", &german(""))], "isn't one of our languages");
-        error(&[("a", "")], &[("modules/a/one.de.md", &german(""))], "no modules/a/one.md to translate");
-        assert!(problems(&[("a", "")], &[("modules/a/module.de.md", &german(""))]).warnings.is_empty());
-        let old = problems(&[("a", "")], &[("modules/a/module.de.md", "---\ntitle: D\noriginal: 123\n---\nText")]);
-        assert!(old.warnings[0].contains("the original has changed"), "{:?}", old.warnings);
+        let german =
+            |head: &str| format!("---\ntitle: D\noriginal: {}\n{head}---\nText", version(a));
+        error(
+            &[("a", "")],
+            &[("modules/a/module.xx.md", &german(""))],
+            "isn't one of our languages",
+        );
+        error(
+            &[("a", "")],
+            &[("modules/a/one.de.md", &german(""))],
+            "no modules/a/one.md to translate",
+        );
+        assert!(
+            problems(&[("a", "")], &[("modules/a/module.de.md", &german(""))])
+                .warnings
+                .is_empty()
+        );
+        let old = problems(
+            &[("a", "")],
+            &[(
+                "modules/a/module.de.md",
+                "---\ntitle: D\noriginal: 123\n---\nText",
+            )],
+        );
+        assert!(
+            old.warnings[0].contains("the original has changed"),
+            "{:?}",
+            old.warnings
+        );
     }
 
     #[test]
     fn translates_texts_only() {
         let files = [
-            ("modules/m/module.md", "---\ntitle: T\nhelps:\n  x: why\nlessons:\n  - one\n  - planned: Two\n---\nText"),
-            ("modules/m/module.de.md", "---\ntitle: D\nhelps:\n  x: warum\nplanned:\n  - Zwei\n---\nDeutsch"),
+            (
+                "modules/m/module.md",
+                "---\ntitle: T\nhelps:\n  x: why\nlessons:\n  - one\n  - planned: Two\n---\nText",
+            ),
+            (
+                "modules/m/module.de.md",
+                "---\ntitle: D\nhelps:\n  x: warum\nplanned:\n  - Zwei\n---\nDeutsch",
+            ),
         ];
         let (mut catalog, _) = read(&files);
         assert!(catalog.translate(&files, "de").is_empty());
         let m = catalog.module("m");
-        assert_eq!((m.title.as_str(), m.about.summary.as_str(), m.helps[0].1.as_str()), ("D", "Deutsch", "warum"));
+        assert_eq!(
+            (
+                m.title.as_str(),
+                m.about.summary.as_str(),
+                m.helps[0].1.as_str()
+            ),
+            ("D", "Deutsch", "warum")
+        );
         assert!(m.lessons == [Entry::Written("one".into()), Entry::Planned("Zwei".into())]);
-        let bad = [files[0], ("modules/m/module.de.md", "---\ntitle: D\nhelps:\n  x: warum\n---\nDeutsch")];
+        let bad = [
+            files[0],
+            (
+                "modules/m/module.de.md",
+                "---\ntitle: D\nhelps:\n  x: warum\n---\nDeutsch",
+            ),
+        ];
         assert!(read(&bad).0.translate(&bad, "de")[0].contains("has 0 planned lessons"));
     }
 

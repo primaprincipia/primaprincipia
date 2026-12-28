@@ -15,7 +15,10 @@ pub fn Address(state: Signal<State>) -> impl IntoView {
     };
     let input = move |e| {
         let text = event_target_value(&e);
-        let digits = text.trim().trim_start_matches("0x").trim_start_matches("0X");
+        let digits = text
+            .trim()
+            .trim_start_matches("0x")
+            .trim_start_matches("0X");
         if let Ok(v) = u32::from_str_radix(digits, 16) {
             addr.set(v);
         }

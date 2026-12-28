@@ -27,11 +27,13 @@ pub fn Pipeline(state: Signal<State>, live: bool) -> impl IntoView {
     let step = move || playback.shown.get();
     let finished = move || step() >= LAST;
     let at = move |line| place(line, word.get(), step());
-    let program = move |i: usize, y: f64, name: Signal<String>| view! {
-        <g class="field program" class:ended=move || ended(i, step())>
-            <rect x="260" y=y width="300" height="44" />
-            <text x="410" y=y + 27.0>{name}</text>
-        </g>
+    let program = move |i: usize, y: f64, name: Signal<String>| {
+        view! {
+            <g class="field program" class:ended=move || ended(i, step())>
+                <rect x="260" y=y width="300" height="44" />
+                <text x="410" y=y + 27.0>{name}</text>
+            </g>
+        }
     };
     let line = move |i: usize| {
         let position = move || match at(i) {

@@ -9,7 +9,9 @@ const KEYWORDS: &[&str] = &[
     "uint32_t", "uint64_t", "unsigned", "void", "while", "#define", "#include",
 ];
 
-const SHELL_KEYWORDS: &[&str] = &["do", "done", "elif", "else", "exit", "fi", "for", "if", "in", "then", "while"];
+const SHELL_KEYWORDS: &[&str] = &[
+    "do", "done", "elif", "else", "exit", "fi", "for", "if", "in", "then", "while",
+];
 
 /// Split a line into (class, text). Enough for listings, not a lexer.
 fn tokens(language: Language, line: &str) -> Vec<(&'static str, String)> {
@@ -49,17 +51,28 @@ fn tokens(language: Language, line: &str) -> Vec<(&'static str, String)> {
 }
 
 #[component]
-pub fn Code(language: Language, lines: &'static [String], state: Signal<State>, live: bool) -> impl IntoView {
+pub fn Code(
+    language: Language,
+    lines: &'static [String],
+    state: Signal<State>,
+    live: bool,
+) -> impl IntoView {
     let marked = move |n: usize| state.with(|s| s.lines.is_some_and(|(a, b)| (a..=b).contains(&n)));
     // Within the text, show only the lines that the passage is about.
     let shown = lines
         .iter()
         .enumerate()
         .map(|(i, l)| (i + 1, l))
-        .filter(|(n, _)| live || state.with_untracked(|s| s.lines.is_none()) || untrack(|| marked(*n)))
+        .filter(|(n, _)| {
+            live || state.with_untracked(|s| s.lines.is_none()) || untrack(|| marked(*n))
+        })
         .collect::<Vec<_>>();
     // Excerpts from inside a function don't need its indentation.
-    let indent = shown.iter().filter(|(_, l)| !l.is_empty()).map(|(_, l)| l.len() - l.trim_start().len()).min();
+    let indent = shown
+        .iter()
+        .filter(|(_, l)| !l.is_empty())
+        .map(|(_, l)| l.len() - l.trim_start().len())
+        .min();
     let indent = indent.unwrap_or(0);
     view! {
         <div class="listing" class:focus=move || live && state.with(|s| s.lines.is_some())>
@@ -89,7 +102,10 @@ mod tests {
     fn tokens_keep_the_text() {
         let line = "    if (!(entry & 0x1)) // why";
         let tokens = tokens(Language::C, line);
-        assert_eq!(tokens.iter().map(|t| t.1.as_str()).collect::<String>(), line);
+        assert_eq!(
+            tokens.iter().map(|t| t.1.as_str()).collect::<String>(),
+            line
+        );
         assert!(tokens.contains(&("kw", "if".into())));
         assert!(tokens.contains(&("num", "0x1".into())));
         assert_eq!(tokens.last().unwrap(), &("com", "// why".into()));
@@ -97,7 +113,10 @@ mod tests {
 
     #[test]
     fn shell_variables_are_not_comments() {
-        assert_eq!(tokens(Language::Shell, "#!/bin/sh"), [("com", "#!/bin/sh".into())]);
+        assert_eq!(
+            tokens(Language::Shell, "#!/bin/sh"),
+            [("com", "#!/bin/sh".into())]
+        );
         assert!(tokens(Language::Shell, "if [ $# -lt 1 ]").contains(&("num", "$#".into())));
     }
 }

@@ -27,20 +27,40 @@ pub struct Machine {
 
 #[derive(Clone, Debug)]
 pub enum Op {
-    Declare { name: &'static str, addr: usize, bytes: &'static [u8], pointer: bool },
-    Store { addr: usize, value: u8 },
+    Declare {
+        name: &'static str,
+        addr: usize,
+        bytes: &'static [u8],
+        pointer: bool,
+    },
+    Store {
+        addr: usize,
+        value: u8,
+    },
     /// `*p`, where `ptr` is the address of the pointer itself.
-    LoadVia { ptr: usize },
+    LoadVia {
+        ptr: usize,
+    },
     /// `*p = value`
-    StoreVia { ptr: usize, value: u8 },
+    StoreVia {
+        ptr: usize,
+        value: u8,
+    },
     /// `puts(p)`: print characters until a zero byte.
-    Puts { ptr: usize },
+    Puts {
+        ptr: usize,
+    },
 }
 
 impl Machine {
     /// Same memory, with nothing going on.
     pub fn at_rest(&self) -> Machine {
-        Machine { cursor: None, output: String::new(), fault: None, ..self.clone() }
+        Machine {
+            cursor: None,
+            output: String::new(),
+            fault: None,
+            ..self.clone()
+        }
     }
 
     /// Run one op and return every snapshot along the way (always at least one).
@@ -49,9 +69,19 @@ impl Machine {
         let mut frames = Vec::new();
 
         match *op {
-            Op::Declare { name, addr, bytes, pointer } => {
+            Op::Declare {
+                name,
+                addr,
+                bytes,
+                pointer,
+            } => {
                 m.mem[addr..addr + bytes.len()].copy_from_slice(bytes);
-                m.vars.push(Var { name, addr, len: bytes.len(), pointer });
+                m.vars.push(Var {
+                    name,
+                    addr,
+                    len: bytes.len(),
+                    pointer,
+                });
             }
             Op::Store { addr, value } => m.mem[addr] = value,
             Op::LoadVia { ptr } | Op::StoreVia { ptr, .. } => {
@@ -130,7 +160,10 @@ mod tests {
 
     #[test]
     fn store_through_pointer_changes_target() {
-        let end = with_string(b"H").run(&Op::StoreVia { ptr: 13, value: 74 }).pop().unwrap();
+        let end = with_string(b"H")
+            .run(&Op::StoreVia { ptr: 13, value: 74 })
+            .pop()
+            .unwrap();
         assert_eq!(end.mem[4], 74);
         assert_eq!(end.mem[13], 4);
     }

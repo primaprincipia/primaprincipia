@@ -21,8 +21,16 @@ pub struct Language {
 
 /// The original comes first.
 static LANGUAGES: [Language; 2] = [
-    Language { code: "en", name: "English", texts: "" },
-    Language { code: "de", name: "Deutsch", texts: include_str!("../content/interface.de.txt") },
+    Language {
+        code: "en",
+        name: "English",
+        texts: "",
+    },
+    Language {
+        code: "de",
+        name: "Deutsch",
+        texts: include_str!("../content/interface.de.txt"),
+    },
 ];
 
 /// What the reader chose, or else the first language of the browser we have.
@@ -30,14 +38,31 @@ pub static LANGUAGE: LazyLock<&Language> = LazyLock::new(|| {
     if cfg!(not(target_arch = "wasm32")) {
         return &LANGUAGES[0]; // unit tests
     }
-    let find = |code: String| LANGUAGES.iter().find(|l| code.split('-').next() == Some(l.code));
-    let chosen = storage().and_then(|s| s.get_item(KEY).ok().flatten()).and_then(find);
-    let preferred = || window().navigator().languages().iter().filter_map(|l| l.as_string()).find_map(find);
+    let find = |code: String| {
+        LANGUAGES
+            .iter()
+            .find(|l| code.split('-').next() == Some(l.code))
+    };
+    let chosen = storage()
+        .and_then(|s| s.get_item(KEY).ok().flatten())
+        .and_then(find);
+    let preferred = || {
+        window()
+            .navigator()
+            .languages()
+            .iter()
+            .filter_map(|l| l.as_string())
+            .find_map(find)
+    };
     chosen.or_else(preferred).unwrap_or(&LANGUAGES[0])
 });
 
 fn lookup(texts: &'static str, english: &str) -> Option<&'static str> {
-    texts.lines().filter_map(|l| l.split_once(" = ")).find(|(e, _)| *e == english).map(|(_, t)| t)
+    texts
+        .lines()
+        .filter_map(|l| l.split_once(" = "))
+        .find(|(e, _)| *e == english)
+        .map(|(_, t)| t)
 }
 
 /// Translate a text of the interface.
@@ -47,7 +72,9 @@ pub fn t(english: &'static str) -> &'static str {
 
 /// Translate a text and fill in each `{}`, in order.
 pub fn tf(english: &'static str, values: &[&dyn Display]) -> String {
-    values.iter().fold(t(english).to_owned(), |text, v| text.replacen("{}", &v.to_string(), 1))
+    values.iter().fold(t(english).to_owned(), |text, v| {
+        text.replacen("{}", &v.to_string(), 1)
+    })
 }
 
 /// Lets assistive technology and the browser know the language.
@@ -102,16 +129,28 @@ mod tests {
     #[test]
     fn interface_is_translated() {
         let mut texts = BTreeSet::new();
-        used(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut texts);
+        used(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut texts,
+        );
         texts.remove(""); // from this test
         texts.retain(|t| t != ", ");
         for l in &LANGUAGES[1..] {
             for text in &texts {
-                let translated = lookup(l.texts, text).unwrap_or_else(|| panic!("{}: “{text}” is missing", l.code));
-                assert_eq!(text.matches("{}").count(), translated.matches("{}").count(), "{text}");
+                let translated = lookup(l.texts, text)
+                    .unwrap_or_else(|| panic!("{}: “{text}” is missing", l.code));
+                assert_eq!(
+                    text.matches("{}").count(),
+                    translated.matches("{}").count(),
+                    "{text}"
+                );
             }
             for (english, _) in l.texts.lines().map(|l| l.split_once(" = ").expect(l)) {
-                assert!(texts.contains(english), "{}: “{english}” isn't used", l.code);
+                assert!(
+                    texts.contains(english),
+                    "{}: “{english}” isn't used",
+                    l.code
+                );
             }
         }
     }

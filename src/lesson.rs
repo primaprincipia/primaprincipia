@@ -49,10 +49,17 @@ fn number(lesson: &Lesson, figure: usize) -> usize {
 fn LessonView(lesson: &'static Lesson) -> impl IntoView {
     let Beside(beside) = expect_context();
     let active = RwSignal::new(0_usize);
-    let refs: Vec<NodeRef<html::Section>> = lesson.passages.iter().map(|_| NodeRef::new()).collect();
+    let refs: Vec<NodeRef<html::Section>> =
+        lesson.passages.iter().map(|_| NodeRef::new()).collect();
     let refs = StoredValue::new(refs);
 
-    let height = || window().inner_height().ok().and_then(|h| h.as_f64()).unwrap_or(800.0);
+    let height = || {
+        window()
+            .inner_height()
+            .ok()
+            .and_then(|h| h.as_f64())
+            .unwrap_or(800.0)
+    };
     // The active passage is the last one whose top has passed the reading line.
     let update = move || {
         // Near the top of the page the line is higher, so that a tall screen
@@ -87,7 +94,11 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
     });
     let module = CATALOG.module(lesson.module);
     let this = Entry::Written(lesson.id.to_owned());
-    let position = module.lessons.iter().position(|l| *l == this).map_or(0, |i| i + 1);
+    let position = module
+        .lessons
+        .iter()
+        .position(|l| *l == this)
+        .map_or(0, |i| i + 1);
 
     let mut crumbs = crumbs_to(module);
     crumbs.push((&lesson.title, lesson.url()));
@@ -107,7 +118,11 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
         // Figures keep their last state while others are shown.
         let state = Memo::new(move |prev: Option<&State>| {
             let p = &lesson.passages[active.get()];
-            if p.figure == i { p.state.clone() } else { prev.cloned().unwrap_or_default() }
+            if p.figure == i {
+                p.state.clone()
+            } else {
+                prev.cloned().unwrap_or_default()
+            }
         });
         view! {
             <div class="slot" class:on=move || lesson.passages[active.get()].figure == i>
@@ -153,7 +168,9 @@ fn LessonView(lesson: &'static Lesson) -> impl IntoView {
 fn Finish(lesson: &'static Lesson) -> impl IntoView {
     let progress = expect_context::<Progress>();
     let done = move || progress.lesson(lesson);
-    let next = written(CATALOG.module(lesson.module)).skip_while(|l| l.id != lesson.id).nth(1);
+    let next = written(CATALOG.module(lesson.module))
+        .skip_while(|l| l.id != lesson.id)
+        .nth(1);
     view! {
         <div class="finish" class:done=done>
             <p aria-live="polite">

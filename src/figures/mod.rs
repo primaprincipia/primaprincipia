@@ -47,9 +47,15 @@ pub fn FigureView(
     live: bool,
 ) -> impl IntoView {
     let body = match &figure.kind {
-        Kind::Code(language, lines) => view! { <code::Code language=*language lines=lines state=state live=live /> }.into_any(),
-        Kind::Table(html) => view! { <div class="table" inner_html=html.as_str()></div> }.into_any(),
-        Kind::Terminal(commands) => view! { <terminal::Terminal commands=commands state=state live=live /> }.into_any(),
+        Kind::Code(language, lines) => {
+            view! { <code::Code language=*language lines=lines state=state live=live /> }.into_any()
+        }
+        Kind::Table(html) => {
+            view! { <div class="table" inner_html=html.as_str()></div> }.into_any()
+        }
+        Kind::Terminal(commands) => {
+            view! { <terminal::Terminal commands=commands state=state live=live /> }.into_any()
+        }
         Kind::Widget(name) => match name.as_str() {
             "memory" => view! { <memory::Memory state=state live=live /> }.into_any(),
             "spaces" => view! { <spaces::Spaces state=state live=live /> }.into_any(),
@@ -88,7 +94,11 @@ pub fn Markers() -> impl IntoView {
 }
 
 /// An arrow that draws itself when `on` becomes true.
-fn arrow(d: impl Into<String>, class: &'static str, on: impl Fn() -> bool + Send + 'static) -> impl IntoView {
+fn arrow(
+    d: impl Into<String>,
+    class: &'static str,
+    on: impl Fn() -> bool + Send + 'static,
+) -> impl IntoView {
     view! {
         <path class=format!("arrow {class}") class:on=on d=d.into() pathLength="1"
             marker-end=format!("url(#tip-{class})") />

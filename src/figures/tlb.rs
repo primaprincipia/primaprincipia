@@ -7,8 +7,9 @@ use crate::{
 };
 
 /// Accesses made while the text introduces the TLB.
-pub const TRACE: [u32; 6] =
-    [0x80001234, 0x80001238, 0x00400010, 0x80002000, 0xBFFFFF00, 0x00401000];
+pub const TRACE: [u32; 6] = [
+    0x80001234, 0x80001238, 0x00400010, 0x80002000, 0xBFFFFF00, 0x00401000,
+];
 
 #[component]
 pub fn TlbView(state: Signal<State>, live: bool) -> impl IntoView {
@@ -20,7 +21,14 @@ pub fn TlbView(state: Signal<State>, live: bool) -> impl IntoView {
         extra.set(Vec::new());
     });
     let tlb = Memo::new_with_compare(
-        move |_| Tlb::run(TRACE[..playback.shown.get()].iter().copied().chain(extra.get())),
+        move |_| {
+            Tlb::run(
+                TRACE[..playback.shown.get()]
+                    .iter()
+                    .copied()
+                    .chain(extra.get()),
+            )
+        },
         |_, _| true,
     );
     let slot = move |i: usize| tlb.with(|t| t.slots[i]);

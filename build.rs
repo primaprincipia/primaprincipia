@@ -11,7 +11,12 @@ fn collect(dir: &Path, root: &Path, out: &mut Vec<(String, String)>) {
         if path.is_dir() {
             collect(&path, root, out);
         } else if path.extension().is_some_and(|e| e == "md") {
-            let name = path.strip_prefix(root).unwrap().to_str().unwrap().replace('\\', "/");
+            let name = path
+                .strip_prefix(root)
+                .unwrap()
+                .to_str()
+                .unwrap()
+                .replace('\\', "/");
             out.push((name, fs::read_to_string(&path).unwrap()));
         }
     }
@@ -25,18 +30,25 @@ fn main() {
     collect(&root, &root, &mut files);
     files.sort();
 
-    let borrowed: Vec<_> = files.iter().map(|(p, t)| (p.as_str(), t.as_str())).collect();
+    let borrowed: Vec<_> = files
+        .iter()
+        .map(|(p, t)| (p.as_str(), t.as_str()))
+        .collect();
     let (mut catalog, mut problems) = catalog::read(&borrowed);
     if problems.errors.is_empty() {
         for language in catalog::TRANSLATIONS {
-            problems.errors.extend(catalog.translate(&borrowed, language));
+            problems
+                .errors
+                .extend(catalog.translate(&borrowed, language));
         }
     }
     for (path, text) in &borrowed {
         for link in text.split("](file:").skip(1) {
             let file = link.split(')').next().unwrap();
             if !root.join("files").join(file).is_file() {
-                problems.errors.push(format!("{path}: links to “{file}”, which isn't in content/files"));
+                problems.errors.push(format!(
+                    "{path}: links to “{file}”, which isn't in content/files"
+                ));
             }
         }
     }

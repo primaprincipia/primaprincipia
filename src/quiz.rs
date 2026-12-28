@@ -33,7 +33,11 @@ pub fn matches(given: &str, expected: &str) -> bool {
 #[component]
 pub fn Quiz(lesson: &'static Lesson, go_to: Callback<usize>) -> impl IntoView {
     let progress = expect_context::<Progress>();
-    let statuses: Vec<_> = lesson.quiz.iter().map(|_| RwSignal::new(Status::Open)).collect();
+    let statuses: Vec<_> = lesson
+        .quiz
+        .iter()
+        .map(|_| RwSignal::new(Status::Open))
+        .collect();
     let all = statuses.clone();
     let finished = Memo::new(move |_| all.iter().all(|s| s.get() == Status::Right));
     Effect::new(move |_| {
@@ -65,14 +69,19 @@ fn QuestionView(
     let right = move || status.get() == Status::Right;
     let submit = move |e: ev::SubmitEvent| {
         e.prevent_default();
-        if given.with_untracked(|g| g.trim().is_empty()) || status.get_untracked() == Status::Right {
+        if given.with_untracked(|g| g.trim().is_empty()) || status.get_untracked() == Status::Right
+        {
             return;
         }
         let correct = given.with_untracked(|g| match &question.answer {
             Answer::Text(expected) => matches(g, expected),
             Answer::Choice { right, .. } => *g == right.to_string(),
         });
-        status.set(if correct { Status::Right } else { Status::Wrong });
+        status.set(if correct {
+            Status::Right
+        } else {
+            Status::Wrong
+        });
     };
     let input = move |e| {
         given.set(event_target_value(&e));
