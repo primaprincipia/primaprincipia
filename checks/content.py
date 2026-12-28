@@ -4,21 +4,34 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MODULES = ROOT / "content" / "modules"
+CONTENT = ROOT / "content"
+
+
+def modules():
+    """The folder of each module, by id."""
+    found = {}
+    for path in sorted(CONTENT.glob("*/topics/*/*/module.md")):
+        found[re.search(r"^id: (.+)$", path.read_text(), re.M)[1]] = path.parent
+    return found
+
+
+MODULES = modules()
 
 
 def lessons():
-    """All written lessons as (module, lesson, language)."""
+    """All written lessons as (module/lesson, language)."""
     found = []
-    for path in sorted(MODULES.glob("*/*.md")):
-        name, _, language = path.stem.partition(".")
-        if name != "module":
-            found.append((path.parent.name, name, language or "en"))
+    for module, folder in MODULES.items():
+        for path in sorted(folder.glob("*.md")):
+            name, _, language = path.stem.partition(".")
+            if name != "module":
+                found.append((f"{module}/{name}", language or "en"))
     return found
 
 
 def read(lesson):
-    return (MODULES / f"{lesson}.md").read_text()
+    module, name = lesson.split("/")
+    return (MODULES[module] / f"{name}.md").read_text()
 
 
 def code_blocks(text, language):

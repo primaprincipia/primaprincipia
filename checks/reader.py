@@ -2,13 +2,20 @@
 
 from playwright.sync_api import expect
 
+from content import CONTENT, MODULES
+
 ACTIVE = """[...document.querySelectorAll('article section')]
     .findIndex(s => s.classList.contains('active'))"""
 
 
+def module_path(module):
+    subject, _, topic, folder = MODULES[module].relative_to(CONTENT).parts
+    return f"/{subject}/{topic}/{folder}"
+
+
 def lesson_path(lesson):
     module, name = lesson.split("/")
-    return f"/module/{module}/lesson/{name}"
+    return f"{module_path(module)}/{name}"
 
 
 def heading(page, text):

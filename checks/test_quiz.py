@@ -2,11 +2,11 @@
 
 from playwright.sync_api import expect
 
-from reader import answer, heading, lesson_path, row
+from reader import answer, heading, lesson_path, module_path, row
 
 
 def test_quiz_finishes_a_lesson(visit):
-    page = visit("/module/virtual-memory")
+    page = visit(module_path("cs-virtual-memory"))
     page.get_by_role("link", name="Start: Pages and address translation").click()
     finish = page.locator(".finish")
 
@@ -28,27 +28,27 @@ def test_quiz_finishes_a_lesson(visit):
     assert page.evaluate("scrollY") == 0
     expect(finish).to_contain_text("Answer all")
 
-    page.goto("/module/virtual-memory")
+    page.goto(module_path("cs-virtual-memory"))
     expect(page.locator("main")).to_contain_text("1 of 5 lessons")
     expect(page.locator("main")).to_contain_text("Continue: Page tables in practice")
 
 
 def test_shell_answers(visit):
-    page = visit(lesson_path("shell/pipes"))
+    page = visit(lesson_path("cs-shell/pipes"))
     for question, value in enumerate((1, 2, 1, "3", 2)):
         answer(page, question, value, "Correct")
     expect(page.locator(".finish")).to_contain_text("have finished")
 
-    page = visit(lesson_path("shell/first-script"))
+    page = visit(lesson_path("cs-shell/first-script"))
     for question, value in enumerate(("8", "22", "14", 1, 1)):
         answer(page, question, value, "Correct")
     expect(page.locator(".finish")).to_contain_text("have finished")
 
 
 def test_known_module(visit):
-    page = visit("/module/shell")
+    page = visit(module_path("cs-shell"))
     page.get_by_text("I already know this", exact=True).click()
-    page.goto("/subject/computer-science/topic/programming")
+    page.goto("/computer-science/programming")
     expect(row(page, "The shell")).to_contain_text("Done")
     # Known modules are no longer listed as needed.
     expect(row(page, "C basics")).to_contain_text("After Python basics")
@@ -56,10 +56,12 @@ def test_known_module(visit):
 
 
 def test_stored_progress(visit):
-    """Progress may name lessons that no longer exist."""
-    page = visit("/module/pointers")
+    """Progress may use former ids, and name lessons that no longer exist."""
+    page = visit(module_path("cs-pointers"))
     page.evaluate(
         "localStorage.setItem('courses.progress', 'virtual-memory/tlb\\ngone/x\\npointers')"
     )
     page.reload()
     expect(page.locator("main")).to_contain_text("I don't know this after all")
+    page.goto(module_path("cs-virtual-memory"))
+    expect(page.locator("main")).to_contain_text("1 of 5 lessons")

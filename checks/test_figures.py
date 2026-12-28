@@ -6,7 +6,7 @@ from reader import figure, lesson_path, passages, scroll_past, scroll_to
 
 
 def test_pipeline(visit):
-    page = visit(lesson_path("shell/pipes"))
+    page = visit(lesson_path("cs-shell/pipes"))
     scroll_past(page, "starts all three")
     result = figure(page).locator(".result")
     read = figure(page).locator(".source.read")
@@ -31,7 +31,7 @@ def test_pipeline(visit):
 
 
 def test_memory(visit):
-    page = visit(lesson_path("pointers/memory-and-pointers"))
+    page = visit(lesson_path("cs-pointers/memory-and-pointers"))
     scroll_to(page, 8)
     cells = page.locator("aside .cell")
     status = figure(page).locator(".status")
@@ -50,7 +50,7 @@ def test_memory(visit):
 
 
 def test_address(visit):
-    page = visit(lesson_path("virtual-memory/translation"))
+    page = visit(lesson_path("cs-virtual-memory/translation"))
     scroll_past(page, "Splitting an address")
     field = figure(page).locator("input").first
     field.fill("0x00401fff")
@@ -60,7 +60,7 @@ def test_address(visit):
 
 
 def test_tlb(visit):
-    page = visit(lesson_path("virtual-memory/tlb"))
+    page = visit(lesson_path("cs-virtual-memory/tlb"))
     scroll_to(page, passages(page) - 1)
     status = figure(page).locator(".status")
     expect(status.filter(has_text="0x80001 evicted")).to_have_count(1, timeout=20_000)
@@ -72,7 +72,7 @@ def test_tlb(visit):
 
 def test_figures_in_text(visit):
     """Readers can move the figures into the text on large screens too."""
-    page = visit(lesson_path("virtual-memory/translation"))
+    page = visit(lesson_path("cs-virtual-memory/translation"))
     expect(page.locator(".inline").first).to_be_hidden()
     page.get_by_role("button", name="In text").click()
     expect(page.locator(".inline").first).to_be_visible()

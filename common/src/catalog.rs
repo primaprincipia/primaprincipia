@@ -1,13 +1,14 @@
 //! How the content is organised: subjects, topics, modules and lessons.
 //!
 //! ```text
-//! content/
-//!   modules/<id>/module.md            title, needs, helps, lessons
-//!   modules/<id>/<lesson>.md
-//!   files/<module>/<file>             downloads for lessons
-//!   subjects/<id>/subject.md          title, courses and topics in order
-//!   subjects/<id>/topics/<id>.md      title, modules
-//!   subjects/<id>/courses/<id>.md     title, modules, optional, featured
+//! content/<subject>/
+//!   subject.md                        title, courses and topics in order
+//!   courses/<course>.md               title, modules, optional, featured
+//!   topics/<topic>/topic.md           title, modules in order
+//!   topics/<topic>/<module>/
+//!     module.md                       id, title, needs, helps, lessons
+//!     <lesson>.md
+//!     files/                          downloads for lessons
 //! ```
 //!
 //! Each file has settings at the top and a description as its body. Lists only
@@ -18,9 +19,15 @@
 //! lessons, and `helps:`. `original:` is the version that was translated. When
 //! the original changes, the build warns about it, and names the new version.
 //!
-//! Module ids are unique across all subjects and should never change. If one
-//! has to, list the old one under `formerly:`. A module has one home; other
-//! topics list it as `- also: <id>`.
+//! Three things are separate, so that each can change without the others. The
+//! `id:` of a module is for the machine: dependencies, courses, links and saved
+//! progress use it. It is unique across the site, such as `cs-shell`, and should
+//! never change. If it has to, list the old one under `formerly:`. The folder is
+//! for authors, and only has to be unique within its topic. The path is for
+//! readers, and for now it follows from the folders.
+//!
+//! A topic lists the modules in its folder by folder name, and those of other
+//! topics as `- also: <id>`.
 //!
 //! A course lists the modules it is about, and what those need is added
 //! automatically.
@@ -36,6 +43,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// Languages that there can be translations for.
 pub const TRANSLATIONS: &[&str] = &["de"];
+
+/// Paths that a subject can't have, since the site uses them for other things.
+const RESERVED: &[&str] = &[
+    "api", "files", "fonts", "login", "module", "profile", "settings",
+];
 
 #[derive(Default)]
 pub struct Catalog {
@@ -66,18 +78,17 @@ pub struct Topic {
     pub id: String,
     pub title: String,
     pub about: Text,
-    pub modules: Vec<Listing>,
-}
-
-pub struct Listing {
-    pub id: String,
-    /// False for modules that belong to another subject.
-    pub home: bool,
+    /// Ids, including those of modules from other topics.
+    pub modules: Vec<String>,
 }
 
 #[derive(Default)]
 pub struct Module {
     pub id: String,
+    /// Where it belongs: the ids of its subject and topic, and its folder.
+    pub subject: String,
+    pub topic: String,
+    pub folder: String,
     pub title: String,
     pub about: Text,
     pub needs: Vec<String>,
@@ -123,15 +134,35 @@ pub struct Problems {
 pub fn read(files: &[(&str, &str)]) -> (Catalog, Problems) {
     let mut catalog = Catalog::default();
     let mut problems = Problems::default();
+    let originals: Vec<(&str, Vec<&str>, &str)> = files
+        .iter()
+        .filter(|(p, _)| translation(p).is_none())
+        .map(|(p, t)| (*p, p.trim_end_matches(".md").split('/').collect(), *t))
+        .collect();
+    for (path, parts, text) in &originals {
+        if !parts.iter().all(|p| is_name(p)) {
+            problems.errors.push(format!("{path}: {NAMES}"));
+        }
+        if let [s, "topics", t, folder, "module"] = parts[..] {
+            match module([s, t, folder], text) {
+                Ok(m) => catalog.modules.push(m),
+                Err(e) => problems.errors.push(format!("{path}: {e}")),
+            }
+        }
+    }
+    // Topics refer to modules, so they would only repeat these problems.
+    if !problems.errors.is_empty() {
+        return (catalog, problems);
+    }
     let mut topics = Vec::new();
-    for (path, text) in files.iter().filter(|(p, _)| translation(p).is_none()) {
-        let parts: Vec<_> = path.trim_end_matches(".md").split('/').collect();
+    for (path, parts, text) in &originals {
         let result = match parts[..] {
-            ["modules", id, "module"] => module(id, text).map(|m| catalog.modules.push(m)),
-            ["modules", _, _] => Ok(()),
-            ["subjects", id, "subject"] => subject(id, text).map(|s| catalog.subjects.push(s)),
-            ["subjects", s, "topics", id] => topic(id, text).map(|t| topics.push((s, t))),
-            ["subjects", s, "courses", id] => course(s, id, text).map(|c| catalog.courses.push(c)),
+            [_, "topics", _, _, _] => Ok(()),
+            [id, "subject"] => subject(id, text).map(|s| catalog.subjects.push(s)),
+            [s, "topics", id, "topic"] => {
+                topic(s, id, text, &catalog.modules).map(|t| topics.push((s, t)))
+            }
+            [s, "courses", id] => course(s, id, text).map(|c| catalog.courses.push(c)),
             _ => Err("doesn't belong here".to_owned()),
         };
         if let Err(e) = result {
@@ -146,16 +177,15 @@ pub fn read(files: &[(&str, &str)]) -> (Catalog, Problems) {
                 .position(|(subject, topic)| *subject == s.id && topic.id == t.id)
             {
                 Some(i) => *t = topics.swap_remove(i).1,
-                None => problems.errors.push(format!(
-                    "subjects/{}/subject.md: there is no topic “{}”",
-                    s.id, t.id
-                )),
+                None => problems
+                    .errors
+                    .push(format!("{}/subject.md: there is no topic “{}”", s.id, t.id)),
             }
         }
     }
     for (s, t) in topics {
         problems.errors.push(format!(
-            "subjects/{s}/topics/{}.md: isn't listed in subject.md",
+            "{s}/topics/{}/topic.md: isn't listed in subject.md",
             t.id
         ));
     }
@@ -164,6 +194,16 @@ pub fn read(files: &[(&str, &str)]) -> (Catalog, Problems) {
         catalog.check(files, &mut problems);
     }
     (catalog, problems)
+}
+
+const NAMES: &str = "names can only have lowercase letters, digits and hyphens";
+
+/// Whether something can be an id, and part of a path.
+fn is_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
 /// For `a/b.de.md`, the original `a/b.md` and the language `de`.
@@ -282,8 +322,13 @@ impl<'a> Source<'a> {
     }
 }
 
-fn module(id: &str, source: &str) -> Result<Module, String> {
+fn module([subject, topic, folder]: [&str; 3], source: &str) -> Result<Module, String> {
     let mut source = Source::new(source)?;
+    let id = source.fields.remove("id").and_then(|f| f.value);
+    let id = id.ok_or("has no id")?;
+    if !is_name(id) {
+        return Err(format!("the id is “{id}”, but {NAMES}"));
+    }
     let lessons = source
         .list("lessons")
         .into_iter()
@@ -293,6 +338,9 @@ fn module(id: &str, source: &str) -> Result<Module, String> {
         });
     Ok(Module {
         id: id.to_owned(),
+        subject: subject.to_owned(),
+        topic: topic.to_owned(),
+        folder: folder.to_owned(),
         lessons: lessons.collect(),
         title: source.title()?,
         needs: source.list("needs"),
@@ -318,21 +366,23 @@ fn subject(id: &str, source: &str) -> Result<Subject, String> {
     })
 }
 
-fn topic(id: &str, source: &str) -> Result<Topic, String> {
+fn topic(subject: &str, id: &str, source: &str, known: &[Module]) -> Result<Topic, String> {
     let mut source = Source::new(source)?;
-    let modules = source
-        .list("modules")
-        .into_iter()
-        .map(|l| match l.strip_prefix("also: ") {
-            Some(id) => Listing {
-                id: id.to_owned(),
-                home: false,
-            },
-            None => Listing { id: l, home: true },
-        });
+    let modules = source.list("modules").into_iter().map(|name| {
+        if let Some(id) = name.strip_prefix("also: ") {
+            return Ok(id.to_owned());
+        }
+        known
+            .iter()
+            .find(|m| m.is_at(subject, id, &name))
+            .map(|m| m.id.clone())
+            .ok_or(format!(
+                "there is no folder “{name}” with a module, use “also:” for those of other topics"
+            ))
+    });
     Ok(Topic {
         id: id.to_owned(),
-        modules: modules.collect(),
+        modules: modules.collect::<Result<_, _>>()?,
         title: source.title()?,
         about: source.finish()?,
     })
@@ -402,17 +452,18 @@ impl Catalog {
             let parts: Vec<_> = stem.split('/').collect();
             let result = Source::new(text).and_then(|source| {
                 match parts[..] {
-                    ["modules", id, "module"] => {
-                        if let Some(m) = self.modules.iter_mut().find(|m| m.id == id) {
+                    [s, "topics", t, folder, "module"] => {
+                        let at = |m: &&mut Module| m.is_at(s, t, folder);
+                        if let Some(m) = self.modules.iter_mut().find(at) {
                             return m.translate(text);
                         }
                     }
-                    ["subjects", id, "subject"] => {
+                    [id, "subject"] => {
                         if let Some(s) = self.subjects.iter_mut().find(|s| s.id == id) {
                             return retitle(&mut s.title, &mut s.about, source);
                         }
                     }
-                    ["subjects", s, "topics", id] => {
+                    [s, "topics", id, "topic"] => {
                         let subject = self.subjects.iter_mut().find(|o| o.id == s);
                         if let Some(t) =
                             subject.and_then(|s| s.topics.iter_mut().find(|t| t.id == id))
@@ -420,7 +471,7 @@ impl Catalog {
                             return retitle(&mut t.title, &mut t.about, source);
                         }
                     }
-                    ["subjects", s, "courses", id] => {
+                    [s, "courses", id] => {
                         if let Some(c) = self
                             .courses
                             .iter_mut()
@@ -459,13 +510,23 @@ impl Catalog {
         })
     }
 
-    /// The subject and topic a module belongs to.
-    pub fn home(&self, id: &str) -> (&Subject, &Topic) {
-        self.subjects
+    /// Look up a module by its path.
+    pub fn at(&self, subject: &str, topic: &str, folder: &str) -> Option<&Module> {
+        self.modules
             .iter()
-            .flat_map(|s| s.topics.iter().map(move |t| (s, t)))
-            .find(|(_, t)| t.modules.iter().any(|l| l.home && l.id == id))
-            .unwrap_or_else(|| panic!("{id} has no home"))
+            .find(|m| m.is_at(subject, topic, folder))
+    }
+
+    fn find_home(&self, module: &Module) -> Option<(&Subject, &Topic)> {
+        let subject = self.subjects.iter().find(|s| s.id == module.subject)?;
+        let topic = subject.topics.iter().find(|t| t.id == module.topic)?;
+        Some((subject, topic))
+    }
+
+    /// The subject and topic a module belongs to.
+    pub fn home(&self, module: &Module) -> (&Subject, &Topic) {
+        self.find_home(module)
+            .unwrap_or_else(|| panic!("{} has no home", module.id))
     }
 
     /// Everything a module needs, directly or not.
@@ -517,8 +578,11 @@ impl Catalog {
         let Problems { errors, warnings } = problems;
         let exists = |id: &str| self.find(id).is_some();
 
-        for m in &self.modules {
-            let at = format!("modules/{}/module.md", m.id);
+        for (i, m) in self.modules.iter().enumerate() {
+            let at = format!("{}/module.md", m.dir());
+            if let Some(other) = self.modules[..i].iter().find(|o| o.id == m.id) {
+                errors.push(format!("{at}: {} has the id “{}” too", other.dir(), m.id));
+            }
             let helps = || m.helps.iter().map(|h| &h.0);
             let known: Vec<_> = m.needs.iter().chain(helps()).collect();
             for (i, id) in known.iter().enumerate() {
@@ -557,23 +621,18 @@ impl Catalog {
                     errors.push(format!("{at}: the former id “{old}” is in use"));
                 }
             }
-            let homes = self
-                .subjects
-                .iter()
-                .flat_map(Subject::modules)
-                .filter(|l| l.home && l.id == m.id);
-            match homes.count() {
-                0 => errors.push(format!("{at}: isn't listed in any subject")),
-                1 => {}
-                _ => errors.push(format!(
-                    "{at}: has several homes, use “also:” for all but one"
-                )),
+            match self.find_home(m) {
+                None => errors.push(format!("{at}: there is no topic.md for it")),
+                Some((_, topic)) if !topic.modules.contains(&m.id) => {
+                    errors.push(format!("{at}: isn't listed in topic.md"));
+                }
+                Some(_) => {}
             }
             for l in &m.lessons {
                 if let Entry::Written(id) = l
                     && !files
                         .iter()
-                        .any(|(p, _)| *p == format!("modules/{}/{id}.md", m.id))
+                        .any(|(p, _)| *p == format!("{}/{id}.md", m.dir()))
                 {
                     errors.push(format!("{at}: there is no lesson “{id}”"));
                 }
@@ -581,27 +640,32 @@ impl Catalog {
         }
 
         for s in &self.subjects {
-            let at = format!("subjects/{}/subject.md", s.id);
+            let at = format!("{}/subject.md", s.id);
+            if RESERVED.contains(&s.id.as_str()) {
+                errors.push(format!("{at}: the site uses the path “{}” itself", s.id));
+            }
+            if s.topics.iter().any(|t| t.id == "courses") {
+                errors.push(format!(
+                    "{at}: “courses” can't be a topic, its path is taken"
+                ));
+            }
             for c in &s.courses {
                 if !self.courses.iter().any(|o| o.id == *c && o.subject == s.id) {
                     errors.push(format!("{at}: there is no course “{c}”"));
                 }
             }
             let mut seen = BTreeSet::new();
-            for l in s.modules() {
-                if !exists(&l.id) {
-                    errors.push(format!(
-                        "{at}: a topic lists “{}”, which doesn't exist",
-                        l.id
-                    ));
-                } else if !seen.insert(&l.id) {
-                    errors.push(format!("{at}: “{}” is in several topics", l.id));
+            for id in s.modules() {
+                if !exists(id) {
+                    errors.push(format!("{at}: a topic lists “{id}”, which doesn't exist"));
+                } else if !seen.insert(id) {
+                    errors.push(format!("{at}: “{id}” is in several topics"));
                 }
             }
         }
 
         for (i, c) in self.courses.iter().enumerate() {
-            let at = format!("subjects/{}/courses/{}.md", c.subject, c.id);
+            let at = format!("{}/courses/{}.md", c.subject, c.id);
             let listed: Vec<_> = c.goals.iter().chain(&c.optional).collect();
             for (i, id) in listed.iter().enumerate() {
                 if !exists(id) {
@@ -652,10 +716,10 @@ impl Catalog {
                         }
                     }
                 }
-            } else if let ["modules", module, file] = path.split('/').collect::<Vec<_>>()[..] {
+            } else if let [s, "topics", t, folder, file] = path.split('/').collect::<Vec<_>>()[..] {
                 let id = file.trim_end_matches(".md");
                 let listed = |m: &Module| m.lessons.contains(&Entry::Written(id.to_owned()));
-                if id != "module" && !self.find(module).is_some_and(listed) {
+                if id != "module" && !self.at(s, t, folder).is_some_and(listed) {
                     errors.push(format!("{path}: isn't listed in the module's module.md"));
                 }
             }
@@ -664,10 +728,11 @@ impl Catalog {
                 .skip(1)
                 .filter_map(|l| l.split(')').next())
             {
-                if !files
-                    .iter()
-                    .any(|(p, _)| *p == format!("modules/{link}.md"))
-                {
+                let written = link.split_once('/').is_some_and(|(module, lesson)| {
+                    self.find(module)
+                        .is_some_and(|m| m.lessons.contains(&Entry::Written(lesson.to_owned())))
+                });
+                if !written {
                     errors.push(format!("{path}: links to “{link}”, which doesn't exist"));
                 }
             }
@@ -686,26 +751,35 @@ impl Catalog {
 
 impl Module {
     pub fn url(&self) -> String {
-        format!("/module/{}", self.id)
+        format!("/{}/{}/{}", self.subject, self.topic, self.folder)
+    }
+
+    /// Its folder within `content`.
+    pub fn dir(&self) -> String {
+        format!("{}/topics/{}/{}", self.subject, self.topic, self.folder)
+    }
+
+    fn is_at(&self, subject: &str, topic: &str, folder: &str) -> bool {
+        self.subject == subject && self.topic == topic && self.folder == folder
     }
 }
 
 impl Course {
     pub fn url(&self) -> String {
-        format!("/course/{}", self.id)
+        format!("/{}/courses/{}", self.subject, self.id)
     }
 }
 
 impl Subject {
     pub fn url(&self) -> String {
-        format!("/subject/{}", self.id)
+        format!("/{}", self.id)
     }
 
     pub fn topic_url(&self, topic: &Topic) -> String {
-        format!("/subject/{}/topic/{}", self.id, topic.id)
+        format!("/{}/{}", self.id, topic.id)
     }
 
-    pub fn modules(&self) -> impl Iterator<Item = &Listing> {
+    pub fn modules(&self) -> impl Iterator<Item = &String> {
         self.topics.iter().flat_map(|t| &t.modules)
     }
 }
@@ -720,18 +794,18 @@ mod tests {
             .iter()
             .map(|(id, head)| {
                 (
-                    format!("modules/{id}/module.md"),
-                    format!("---\ntitle: T\n{head}---\nText"),
+                    format!("s/topics/t/{id}/module.md"),
+                    format!("---\nid: {id}\ntitle: T\n{head}---\nText"),
                 )
             })
             .collect();
         let ids: String = modules.iter().map(|m| format!("  - {}\n", m.0)).collect();
         files.push((
-            "subjects/s/subject.md".into(),
+            "s/subject.md".into(),
             "---\ntitle: S\ntopics:\n  - t\n---\nText".into(),
         ));
         files.push((
-            "subjects/s/topics/t.md".into(),
+            "s/topics/t/topic.md".into(),
             format!("---\ntitle: T\nmodules:\n{ids}---\nText"),
         ));
         for (path, text) in extra {
@@ -752,13 +826,10 @@ mod tests {
     }
 
     const WITH_COURSE: (&str, &str) = (
-        "subjects/s/subject.md",
+        "s/subject.md",
         "---\ntitle: S\ncourses:\n  - k\ntopics:\n  - t\n---\nText",
     );
-    const COURSE_B: (&str, &str) = (
-        "subjects/s/courses/k.md",
-        "---\ntitle: K\nmodules: b\n---\nText",
-    );
+    const COURSE_B: (&str, &str) = ("s/courses/k.md", "---\ntitle: K\nmodules: b\n---\nText");
 
     #[test]
     fn accepts_good_content() {
@@ -772,7 +843,7 @@ mod tests {
                 ("c", "helps:\n  b: too\n"),
             ],
             &[
-                ("modules/b/one.md", "[x](lesson:b/one)"),
+                ("s/topics/t/b/one.md", "[x](lesson:b/one)"),
                 WITH_COURSE,
                 COURSE_B,
             ],
@@ -787,8 +858,9 @@ mod tests {
 
     #[test]
     fn reads_lists_and_descriptions() {
-        let source = "---\ntitle: T\nneeds: a, b\nlessons:\n  - planned: Fetch, decode\n---\n\nOne\ntwo.\n\nThree.\n";
-        let m = module("m", source).unwrap();
+        let source = "---\nid: s-m\ntitle: T\nneeds: a, b\nlessons:\n  - planned: Fetch, decode\n---\n\nOne\ntwo.\n\nThree.\n";
+        let m = module(["s", "t", "m"], source).unwrap();
+        assert_eq!((m.id.as_str(), m.url().as_str()), ("s-m", "/s/t/m"));
         assert_eq!(m.needs, ["a", "b"]);
         assert!(m.lessons == [Entry::Planned("Fetch, decode".into())]);
         assert_eq!(m.about.summary, "One two.");
@@ -828,71 +900,138 @@ mod tests {
         error(&[("a", "lessons: gone\n")], &[], "no lesson “gone”");
         error(
             &[("a", "")],
-            &[("modules/a/stray.md", "")],
+            &[("s/topics/t/a/stray.md", "")],
             "isn't listed in the module",
         );
         error(
             &[("a", "")],
-            &[("modules/a/module.md", "---\ntitle: T\n---\n")],
+            &[("s/topics/t/a/module.md", "---\nid: a\ntitle: T\n---\n")],
             "has no description",
         );
         error(
             &[("a", "")],
-            &[("modules/b/module.md", "---\ntitle: T\n---\nText")],
-            "isn't listed in any subject",
+            &[("s/topics/t/b/module.md", "---\nid: b\ntitle: T\n---\nText")],
+            "isn't listed in topic.md",
         );
         error(
             &[("a", "")],
-            &[("subjects/s/topics/u.md", topic)],
-            "u.md: isn't listed in subject.md",
+            &[("s/topics/u/topic.md", &topic.replace(": a", ":"))],
+            "u/topic.md: isn't listed in subject.md",
         );
         error(
             &[("a", "")],
-            &[("subjects/s/topics/t.md", &topic.replace(": a", ": a, x"))],
-            "lists “x”, which doesn't exist",
+            &[("s/topics/t/topic.md", &topic.replace(": a", ": a, x"))],
+            "there is no folder “x”",
         );
         error(
             &[("a", "")],
-            &[(
-                "subjects/s/subject.md",
-                "---\ntitle: S\ntopics: t, u\n---\nText",
-            )],
+            &[("s/subject.md", "---\ntitle: S\ntopics: t, u\n---\nText")],
             "no topic “u”",
         );
         error(
             &[("a", "")],
-            &[
-                (
-                    "subjects/z/subject.md",
-                    "---\ntitle: Z\ntopics: t\n---\nText",
-                ),
-                ("subjects/z/topics/t.md", topic),
-            ],
-            "several homes",
+            &[("s/topics/t/topic.md", &topic.replace(": a", ": a, also: x"))],
+            "lists “x”, which doesn't exist",
         );
         error(
             &[("a", "")],
-            &[("subjects/s.md", "")],
-            "doesn't belong here",
+            &[("s/topics/t/topic.md", &topic.replace(": a", ": a, also: a"))],
+            "“a” is in several topics",
         );
+        error(&[("a", "")], &[("s.md", "")], "doesn't belong here");
+    }
+
+    #[test]
+    fn finds_broken_ids_and_paths() {
+        let module = |id: &str| format!("---\nid: {id}\ntitle: T\n---\nText");
+        error(
+            &[("a", "")],
+            &[("s/topics/t/a/module.md", "---\ntitle: T\n---\nText")],
+            "has no id",
+        );
+        error(
+            &[("a", "")],
+            &[("s/topics/t/a/module.md", &module("s-A"))],
+            "the id is “s-A”, but names can only",
+        );
+        error(
+            &[("a", "")],
+            &[("s/topics/t/A b/module.md", &module("b"))],
+            "names can only",
+        );
+        error(
+            &[("a", ""), ("b", "")],
+            &[("s/topics/t/b/module.md", &module("a"))],
+            "s/topics/t/a has the id “a” too",
+        );
+        error(
+            &[("a", "")],
+            &[("s/topics/u/b/module.md", &module("b"))],
+            "there is no topic.md for it",
+        );
+        let subject = "---\ntitle: S\n---\nText";
+        error(
+            &[("a", "")],
+            &[("profile/subject.md", subject)],
+            "uses the path “profile” itself",
+        );
+        let topic = "---\ntitle: T\nmodules:\n---\nText";
+        error(
+            &[("a", "")],
+            &[
+                ("z/subject.md", "---\ntitle: Z\ntopics: courses\n---\nText"),
+                ("z/topics/courses/topic.md", topic),
+            ],
+            "“courses” can't be a topic",
+        );
+    }
+
+    /// Two topics can have folders with the same name, as ids tell them apart.
+    #[test]
+    fn folders_and_ids_are_separate() {
+        let files = [
+            ("s/subject.md", "---\ntitle: S\ntopics: t, u\n---\nText"),
+            (
+                "s/topics/t/topic.md",
+                "---\ntitle: T\nmodules: m\n---\nText",
+            ),
+            (
+                "s/topics/u/topic.md",
+                "---\ntitle: U\nmodules:\n  - m\n---\nText",
+            ),
+            (
+                "s/topics/t/m/module.md",
+                "---\nid: one\ntitle: 1\n---\nText",
+            ),
+            (
+                "s/topics/u/m/module.md",
+                "---\nid: two\ntitle: 2\nneeds: one\n---\nText",
+            ),
+        ];
+        let (catalog, problems) = read(&files);
+        assert!(problems.errors.is_empty(), "{:?}", problems.errors);
+        assert_eq!(catalog.subjects[0].topics[1].modules, ["two"]);
+        assert_eq!(catalog.at("s", "u", "m").unwrap().id, "two");
+        assert_eq!(catalog.module("two").url(), "/s/u/m");
+        assert_eq!(catalog.home(catalog.module("two")).1.title, "U");
     }
 
     #[test]
     fn finds_broken_links() {
         error(
             &[("a", "lessons: one\n")],
-            &[("modules/a/one.md", "[x](lesson:a/two)")],
+            &[("s/topics/t/a/one.md", "[x](lesson:a/two)")],
             "links to “a/two”",
         );
         error(
             &[("a", "lessons: one\n")],
-            &[("modules/a/one.md", "[x](module:b)")],
+            &[("s/topics/t/a/one.md", "[x](module:b)")],
             "links to “b”",
         );
         let topic = "---\ntitle: T\nmodules: a\n---\n[x](module:b)";
         error(
             &[("a", "")],
-            &[("subjects/s/topics/t.md", topic)],
+            &[("s/topics/t/topic.md", topic)],
             "links to “b”",
         );
     }
@@ -924,16 +1063,16 @@ mod tests {
 
     #[test]
     fn plans_add_what_is_needed_in_order() {
-        let module = |needs: &str| format!("---\ntitle: T\n{needs}---\nText");
+        let module = |id: &str, needs: &str| format!("---\nid: {id}\ntitle: T\n{needs}---\nText");
         let files = [
-            ("modules/a/module.md", module("")),
-            ("modules/b/module.md", module("needs: a\n")),
-            ("modules/c/module.md", module("")),
-            ("modules/d/module.md", module("needs: b, c\n")),
-            ("modules/e/module.md", module("needs: a, x\n")),
-            ("modules/x/module.md", module("")),
+            ("s/topics/t/a/module.md", module("a", "")),
+            ("s/topics/t/b/module.md", module("b", "needs: a\n")),
+            ("s/topics/t/c/module.md", module("c", "")),
+            ("s/topics/t/d/module.md", module("d", "needs: b, c\n")),
+            ("s/topics/t/e/module.md", module("e", "needs: a, x\n")),
+            ("s/topics/t/x/module.md", module("x", "")),
             (
-                "subjects/s/courses/k.md",
+                "s/courses/k.md",
                 "---\ntitle: K\nmodules: d\noptional: e\n---\nText".to_owned(),
             ),
         ];
@@ -958,28 +1097,28 @@ mod tests {
 
     #[test]
     fn checks_translations() {
-        let a = "---\ntitle: T\n---\nText";
+        let a = "---\nid: a\ntitle: T\n---\nText";
         let german =
             |head: &str| format!("---\ntitle: D\noriginal: {}\n{head}---\nText", version(a));
         error(
             &[("a", "")],
-            &[("modules/a/module.xx.md", &german(""))],
+            &[("s/topics/t/a/module.xx.md", &german(""))],
             "isn't one of our languages",
         );
         error(
             &[("a", "")],
-            &[("modules/a/one.de.md", &german(""))],
-            "no modules/a/one.md to translate",
+            &[("s/topics/t/a/one.de.md", &german(""))],
+            "no s/topics/t/a/one.md to translate",
         );
         assert!(
-            problems(&[("a", "")], &[("modules/a/module.de.md", &german(""))])
+            problems(&[("a", "")], &[("s/topics/t/a/module.de.md", &german(""))])
                 .warnings
                 .is_empty()
         );
         let old = problems(
             &[("a", "")],
             &[(
-                "modules/a/module.de.md",
+                "s/topics/t/a/module.de.md",
                 "---\ntitle: D\noriginal: 123\n---\nText",
             )],
         );
@@ -994,11 +1133,11 @@ mod tests {
     fn translates_texts_only() {
         let files = [
             (
-                "modules/m/module.md",
-                "---\ntitle: T\nhelps:\n  x: why\nlessons:\n  - one\n  - planned: Two\n---\nText",
+                "s/topics/t/m/module.md",
+                "---\nid: m\ntitle: T\nhelps:\n  x: why\nlessons:\n  - one\n  - planned: Two\n---\nText",
             ),
             (
-                "modules/m/module.de.md",
+                "s/topics/t/m/module.de.md",
                 "---\ntitle: D\nhelps:\n  x: warum\nplanned:\n  - Zwei\n---\nDeutsch",
             ),
         ];
@@ -1017,7 +1156,7 @@ mod tests {
         let bad = [
             files[0],
             (
-                "modules/m/module.de.md",
+                "s/topics/t/m/module.de.md",
                 "---\ntitle: D\nhelps:\n  x: warum\n---\nDeutsch",
             ),
         ];
@@ -1026,8 +1165,8 @@ mod tests {
 
     #[test]
     fn former_ids_still_resolve() {
-        let source = "---\ntitle: T\nformerly: cpu\n---\nText";
-        let (catalog, _) = read(&[("modules/processor/module.md", source)]);
+        let source = "---\nid: processor\ntitle: T\nformerly: cpu\n---\nText";
+        let (catalog, _) = read(&[("s/topics/t/processor/module.md", source)]);
         assert_eq!(catalog.resolve("cpu").unwrap().id, "processor");
     }
 }

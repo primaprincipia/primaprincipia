@@ -3,12 +3,14 @@
 use common::catalog::{Course, Entry, Module, Subject, Text, Topic};
 use leptos::{either::Either, prelude::*};
 use leptos_router::{
-    components::A,
+    NavigateOptions,
+    components::{A, Redirect},
     hooks::{use_navigate, use_params_map},
+    params::ParamsMap,
 };
 
 use crate::{
-    content::{CATALOG, lesson, markdown, written},
+    content::{CATALOG, Lesson, lesson, markdown, written},
     language::{LanguageChoice, t, tf},
     progress::Progress,
 };
@@ -58,7 +60,7 @@ pub fn Bar(
 
 /// The way to a module, by way of the topic it belongs to.
 pub fn crumbs_to(module: &'static Module) -> Vec<Crumb> {
-    let (subject, topic) = CATALOG.home(&module.id);
+    let (subject, topic) = CATALOG.home(module);
     vec![
         (&subject.title, subject.url()),
         (&topic.title, subject.topic_url(topic)),
@@ -98,7 +100,7 @@ fn tally(modules: Vec<&'static str>) -> impl Fn() -> String + Clone {
 }
 
 fn topic_modules(topic: &'static Topic) -> Vec<&'static str> {
-    topic.modules.iter().map(|l| l.id.as_str()).collect()
+    topic.modules.iter().map(String::as_str).collect()
 }
 
 /// "6 courses · 28 modules"
@@ -111,7 +113,7 @@ fn offers(subject: &'static Subject) -> impl IntoView {
         1 => format!("{} · ", t("1 course")),
         n => format!("{} · ", tf("{} courses", &[&n])),
     };
-    let modules = tally(subject.modules().map(|m| m.id.as_str()).collect());
+    let modules = tally(subject.modules().map(String::as_str).collect());
     Either::Right(view! { {courses} {modules} })
 }
 
@@ -181,7 +183,7 @@ pub fn SubjectPage() -> impl IntoView {
                             <p class="state">{tally(topic_modules(t))}</p>
                         </div>
                         <ul>
-                            {t.modules.iter().map(|l| CATALOG.module(&l.id)).map(|m| view! {
+                            {t.modules.iter().map(|id| CATALOG.module(id)).map(|m| view! {
                                 <li><Mark module=m /><A href=m.url()>{m.title.as_str()}</A></li>
                             }).collect_view()}
                         </ul>
@@ -258,8 +260,11 @@ fn courses_of(subject: &Subject) -> Vec<&'static Course> {
 pub fn CoursePage() -> impl IntoView {
     let params = use_params_map();
     let find = move || {
-        let id = params.with(|p| p.get("course"));
-        CATALOG.courses.iter().find(|c| Some(&c.id) == id.as_ref())
+        let (subject, id) = params.with(|p| Some((p.get("subject")?, p.get("course")?)))?;
+        CATALOG
+            .courses
+            .iter()
+            .find(|c| c.id == id && c.subject == subject)
     };
     move || match find() {
         None => Either::Left(view! { <NotFound /> }),
@@ -388,7 +393,7 @@ fn Rows(
         <div class="rows">
             {ids.into_iter().enumerate().map(|(i, id)| {
                 let m = CATALOG.module(id);
-                let home = CATALOG.home(id).0;
+                let home = CATALOG.home(m).0;
                 view! {
                     <A href=m.url() attr:class=if goals.contains(&m.id) { "row goal" } else { "row" }>
                         <Mark module=m number=numbered.then_some(i + 1) />
@@ -405,13 +410,41 @@ fn Rows(
     }
 }
 
+/// The module that a path leads to.
+pub fn module_at(params: &ParamsMap) -> Option<&'static Module> {
+    CATALOG.at(
+        &params.get("subject")?,
+        &params.get("topic")?,
+        &params.get("module")?,
+    )
+}
+
+/// Leads from the id of a module or lesson to its current path, for links that
+/// have to last. Understands former ids.
+#[component]
+pub fn Permalink() -> impl IntoView {
+    let params = use_params_map();
+    let find = move || {
+        let (module, name) = params.with(|p| Some((p.get("module")?, p.get("lesson"))))?;
+        let module = CATALOG.resolve(&module)?;
+        match name {
+            None => Some(module.url()),
+            Some(name) => lesson(&module.id, &name).map(Lesson::url),
+        }
+    };
+    move || match find() {
+        None => Either::Left(view! { <NotFound /> }),
+        // Replaces the permalink, so that going back doesn't lead here again.
+        Some(path) => Either::Right(view! {
+            <Redirect path=path options=NavigateOptions { replace: true, ..Default::default() } />
+        }),
+    }
+}
+
 #[component]
 pub fn ModulePage() -> impl IntoView {
     let params = use_params_map();
-    move || match params
-        .with(|p| p.get("module"))
-        .and_then(|id| CATALOG.resolve(&id))
-    {
+    move || match params.with(module_at) {
         None => Either::Left(view! { <NotFound /> }),
         Some(module) => Either::Right(view! { <ModuleView module=module /> }),
     }

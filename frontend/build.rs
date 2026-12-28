@@ -7,7 +7,10 @@ use common::catalog;
 fn collect(dir: &Path, root: &Path, out: &mut Vec<(String, String)>) {
     for path in fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()) {
         if path.is_dir() {
-            collect(&path, root, out);
+            // Downloads may be Markdown too, but aren't lessons.
+            if !path.ends_with("files") {
+                collect(&path, root, out);
+            }
         } else if path.extension().is_some_and(|e| e == "md") {
             let name = path
                 .strip_prefix(root)
@@ -42,10 +45,14 @@ fn main() {
     }
     for (path, text) in &borrowed {
         for link in text.split("](file:").skip(1) {
-            let file = link.split(')').next().unwrap();
-            if !root.join("files").join(file).is_file() {
+            let link = link.split(')').next().unwrap();
+            let exists = link.split_once('/').is_some_and(|(id, file)| {
+                let module = catalog.modules.iter().find(|m| m.id == id);
+                module.is_some_and(|m| root.join(m.dir()).join("files").join(file).is_file())
+            });
+            if !exists {
                 problems.errors.push(format!(
-                    "{path}: links to “{file}”, which isn't in content/files"
+                    "{path}: links to the file “{link}”, which doesn't exist"
                 ));
             }
         }

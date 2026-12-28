@@ -8,10 +8,10 @@ Three modules with lessons, and placeholders for others. Needs
     just setup   # once, installs Python packages and browsers for the checks
     just check   # everything that CI runs, `just check firefox` for one browser
 
-- `content/modules/<id>/`: one folder per module, with a `module.md` and its
-  lessons.
-- `content/files/<module>/`: files that lessons offer for download.
-- `content/subjects/<id>/`: a subject, with its topics and its courses.
+- `content/<subject>/`: a subject, with a `subject.md`, its `courses/` and its
+  `topics/`.
+- `content/<subject>/topics/<topic>/<module>/`: a module, with a `module.md`,
+  its lessons, and `files/` that they offer for download.
 - `content/**/*.de.md`: translations, next to their originals.
 - `content/interface.de.txt`: translations of all texts in the Rust code.
 - `checks/`: opens the built site in real browsers, and runs the code from the
@@ -19,7 +19,8 @@ Three modules with lessons, and placeholders for others. Needs
   figures need their own checks.
 - `common/`: what the site, its build script and later the server share.
   `catalog.rs` reads and checks the content. The rules are described at the top.
-- `frontend/`: the site. `build.rs` checks the content and embeds it. In `src/`:
+- `frontend/`: the site. `build.rs` checks the content and embeds it, and
+  `downloads.sh` copies the files that lessons offer. In `src/`:
   - `language.rs`: chooses the language. Use `t("…")` for texts in the code.
   - `content.rs`: reads lessons. The syntax for figures and quizzes is described
     at the top.
@@ -52,9 +53,11 @@ What we agreed on, and why. These can change, but not by accident.
 
 - Subject → topic → module → lesson. A module is about a chapter, a lesson is
   one sitting.
-- Modules live in one flat folder, because subjects share them. Subjects and
-  topics are only for browsing, so they can be rearranged without breaking
-  links.
+- Each module has a home in one topic, and others can list it too.
+- A module has a stable `id:`, such as `cs-shell`: a short subject and a name.
+  The topic is left out, because modules can move between topics. Dependencies,
+  courses, links and saved progress use the id, so folders and paths can change
+  without breaking them.
 - Dependencies are between modules, not lessons. `needs` is for what a module
   uses without explaining, `helps` for what only deepens the understanding.
   Nothing is locked: readers can skip what they know.
@@ -102,9 +105,12 @@ out the structure.
   one needs no Rust unless it needs a new kind of figure.
 - Progress is stored in the browser for now, and only `progress.rs` knows about
   that. Later there will be accounts, with progress stored on a server.
-- URLs: `/subject/<id>`, `/subject/<id>/topic/<id>`, `/course/<id>`,
-  `/module/<id>` and `/module/<id>/lesson/<id>`. `/login` and `/profile` are
-  meant for accounts.
+- URLs follow the folders: `/<subject>`, `/<subject>/<topic>`,
+  `/<subject>/<topic>/<module>`, `/<subject>/<topic>/<module>/<lesson>` and
+  `/<subject>/courses/<course>`. `/login`, `/profile` and `/settings` are meant
+  for accounts.
+- `/module/<id>` and `/module/<id>/<lesson>` lead to the current path. Use them
+  for links that have to last, such as in emails.
 
 ### Styles
 

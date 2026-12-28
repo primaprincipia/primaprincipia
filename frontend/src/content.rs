@@ -9,8 +9,9 @@
 //!   options (`- [ ]` and one `- [x]`), a `hint:` for wrong answers, a `why:`
 //!   for right ones, and the heading to go back to in `see:`.
 //!
-//! Links look like `[text](lesson:module/lesson)` or `[text](module:id)`, and
-//! `[text](file:module/name)` for downloads from `content/files`.
+//! Links use the ids of modules: `[text](lesson:cs-shell/pipes)`,
+//! `[text](module:cs-shell)`, and `[text](file:cs-shell/server.log)` for a
+//! download from the `files` folder of that module.
 //!
 //! A translation, such as `pipes.de.md`, has the same figures, passages and
 //! questions in the same order. Anything it leaves out is taken from the
@@ -35,32 +36,29 @@ pub static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
 });
 
 pub static LESSONS: LazyLock<Vec<Lesson>> = LazyLock::new(|| {
-    FILES
-        .iter()
-        .filter_map(|(path, source)| {
-            let (module, id) = path
-                .strip_prefix("modules/")?
-                .strip_suffix(".md")?
-                .split_once('/')?;
-            // Skip descriptions of modules, and translations.
-            (id != "module" && !id.contains('.'))
-                .then(|| translated(module, id, source, LANGUAGE.code))
+    let written = |m: &'static Module| {
+        m.lessons.iter().filter_map(move |l| match l {
+            Entry::Written(id) => Some(translated(m, id, LANGUAGE.code)),
+            Entry::Planned(_) => None,
         })
-        .collect()
+    };
+    CATALOG.modules.iter().flat_map(written).collect()
 });
 
-fn translated(
-    module: &'static str,
-    id: &'static str,
-    source: &str,
-    language: &'static str,
-) -> Lesson {
-    let original = parse(module, id, source, None);
-    let path = format!("modules/{module}/{id}.{language}.md");
-    match FILES.iter().find(|(p, _)| *p == path) {
-        Some((_, source)) => Lesson {
+fn translated(module: &'static Module, id: &'static str, language: &'static str) -> Lesson {
+    let file = |name: String| {
+        let path = format!("{}/{name}.md", module.dir());
+        FILES
+            .iter()
+            .find(|(p, _)| *p == path)
+            .map(|(_, text)| *text)
+    };
+    let source = file(id.to_owned()).expect("checked by the build");
+    let original = parse(&module.id, id, source, None);
+    match file(format!("{id}.{language}")) {
+        Some(source) => Lesson {
             language,
-            ..parse(module, id, source, Some(&original))
+            ..parse(&module.id, id, source, Some(&original))
         },
         None => original,
     }
@@ -79,6 +77,7 @@ pub fn written(module: &Module) -> impl Iterator<Item = &'static Lesson> {
 }
 
 pub struct Lesson {
+    /// Id of its module.
     pub module: &'static str,
     pub id: &'static str,
     /// The original if there is no translation.
@@ -166,20 +165,29 @@ pub struct State {
 }
 
 fn lesson_url(module: &str, lesson: &str) -> String {
-    format!("/module/{module}/lesson/{lesson}")
+    format!("{}/{lesson}", CATALOG.module(module).url())
+}
+
+/// Replace each `](kind:target)` with a link to `url(target)`.
+fn link(text: &str, kind: &str, url: impl Fn(&str) -> String) -> String {
+    let start = format!("]({kind}:");
+    let mut parts = text.split(&start);
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let (target, rest) = part.split_once(')').expect("closed link");
+        out.push_str(&format!("]({}){rest}", url(target)));
+    }
+    out
 }
 
 /// Point `lesson:`, `module:` and `file:` links to the right place.
 fn links(text: &str) -> String {
-    let mut parts = text.split("](lesson:");
-    let mut out = parts.next().unwrap_or_default().to_owned();
-    for part in parts {
-        let (link, rest) = part.split_once(')').expect("closed link");
-        let (module, lesson) = link.split_once('/').expect("module/lesson");
-        out.push_str(&format!("]({}){rest}", lesson_url(module, lesson)));
-    }
-    out.replace("](module:", "](/module/")
-        .replace("](file:", "](/files/")
+    let text = link(text, "lesson", |target| {
+        let (module, lesson) = target.split_once('/').expect("module/lesson");
+        lesson_url(module, lesson)
+    });
+    let text = link(&text, "module", |id| CATALOG.module(id).url());
+    link(&text, "file", |file| format!("/files/{file}"))
 }
 
 pub fn markdown(text: &str) -> String {
@@ -454,9 +462,7 @@ mod tests {
     fn translations_match_their_originals() {
         for original in LESSONS.iter() {
             for language in catalog::TRANSLATIONS {
-                let path = format!("modules/{}/{}.md", original.module, original.id);
-                let source = FILES.iter().find(|(p, _)| *p == path).unwrap().1;
-                let new = translated(original.module, original.id, source, language);
+                let new = translated(CATALOG.module(original.module), original.id, language);
                 let key = format!("{} ({language})", original.key());
                 let ids = |l: &Lesson| l.figures.iter().map(|f| f.id.clone()).collect::<Vec<_>>();
                 assert_eq!(ids(original), ids(&new), "{key}");
@@ -499,8 +505,10 @@ mod tests {
     #[test]
     fn links_point_to_pages() {
         assert_eq!(
-            links("a [b](lesson:c/d) [e](module:f) [g](https://h)"),
-            "a [b](/module/c/lesson/d) [e](/module/f) [g](https://h)"
+            links(
+                "a [b](lesson:cs-shell/pipes) [c](module:math-logic) [d](file:cs-shell/e) [f](https://g)"
+            ),
+            "a [b](/computer-science/programming/shell/pipes) [c](/mathematics/logic/logic) [d](/files/cs-shell/e) [f](https://g)"
         );
     }
 

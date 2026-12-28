@@ -11,7 +11,7 @@ use crate::{
     content::{CATALOG, Lesson, Passage, State, lesson as find_lesson, written},
     figures::{FigureView, Markers},
     language::{LANGUAGE, t, tf},
-    pages::{Bar, NotFound, crumbs_to},
+    pages::{Bar, NotFound, crumbs_to, module_at},
     progress::Progress,
     quiz::Quiz,
 };
@@ -23,10 +23,10 @@ pub struct Beside(pub RwSignal<bool>);
 #[component]
 pub fn LessonPage() -> impl IntoView {
     let params = use_params_map();
-    let id = Memo::new(move |_| params.with(|p| Some((p.get("module")?, p.get("lesson")?))));
+    let id = Memo::new(move |_| params.with(|p| Some((&*module_at(p)?.id, p.get("lesson")?))));
     let find = move || {
         let (module, lesson) = id.get()?;
-        find_lesson(&CATALOG.resolve(&module)?.id, &lesson)
+        find_lesson(module, &lesson)
     };
     move || match find() {
         Some(lesson) => view! { <LessonView lesson=lesson /> }.into_any(),

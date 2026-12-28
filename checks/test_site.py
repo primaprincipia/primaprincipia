@@ -5,7 +5,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from reader import heading, lesson_path, row, too_wide
+from reader import heading, lesson_path, module_path, row, too_wide
 
 START = re.compile("^Understanding")
 
@@ -34,20 +34,20 @@ def path(page):
 def test_browsing(home):
     assert too_wide(home) <= 0
     follow(home, "Mathematics")
-    assert path(home) == "/subject/mathematics"
+    assert path(home) == "/mathematics"
     expect(home).to_have_title(re.compile("Mathematics"))
     home.go_back()
     heading(home, START)
 
     follow(home, "Computer Science")
     follow(home, "Data representation")
-    assert path(home) == "/subject/computer-science/topic/data-representation"
+    assert path(home) == "/computer-science/data-representation"
     # Only modules of another subject say which one.
     expect(row(home, "Boolean algebra")).to_contain_text("Mathematics")
     expect(row(home, "Numbers and text")).not_to_contain_text("Computer Science")
 
     follow(home, "Boolean algebra")
-    assert path(home) == "/module/boolean-algebra"
+    assert path(home) == "/mathematics/logic/boolean-algebra"
     crumbs = home.locator(".crumbs")
     expect(crumbs).to_have_text("MathematicsLogicBoolean algebra")
     home.locator(".node").filter(has_text="Logic gates").dispatch_event("click")
@@ -58,7 +58,7 @@ def test_browsing(home):
 
 def test_course(home):
     follow(home, "How computers work")
-    assert path(home) == "/course/how-computers-work"
+    assert path(home) == "/computer-science/courses/how-computers-work"
     names = home.locator(".row b").all_text_contents()
     order = [names.index(n) for n in ("Pointers", "Virtual memory", "Caches")]
     assert order == sorted(order)
@@ -91,17 +91,36 @@ def test_finishing_a_course(home):
 
 
 def test_link_between_lessons(visit):
-    page = visit(lesson_path("virtual-memory/tlb"))
+    page = visit(lesson_path("cs-virtual-memory/tlb"))
     page.evaluate("window.kept = true")
     page.get_by_role("link", name="Page tables with several levels").first.click()
     heading(page, "Page tables in practice")
     assert page.evaluate("window.kept"), "the app was reloaded"
 
 
+@pytest.mark.parametrize(
+    "link, to",
+    [
+        ("/module/cs-shell", module_path("cs-shell")),
+        ("/module/cs-shell/pipes", lesson_path("cs-shell/pipes")),
+        # Former ids keep working.
+        ("/module/shell/pipes", lesson_path("cs-shell/pipes")),
+    ],
+)
+def test_permalink(visit, link, to):
+    page = visit("/")
+    page.goto(link)
+    page.wait_for_url(f"**{to}")
+    expect(page.locator("h1")).to_be_visible()
+    # Going back must not lead to the permalink again.
+    page.go_back()
+    heading(page, START)
+
+
 def test_download(visit):
-    page = visit(lesson_path("shell/first-script"))
+    page = visit(lesson_path("cs-shell/first-script"))
     link = page.locator("article a[download]").first
-    assert link.get_attribute("href") == "/files/shell/server.log"
+    assert link.get_attribute("href") == "/files/cs-shell/server.log"
     with page.expect_download() as download:
         link.click()
     assert len(download.value.path().read_text().splitlines()) == 400
@@ -112,11 +131,13 @@ def test_download(visit):
     "missing",
     [
         "/nope",
-        "/subject/nope",
-        "/subject/mathematics/topic/nope",
-        "/course/nope",
+        "/mathematics/nope",
+        "/mathematics/courses/how-computers-work",
+        "/mathematics/logic/nope",
+        "/computer-science/operating-systems/virtual-memory/nope",
+        "/computer-science/operating-systems/virtual-memory/tlb/nope",
         "/module/nope",
-        "/module/virtual-memory/lesson/nope",
+        "/module/cs-virtual-memory/nope",
     ],
 )
 def test_missing_page(visit, missing):
@@ -128,10 +149,10 @@ def test_missing_page(visit, missing):
     "page",
     [
         "/",
-        "/subject/computer-science",
-        "/subject/computer-science/topic/programming",
-        "/course/how-computers-work",
-        "/module/virtual-memory",
+        "/computer-science",
+        "/computer-science/programming",
+        "/computer-science/courses/how-computers-work",
+        "/computer-science/operating-systems/virtual-memory",
     ],
 )
 def test_phone(visit, page, language):

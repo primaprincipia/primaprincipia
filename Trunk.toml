@@ -4,3 +4,9 @@ dist = "dist"
 
 [watch]
 watch = ["common", "content", "frontend"]
+
+# Downloads are kept with their module, so there is no single folder to copy.
+[[hooks]]
+stage = "build"
+command = "sh"
+command_arguments = ["frontend/downloads.sh"]

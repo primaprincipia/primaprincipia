@@ -3,11 +3,11 @@
 import pytest
 
 from content import lessons
-from reader import ACTIVE, passages, scroll_to, too_wide
+from reader import ACTIVE, lesson_path, passages, scroll_to, too_wide
 
 LESSONS = [
-    pytest.param(f"/module/{module}/lesson/{name}", language, id=f"{name}-{language}")
-    for module, name, language in lessons()
+    pytest.param(lesson_path(lesson), language, id=f"{lesson}-{language}")
+    for lesson, language in lessons()
 ]
 every_lesson = pytest.mark.parametrize("path, language", LESSONS)
 
