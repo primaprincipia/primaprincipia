@@ -101,6 +101,19 @@ fn topic_modules(topic: &'static Topic) -> Vec<&'static str> {
     topic.modules.iter().map(|l| l.id.as_str()).collect()
 }
 
+/// "6 courses · 28 modules"
+fn offers(subject: &'static Subject) -> impl IntoView {
+    if subject.topics.is_empty() {
+        return Either::Left(t("Planned"));
+    }
+    let courses = match subject.courses.len() {
+        1 => t("1 course").to_owned(),
+        n => tf("{} courses", &[&n]),
+    };
+    let modules = tally(subject.modules().map(|m| m.id.as_str()).collect());
+    Either::Right(view! { {courses} " · " {modules} })
+}
+
 #[component]
 pub fn Landing() -> impl IntoView {
     let featured = CATALOG
@@ -121,13 +134,7 @@ pub fn Landing() -> impl IntoView {
                     <A href=s.url()>
                         <h3>{s.title.as_str()}</h3>
                         <p>{s.about.summary.as_str()}</p>
-                        <p class="state">
-                            {match s.courses.len() {
-                                1 => t("1 course").to_owned(),
-                                n => tf("{} courses", &[&n]),
-                            }}
-                            " · " {tally(s.modules().map(|l| l.id.as_str()).collect())}
-                        </p>
+                        <p class="state">{offers(s)}</p>
                     </A>
                 }).collect_view()}
             </div>
@@ -159,6 +166,7 @@ pub fn SubjectPage() -> impl IntoView {
             <Bar crumbs=vec![(&subject.title, subject.url())] />
             <main class="sheet">
                 <div class="intro"><h1>{subject.title.as_str()}</h1> <Description text=&subject.about /></div>
+                {subject.topics.is_empty().then(|| view! { <p class="state">{t("Planned")}</p> })}
                 {(!subject.courses.is_empty()).then(|| view! {
                     <h2>{t("Courses")}</h2>
                     <Courses courses=courses_of(subject) />
