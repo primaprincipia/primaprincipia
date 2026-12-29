@@ -54,7 +54,7 @@ Three modules with lessons, and placeholders for others. Needs
   - `pages.rs`: loads pages and shows them: landing page, subjects, topics,
     courses and modules.
   - `progress.rs`: finished lessons, which belong to the account.
-  - `plan.rs`: the reader's plan, and the button that adds something to it.
+  - `plan.rs`: the reader's plan, and the page to enroll in something.
 - `frontend/css/`: the styles, see below. `main.css` lists the files.
 - `frontend/assets/`: fonts, icons, and the logo in the header, which CSS
   colours.
@@ -159,12 +159,15 @@ out the structure.
 - Lessons can be read without JavaScript, with the figures within the text.
 - Progress is stored in the account, and nowhere else. Without one, lessons and
   quizzes work the same, but nothing is marked as done.
-- A module has one state: done, known, active, enrolled or none. If several apply,
-  the first one counts. Readers can only choose modules that are none of them.
-  Active is still to come.
-- Enrolling in a course or a module puts it into the reader's plan. A dialog
-  offers what it needs, which is ticked, and what helps, which isn't.
-  `/en/profile/plan` lists every module, the same for everyone, and the browser
+- A module has one state: done, skipped, active, enrolled or none. If several
+  apply, the first one counts. Active is still to come.
+- Skipped is never shown as done, but isn't in the way either: it isn't suggested
+  as next, and nothing waits for it. There is no "I know this", because nobody
+  could check it. Whoever knows something can answer the quizzes.
+- Enrolling in a course or a module puts it into the reader's plan. A page shows
+  all modules in the order in which to learn them, where required ones can be
+  skipped and optional ones added. Nothing is saved before the reader confirms.
+- `/en/profile/plan` lists every module, the same for everyone, and the browser
   only shows those in the plan.
 - URLs follow the folders: `/en/<subject>`, `/en/<subject>/<topic>`,
   `/en/<subject>/<topic>/<module>`,

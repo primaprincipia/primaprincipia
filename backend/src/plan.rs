@@ -1,12 +1,13 @@
 //! What readers have enrolled in, as part of their account.
 //!
 //! `PUT` and `DELETE` on `/api/plan/course/<id>` and `/api/plan/module/<id>` add
-//! something to the plan or remove it, and return the plan afterwards.
+//! something to the plan or remove it, and return the account afterwards.
 //! `/api/account` returns it too.
 //!
-//! `PUT` comes with a list of modules to add as well: those that are needed, and
-//! others that help, as far as the reader wants them. When something is removed,
-//! so is what was only there because of it, but never what the reader picked.
+//! `PUT` comes with a [`Selection`]: which modules to add as well, and which to
+//! skip. Skipped ones are part of the plan too, so that they are back when the
+//! reader changes their mind. When something is removed, so is what was only
+//! there because of it, but never what the reader picked.
 
 use std::collections::BTreeSet;
 
@@ -19,11 +20,15 @@ use axum::{
 };
 use axum_extra::extract::cookie::CookieJar;
 use common::catalog::{Catalog, Course, Module};
-use frontend::{assemble::catalog, plan::Plan};
+use frontend::{
+    account::Me,
+    assemble::catalog,
+    plan::{Plan, Selection},
+};
 use libsql::{Connection, TransactionBehavior, params};
 
 use crate::{
-    database,
+    accounts, database,
     login::{self, Logins},
     progress,
     site::in_original,
@@ -41,7 +46,7 @@ async fn add_course(
     State(logins): State<Logins>,
     Path(id): Path<String>,
     jar: CookieJar,
-    Json(chosen): Json<Vec<String>>,
+    Json(selection): Json<Selection>,
 ) -> Response {
     let Some(course) = original().courses.get(&id) else {
         return StatusCode::NOT_FOUND.into_response();
@@ -50,8 +55,15 @@ async fn add_course(
         let Some((connection, user)) = logins.reader(&jar).await? else {
             return Ok(None);
         };
-        add(&connection, user, original(), Item::Course(course), &chosen).await?;
-        Ok(Some(all(&connection, user).await?))
+        add(
+            &connection,
+            user,
+            original(),
+            Item::Course(course),
+            &selection,
+        )
+        .await?;
+        Ok(accounts::me(&connection, user).await?)
     };
     answer(change.await)
 }
@@ -60,7 +72,7 @@ async fn add_module(
     State(logins): State<Logins>,
     Path(id): Path<String>,
     jar: CookieJar,
-    Json(chosen): Json<Vec<String>>,
+    Json(selection): Json<Selection>,
 ) -> Response {
     let Some(module) = original().resolve(&id) else {
         return StatusCode::NOT_FOUND.into_response();
@@ -69,8 +81,15 @@ async fn add_module(
         let Some((connection, user)) = logins.reader(&jar).await? else {
             return Ok(None);
         };
-        add(&connection, user, original(), Item::Module(module), &chosen).await?;
-        Ok(Some(all(&connection, user).await?))
+        add(
+            &connection,
+            user,
+            original(),
+            Item::Module(module),
+            &selection,
+        )
+        .await?;
+        Ok(accounts::me(&connection, user).await?)
     };
     answer(change.await)
 }
@@ -86,7 +105,7 @@ async fn remove_course(
             return Ok(None);
         };
         remove(&connection, user, original(), Removed::Course(&id)).await?;
-        Ok(Some(all(&connection, user).await?))
+        Ok(accounts::me(&connection, user).await?)
     };
     answer(change.await)
 }
@@ -104,14 +123,14 @@ async fn remove_module(
             return Ok(None);
         };
         remove(&connection, user, original(), Removed::Module(module)).await?;
-        Ok(Some(all(&connection, user).await?))
+        Ok(accounts::me(&connection, user).await?)
     };
     answer(change.await)
 }
 
-fn answer(plan: Result<Option<Plan>, login::Error>) -> Response {
-    match plan {
-        Ok(Some(plan)) => Json(plan).into_response(),
+fn answer(me: Result<Option<Me>, login::Error>) -> Response {
+    match me {
+        Ok(Some(me)) => Json(me).into_response(),
         Ok(None) => StatusCode::UNAUTHORIZED.into_response(),
         Err(error) => {
             tracing::error!("can't change a plan: {error}");
@@ -136,22 +155,27 @@ enum Item<'a> {
     Module(&'a Module),
 }
 
-/// Adds it together with the modules that the reader chose to go with it. Those
-/// that they are done with are left out.
+/// Adds it together with the modules that the reader selected. Those that they
+/// are done with are left out.
 async fn add(
     connection: &Connection,
     user: i64,
     catalog: &Catalog,
     item: Item<'_>,
-    chosen: &[String],
+    selection: &Selection,
 ) -> Result<(), database::Error> {
     let done = progress::all(connection, user).await?;
-    let mut chosen: BTreeSet<_> = chosen
-        .iter()
-        .filter_map(|id| catalog.resolve(id))
-        .filter(|m| !m.is_done(&done))
-        .map(|m| m.id.as_str())
-        .collect();
+    let find = |ids: &[String]| -> BTreeSet<&str> {
+        let modules = ids.iter().filter_map(|id| catalog.resolve(id));
+        let open = modules.filter(|m| !m.is_done(&done));
+        open.map(|m| m.id.as_str()).collect()
+    };
+    let (mut chosen, mut skipped) = (find(&selection.modules), find(&selection.skip));
+    if let Item::Module(module) = item {
+        chosen.insert(&module.id);
+    }
+    skipped.retain(|id| !chosen.contains(id));
+
     // Everything besides that was picked for its own sake, such as something
     // that only helps.
     let mut needed: BTreeSet<_> = chosen
@@ -159,17 +183,19 @@ async fn add(
         .flat_map(|id| catalog.foundations(id))
         .collect();
     match item {
-        Item::Course(course) => {
-            needed.extend(course.required());
-        }
+        Item::Course(course) => needed.extend(course.required()),
         Item::Module(module) => {
-            needed.extend(catalog.foundations(&module.id));
             needed.remove(module.id.as_str());
-            chosen.insert(&module.id);
         }
     }
-    let (needed, picked): (Vec<&str>, Vec<&str>) =
+    let unskip = chosen.iter().flat_map(|id| {
+        let module = catalog.module(id);
+        module.formerly.iter().chain([&module.id])
+    });
+    let unskip = list(unskip.map(String::as_str));
+    let (mut needed, picked): (Vec<&str>, Vec<&str>) =
         chosen.into_iter().partition(|id| needed.contains(id));
+    needed.extend(&skipped);
 
     let transaction = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
@@ -183,6 +209,20 @@ async fn add(
             )
             .await?;
     }
+    transaction
+        .execute(
+            "DELETE FROM known_module WHERE user = ?1
+            AND module IN (SELECT value FROM json_each(?2))",
+            params![user, unskip],
+        )
+        .await?;
+    transaction
+        .execute(
+            "INSERT INTO known_module (user, module)
+            SELECT ?1, value FROM json_each(?2) WHERE true ON CONFLICT DO NOTHING",
+            params![user, list(skipped)],
+        )
+        .await?;
     for (ids, explicit) in [(needed, 0), (picked, 1)] {
         transaction
             .execute(
@@ -338,8 +378,12 @@ mod tests {
         ids.into_iter().map(|(id, _)| id).collect()
     }
 
-    fn ids(ids: &[&str]) -> Vec<String> {
-        ids.iter().map(|id| (*id).to_owned()).collect()
+    fn select(modules: &[&str], skip: &[&str]) -> Selection {
+        let ids = |ids: &[&str]| ids.iter().map(|id| (*id).to_owned()).collect();
+        Selection {
+            modules: ids(modules),
+            skip: ids(skip),
+        }
     }
 
     #[tokio::test]
@@ -349,12 +393,12 @@ mod tests {
         let k = Item::Course(&catalog.courses["k"]);
         let module = |id| Item::Module(catalog.module(id));
         let gone = |id| Removed::Module(catalog.module(id));
-        let abc = ids(&["a", "b", "c"]);
+        let abc = select(&["a", "b", "c"], &[]);
         for user in [1, 2] {
             add(&db, user, &catalog, k, &abc).await.unwrap();
             assert_eq!(modules(&db, user).await, "abc");
         }
-        let ab = ids(&["a", "b"]);
+        let ab = select(&["a", "b"], &[]);
         add(&db, 1, &catalog, module("d"), &ab).await.unwrap();
         assert_eq!(modules(&db, 1).await, "abcd");
 
@@ -364,7 +408,9 @@ mod tests {
             .unwrap();
         assert_eq!(modules(&db, 1).await, "abd");
         // Picked by the reader, so it stays.
-        add(&db, 1, &catalog, module("a"), &[]).await.unwrap();
+        add(&db, 1, &catalog, module("a"), &Selection::default())
+            .await
+            .unwrap();
         remove(&db, 1, &catalog, gone("d")).await.unwrap();
         assert_eq!(modules(&db, 1).await, "a");
         remove(&db, 1, &catalog, gone("a")).await.unwrap();
@@ -380,19 +426,38 @@ mod tests {
     async fn readers_choose_what_is_added() {
         let folder = TempDir::new().unwrap();
         let (db, catalog) = (open(&folder).await, example());
-        let sql = "INSERT INTO known_module (user, module) VALUES (1, 'a')";
-        db.execute(sql, ()).await.unwrap();
         let c = Item::Module(catalog.module("c"));
-        // One that they know, one that is needed, one that isn't, and nonsense.
-        let chosen = ids(&["a", "b", "e", "x"]);
+        // One that is needed, one that isn't, and nonsense.
+        let chosen = select(&["b", "e", "x"], &[]);
         add(&db, 1, &catalog, c, &chosen).await.unwrap();
         assert_eq!(modules(&db, 1).await, "bce");
         let gone = Removed::Module(catalog.module("c"));
         remove(&db, 1, &catalog, gone).await.unwrap();
         assert_eq!(modules(&db, 1).await, "e");
 
-        add(&db, 2, &catalog, c, &[]).await.unwrap();
+        let nothing = Selection::default();
+        add(&db, 2, &catalog, c, &nothing).await.unwrap();
         assert_eq!(modules(&db, 2).await, "c");
+    }
+
+    #[tokio::test]
+    async fn skipping_can_be_undone() {
+        let folder = TempDir::new().unwrap();
+        let (db, catalog) = (open(&folder).await, example());
+        let skipped = async || Vec::from_iter(progress::all(&db, 1).await.unwrap()).concat();
+        // With the former id of `a`, which only the example knows.
+        let sql = "INSERT INTO known_module (user, module) VALUES (1, 'old')";
+        db.execute(sql, ()).await.unwrap();
+        let k = Item::Course(&catalog.courses["k"]);
+        let selection = select(&["a", "c"], &["b"]);
+        add(&db, 1, &catalog, k, &selection).await.unwrap();
+        assert_eq!(modules(&db, 1).await, "abc");
+        assert_eq!(skipped().await, "b");
+        // Whoever enrolls in it doesn't skip it any more.
+        let b = Item::Module(catalog.module("b"));
+        let both = select(&[], &["b"]);
+        add(&db, 1, &catalog, b, &both).await.unwrap();
+        assert_eq!(skipped().await, "");
     }
 
     #[tokio::test]

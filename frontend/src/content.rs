@@ -114,6 +114,7 @@ pub enum Body {
     Module(Module),
     Lesson(LessonPage),
     Plan(PlanPage),
+    Enroll(EnrollPage),
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -150,15 +151,27 @@ pub struct ModuleRow {
     pub optional: Option<String>,
 }
 
+/// The page to enroll in a course or a module.
+#[derive(Serialize, Deserialize)]
+pub struct EnrollPage {
+    /// Id of the course, or none for the last module of the list.
+    pub course: Option<String>,
+    pub title: String,
+    /// In the order in which to learn them.
+    pub modules: Vec<Choice>,
+}
+
 /// A module that can be added to the plan together with something else.
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 pub struct Choice {
     pub module: ModuleLink,
+    pub summary: String,
+    /// How long all written lessons take.
+    pub minutes: u32,
     /// Ids of what it needs itself.
     pub needs: Vec<String>,
-    /// What it helps with, if it isn't needed.
+    pub optional: bool,
     pub why: Option<String>,
-    pub needed: bool,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -210,7 +223,8 @@ pub struct Topic {
 /// Everything that can be in a plan. The browser picks what the reader has.
 #[derive(Serialize, Deserialize)]
 pub struct PlanPage {
-    pub courses: Vec<CourseRow>,
+    /// With the ids of all modules, in the order in which to learn them.
+    pub courses: Vec<(CourseRow, Vec<String>)>,
     /// Each after those that it needs.
     pub modules: Vec<ModuleRow>,
 }
@@ -221,7 +235,6 @@ pub struct Course {
     pub about: String,
     /// In the order in which to learn them.
     pub modules: Vec<ModuleRow>,
-    pub choices: Vec<Choice>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -235,8 +248,8 @@ pub struct Module {
     pub leads_to: Vec<ModuleLink>,
     /// Those that need it.
     pub courses: Vec<Link>,
-    /// What to offer when someone adds it to their plan.
-    pub choices: Vec<Choice>,
+    /// Everything that it needs or that helps, directly or not.
+    pub preparation: Vec<Outline>,
 }
 
 #[derive(Serialize, Deserialize)]

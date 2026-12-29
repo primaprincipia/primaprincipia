@@ -1,135 +1,177 @@
 """Enrolling in courses and modules, which puts them into the reader's plan."""
 
+import re
+
 from playwright.sync_api import expect
 
-from reader import go, heading, log_in, module_path, row, too_wide
+from reader import agree, go, heading, log_in, module_path, row, too_wide
 
 COURSE = "/en/computer-science/courses/learn-to-code"
+ENROLL = "/en/profile/enroll/course/learn-to-code"
+PLAN = "/en/profile/plan"
 
 
-def dialog(page):
-    """Opens the dialog that asks what else to add."""
-    page.get_by_role("button", name="Enroll", exact=True).click()
-    expect(page.get_by_role("dialog")).to_be_visible()
-    return page.get_by_role("dialog")
+def choice(page, title):
+    """A module on the page to enroll."""
+    return page.locator(".enrolling li").filter(
+        has=page.locator("h2").get_by_text(title, exact=True)
+    )
 
 
-def add(page):
-    dialog(page).get_by_role("button", name="Enroll", exact=True).click()
-    expect(page.get_by_role("dialog")).to_be_hidden()
-    expect(page.get_by_role("button", name="Unenroll")).to_be_visible()
+def enroll(page):
+    """Confirms, which leads to the plan."""
+    page.get_by_role("button", name=re.compile("^Enroll in this")).click()
+    heading(page, "Your plan")
 
 
-def remove(page):
-    page.get_by_role("button", name="Unenroll").click()
-    expect(page.get_by_role("button", name="Enroll", exact=True)).to_be_visible()
+def planned(page, title="Modules"):
+    """Titles of the modules below a heading of the plan."""
+    rows = page.locator(f"h2:text-is('{title}') + .rows")
+    return rows.locator(".row b")
 
 
-def test_plan_needs_an_account(visit):
-    page = visit("/en/profile/plan")
+def test_enrolling_needs_an_account(visit):
+    page = visit(PLAN)
     heading(page, "Your plan")
     page.locator("main").get_by_role("link", name="Log in").wait_for()
     expect(page.locator(".bar .plan")).to_have_count(0)
+
+    # Everyone can see what a course consists of.
     go(page, COURSE)
-    expect(page.locator(".bar .account")).to_have_text("Log in")
-    expect(page.get_by_role("button", name="plan")).to_have_count(0)
+    page.get_by_role("link", name="Enroll").click()
+    heading(page, "Enroll in “Learn to code”")
+    expect(page.locator(".enrolling li")).to_have_count(5)
+    expect(page.locator(".enrolling li button")).to_have_count(0)
+    page.locator("main").get_by_role("link", name="Log in").click()
+    page.get_by_role("link", name="Continue with GitHub").click()
+    agree(page, "Ada Begins")
+    heading(page, "Enroll in “Learn to code”")
+    enroll(page)
 
 
 def test_enroll_in_a_course(visit):
     page = visit(COURSE)
     log_in(page, "Ada Plans")
-    required = page.locator(".rows .row").filter(has_not_text="Optional")
-    modules = required.locator("b").all_text_contents()
-    add(page)
-    page.locator(".bar .plan").get_by_role("link", name="Your plan").click()
-    heading(page, "Your plan")
-    # The course itself, and all of its modules except optional ones.
-    expect(page.locator(".rows").first.locator(".row")).to_have_count(1)
-    planned = page.locator(".rows").nth(1).locator(".row b").all_text_contents()
-    assert sorted(planned) == sorted(modules)
-    page.reload()
-    expect(page.locator(".rows").nth(1).locator(".row")).to_have_count(len(modules))
+    page.get_by_role("link", name="Enroll").click()
+    shell = choice(page, "The shell")
+    expect(shell).to_contain_text("5 lessons, 2 of them ready · 40 min")
+    testing = choice(page, "Unit testing")
+    expect(testing).to_contain_text("Optional")
+    expect(testing.locator(".why")).to_contain_text("breaks something")
+    testing.get_by_role("button", name="Add").click()
+    expect(testing).to_contain_text("Added")
 
-    # What someone knows moves to the end.
-    go(page, module_path("cs-shell"))
-    page.get_by_role("button", name="I already know this").click()
-    page.get_by_role("button", name="I don't know this after all").wait_for()
-    page.locator(".bar .plan a").click()
-    heading(page, "Your plan")
-    expect(page.locator("main h2").last).to_have_text("Done")
-    expect(page.locator(".rows").last.locator(".row")).to_have_count(1)
-
-    go(page, COURSE)
-    remove(page)
-    page.locator(".bar .plan a").click()
+    # Nothing is saved before the end.
+    go(page, PLAN)
     expect(page.locator("main")).to_contain_text("Your plan is empty.")
+    go(page, ENROLL)
+    expect(testing).not_to_contain_text("Added")
+    testing.get_by_role("button", name="Add").click()
+    enroll(page)
+    # In an order that works, without the other optional one.
+    expect(planned(page)).to_have_text(["Python basics", "Unit testing", "The shell", "C basics"])
+    expect(planned(page, "Courses")).to_have_text(["Learn to code"])
+    page.reload()
+    expect(planned(page)).to_have_count(4)
+
+    go(page, ENROLL)
+    expect(page.locator(".confirm")).to_contain_text("You are enrolled.")
+    go(page, COURSE)
+    page.get_by_role("button", name="Unenroll").click()
+    page.get_by_role("link", name="Enroll").wait_for()
+    page.locator(".bar .plan a").click()
+    # The reader picked the second one, so it stays, and so does what it needs.
+    expect(planned(page)).to_have_text(["Python basics", "Unit testing"])
+
+
+def test_skip_a_module(visit):
+    page = visit(ENROLL)
+    log_in(page, "Ada Skips")
+    page.goto(ENROLL)
+    python = choice(page, "Python basics")
+    python.get_by_role("button", name="Skip").click()
+    warning = python.get_by_role("alert")
+    expect(warning).to_contain_text("don't recommend skipping")
+    # Not the optional one, which the reader doesn't take.
+    expect(warning).to_contain_text("These build on it: C basics.")
+    warning.get_by_role("button", name="Keep it").click()
+    expect(warning).to_have_count(0)
+    expect(python).not_to_contain_text("Skipped")
+
+    python.get_by_role("button", name="Skip").click()
+    warning.get_by_role("button", name="Skip anyway").click()
+    expect(python).to_contain_text("Skipped")
+    enroll(page)
+    expect(planned(page)).to_have_text(["The shell", "C basics"])
+    expect(planned(page, "Skipped")).to_have_text(["Python basics"])
+    expect(row(page, "C basics")).to_contain_text("After The shell")
+
+    # Skipped isn't done, but it isn't in the way either.
+    go(page, COURSE)
+    expect(page.locator(".meter")).to_contain_text("0 of 3 modules done, 1 skipped")
+    expect(page.locator(".action").first).to_contain_text("The shell")
+
+    # Undoing it brings the module back into the plan.
+    row(page, "Python basics").click()
+    page.get_by_role("button", name="Don't skip this module").click()
+    expect(page.get_by_role("button", name="Unenroll")).to_be_visible()
+    page.locator(".bar .plan a").click()
+    expect(planned(page)).to_have_text(["Python basics", "The shell", "C basics"])
 
 
 def test_enroll_in_a_module(visit):
-    page = visit(module_path("cs-shell", "de"))
+    page = visit(module_path("cs-shell"))
     log_in(page, "Ada Picks")
-    page.get_by_role("button", name="Einschreiben").click()
-    page.locator(".bar .plan").get_by_role("link", name="Dein Plan").click()
+    # It needs nothing, so there is nothing to ask.
+    page.get_by_role("button", name="Enroll").click()
+    expect(page.get_by_role("button", name="Unenroll")).to_be_visible()
+
+    go(page, module_path("cs-memory"))
+    page.get_by_role("link", name="Enroll").click()
+    heading(page, "Enroll in “Stack and heap”")
+    expect(choice(page, "The shell")).to_contain_text("Enrolled")
+    expect(choice(page, "The shell").get_by_role("button")).to_have_count(0)
+    expect(page.locator(".enrolling li").last).to_contain_text("This module")
+    # Together with what it needs itself.
+    choice(page, "Reading assembly").get_by_role("button", name="Add").click()
+    expect(choice(page, "The processor")).to_contain_text("Added")
+    choice(page, "Reading assembly").get_by_role("button", name="Remove").click()
+    choice(page, "The processor").get_by_role("button", name="Remove").click()
+    enroll(page)
+    expect(planned(page)).to_have_count(6)
+    expect(row(page, "Stack and heap")).to_be_visible()
+
+
+def test_german(visit):
+    page = visit("/de/profile/enroll/course/learn-to-code")
+    log_in(page, "Ada Lernt")
+    page.goto("/de/profile/enroll/course/learn-to-code")
+    heading(page, "In „Programmieren lernen“ einschreiben")
+    page.get_by_role("button", name="In diesen Kurs einschreiben").click()
     heading(page, "Dein Plan")
     expect(row(page, "Die Shell")).to_be_visible()
-    # Its lessons are written, so there is something to start with.
-    expect(page.locator("main .action")).to_be_visible()
 
 
-def test_plan_on_a_phone(visit):
+def test_on_a_phone(visit):
     page = visit(COURSE, phone=True)
     log_in(page, "Ada Walks")
-    add(page)
+    assert too_wide(page) <= 0
+    page.get_by_role("link", name="Enroll").click()
+    choice(page, "Python basics").get_by_role("button", name="Skip").click()
+    expect(page.get_by_role("alert")).to_be_visible()
+    assert too_wide(page) <= 0
+    enroll(page)
     assert too_wide(page) <= 0
     page.locator(".bar .account a").click()
     page.locator("main").get_by_role("link", name="Your plan").click()
     heading(page, "Your plan")
-    assert too_wide(page) <= 0
 
 
 def test_unsaved_plan(visit):
-    page = visit(COURSE, problems=("Failed to load resource", "503"))
+    page = visit(ENROLL, problems=("Failed to load resource", "503"))
     log_in(page, "Ada Fails")
+    page.goto(ENROLL)
     page.route("**/api/plan/**", lambda route: route.fulfill(status=503))
-    dialog(page).get_by_role("button", name="Enroll", exact=True).click()
+    page.get_by_role("button", name="Enroll in this course").click()
     expect(page.get_by_role("alert")).to_contain_text("couldn't be saved")
-    expect(page.get_by_role("button", name="Enroll", exact=True)).to_be_visible()
-
-
-def test_choose_modules(visit):
-    """Needed ones are ticked, others aren't, and what is known can't be."""
-    page = visit(module_path("cs-shell"))
-    log_in(page, "Ada Chooses")
-    page.get_by_role("button", name="I already know this").click()
-    page.get_by_role("button", name="I don't know this after all").wait_for()
-    # There is nothing to choose any more.
-    expect(page.get_by_role("button", name="Enroll", exact=True)).to_have_count(0)
-
-    go(page, module_path("cs-memory"))
-    box = dialog(page)
-    shell = box.get_by_role("checkbox", name="The shell")
-    expect(shell).to_be_disabled()
-    expect(box.locator("li", has_text="The shell")).to_contain_text("Known")
-    assert box.locator("ul").count() == 2
-    for ticked in box.locator("ul").first.get_by_role("checkbox").all():
-        expect(ticked).to_be_checked()
-    for ticked in box.locator("ul").nth(1).get_by_role("checkbox").all():
-        expect(ticked).not_to_be_checked()
-
-    # Cancelling changes nothing, also with the keyboard.
-    page.keyboard.press("Escape")
-    expect(box).to_be_hidden()
-    expect(page.get_by_role("button", name="Enroll", exact=True)).to_be_visible()
-
-    # Ticking something also ticks what it needs.
-    dialog(page).get_by_role("button", name="Only this module").click()
-    python = box.get_by_role("checkbox", name="Python basics")
-    expect(python).not_to_be_checked()
-    box.get_by_role("checkbox", name="C basics").check()
-    expect(python).to_be_checked()
-    box.get_by_role("button", name="Enroll", exact=True).click()
-    page.locator(".bar .plan a").click()
-    heading(page, "Your plan")
-    expect(page.locator(".rows .row b")).to_have_text(
-        ["Python basics", "C basics", "Stack and heap"], use_inner_text=True
-    )
+    heading(page, "Enroll in “Learn to code”")

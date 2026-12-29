@@ -16,7 +16,7 @@ use crate::{
     },
     language::{LanguageChoice, root, t, tf},
     lesson::LessonView,
-    plan::{Enroll, Item, PlanView},
+    plan::{Enroll, EnrollView, Item, PlanView},
     progress::{Progress, State, Unsaved},
 };
 
@@ -144,6 +144,7 @@ fn PageView(page: &'static Page) -> impl IntoView {
         Body::Course(course) => view! { <CourseView page course /> }.into_any(),
         Body::Module(module) => view! { <ModuleView page module /> }.into_any(),
         Body::Plan(all) => view! { <PlanView page all /> }.into_any(),
+        Body::Enroll(this) => view! { <EnrollView page this /> }.into_any(),
         Body::Lesson(this) => view! { <LessonView page this /> }.into_any(),
     }
 }
@@ -166,15 +167,23 @@ pub fn NotFound() -> impl IntoView {
     }
 }
 
-/// "3 of 17 modules done", or just the number if none are.
+/// "3 of 17 modules done, 1 skipped", or just the number if none are.
 fn tally(modules: Vec<&'static Outline>) -> impl Fn() -> String + Clone {
     let progress = expect_context::<Progress>();
     move || {
         let all = modules.len();
-        match modules.iter().filter(|m| progress.module(m)).count() {
-            0 if all == 1 => t("1 module").to_owned(),
-            0 => tf("{} modules", &[&all]),
-            done => tf("{} of {} modules done", &[&done, &all]),
+        let count = |state| {
+            let same = modules.iter().filter(|m| progress.state(m) == state);
+            same.count()
+        };
+        match (count(State::Done), count(State::Skipped)) {
+            (0, 0) if all == 1 => t("1 module").to_owned(),
+            (0, 0) => tf("{} modules", &[&all]),
+            (done, 0) => tf("{} of {} modules done", &[&done, &all]),
+            (done, skipped) => tf(
+                "{} of {} modules done, {} skipped",
+                &[&done, &all, &skipped],
+            ),
         }
     }
 }
@@ -293,7 +302,7 @@ fn CourseView(page: &'static Page, course: &'static Course) -> impl IntoView {
     let modules = StoredValue::new(required.map(|r| &r.module).collect::<Vec<_>>());
     let next = move || {
         let mut modules = modules.get_value().into_iter();
-        modules.find(|m| !progress.module(&m.outline))
+        modules.find(|m| !progress.settled(&m.outline))
     };
     let started = move || {
         modules.get_value().iter().any(|m| {
@@ -312,7 +321,7 @@ fn CourseView(page: &'static Page, course: &'static Course) -> impl IntoView {
                     Some(m) => Either::Left(view! { <Action link=&m.link started=started() /> }),
                     None => Either::Right(view! { <p><b>{t("You have completed this course.")}</b></p> }),
                 }}
-                <div class="enroll"><Enroll item=Item::Course(&course.id) title=page.title() choices=&course.choices /> " " <Unsaved /></div>
+                <div class="enroll"><Enroll item=Item::Course(&course.id) /> " " <Unsaved /></div>
             </div>
             <h2>{t("Modules")}</h2>
             <p class="soft">{t("In the order that we recommend.")}</p>
@@ -340,7 +349,7 @@ fn Meter(modules: Vec<&'static Outline>) -> impl IntoView {
     view! {
         <div class="meter">
             <div aria-hidden="true">
-                {modules.into_iter().map(|m| view! { <i class:done=move || progress.module(m)></i> }).collect_view()}
+                {modules.into_iter().map(|m| view! { <i class:done=move || progress.module(m) class:skipped=move || progress.state(m) == State::Skipped></i> }).collect_view()}
             </div>
             <span class="state">{label}</span>
         </div>
@@ -349,7 +358,7 @@ fn Meter(modules: Vec<&'static Outline>) -> impl IntoView {
 
 /// Circle that shows whether a module is done, or its number on a path.
 #[component]
-fn Mark(
+pub fn Mark(
     module: &'static Outline,
     #[prop(optional_no_strip)] number: Option<usize>,
 ) -> impl IntoView {
@@ -372,11 +381,11 @@ fn status(module: &'static Outline, needs: &'static [ModuleLink]) -> impl Fn() -
         let finished = module.lessons.iter().filter(|l| progress.lesson(l)).count();
         let missing: Vec<_> = needs
             .iter()
-            .filter(|n| !progress.module(&n.outline))
+            .filter(|n| !progress.settled(&n.outline))
             .map(|n| n.link.title.as_str())
             .collect();
         let state = progress.state(module);
-        if matches!(state, State::Done | State::Known) {
+        if matches!(state, State::Done | State::Skipped) {
             state.label().to_owned()
         } else if finished > 0 {
             let all = module.lessons.len() + module.planned;
@@ -438,7 +447,7 @@ fn ModuleView(page: &'static Page, module: &'static Module) -> impl IntoView {
                 <div class="lead" inner_html=module.about.as_str()></div>
                 <p class="state">{status(outline, &module.needs)}</p>
                 {move || next().map(|link| view! { <Action link started=started() /> })}
-                <div class="enroll"><Enroll item=Item::Module(outline) title=page.title() choices=&module.choices /></div>
+                <div class="enroll"><Enroll item=Item::Module(outline) preparation=&module.preparation /></div>
 
                 <h2>{t("Lessons")}</h2>
                 <ol class="lessons">
@@ -469,11 +478,14 @@ fn ModuleView(page: &'static Page, module: &'static Module) -> impl IntoView {
                         {module.courses.iter().map(|c| view! { <li><A href=c.url.as_str()>{c.title.as_str()}</A></li> }).collect_view()}
                     </ul>
                 })}
-                {move || account.is_logged_in().then(|| view! {
-                    <button class="link soft" on:click=move |_| progress.set_known(id, !untrack(|| progress.known(id)))>
-                        {move || if progress.known(id) { t("I don't know this after all") } else { t("I already know this") }}
-                    </button>
-                })}
+                {move || {
+                    let skipped = progress.state(outline) == State::Skipped;
+                    (account.is_logged_in() && !progress.module(outline)).then(|| view! {
+                        <button class="link soft" on:click=move |_| progress.set_skipped(id, !skipped)>
+                            {if skipped { t("Don't skip this module") } else { t("Skip this module") }}
+                        </button>
+                    })
+                }}
                 " "
                 <Unsaved />
             </div>

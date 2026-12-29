@@ -1,0 +1,93 @@
+/* The page to enroll in a course or a module, with a list of what it contains. */
+
+@layer pages {
+  .enrolling {
+    ol {
+      max-width: 52rem;
+      margin: var(--space-2xl) 0 0;
+      padding: 0;
+      border-bottom: var(--border);
+      list-style: none;
+    }
+
+    li {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      gap: 0 var(--space-l);
+      padding: var(--space-l) 0;
+      border-top: var(--border);
+
+      @media (max-width: 599px) {
+        grid-template-columns: auto minmax(0, 1fr);
+      }
+
+      /* What the reader doesn't take */
+      &.out .about {
+        opacity: .6;
+      }
+    }
+
+    h2 {
+      margin: 0;
+      font-size: var(--size-l);
+    }
+
+    .about p {
+      margin: var(--space-xs) 0 0;
+    }
+
+    .state {
+      color: var(--text-soft);
+      font-family: var(--sans);
+      font-size: var(--size-s);
+    }
+
+    .why {
+      font-style: italic;
+    }
+
+    .buttons {
+      display: flex;
+      align-items: center;
+      align-self: start;
+      gap: var(--space-m);
+
+      @media (max-width: 599px) {
+        grid-column: 2;
+
+        &:not(:empty) {
+          margin-top: var(--space-s);
+        }
+      }
+    }
+
+    /* Before skipping something that is needed */
+    .warning {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-s) var(--space-l);
+      grid-column: 2 / -1;
+      margin-top: var(--space-m);
+      padding: var(--space-m) var(--space-l);
+      background: var(--contrast-fill);
+      border-radius: var(--radius);
+
+      p {
+        flex-basis: 100%;
+        margin: 0 0 var(--space-xs);
+        font-family: var(--sans);
+        font-size: var(--size-m);
+      }
+
+      /* Has no border, so it would look indented */
+      .quiet {
+        padding: 0;
+      }
+    }
+
+    .confirm {
+      margin-top: var(--space-xl);
+    }
+  }
+}

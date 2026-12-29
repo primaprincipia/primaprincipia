@@ -59,5 +59,26 @@
       margin-left: auto;
       text-align: right;
     }
+
+    /* Below the text, which needs all of the width */
+    @media (max-width: 599px) {
+      flex-wrap: wrap;
+      gap: var(--space-xs) 14px;
+
+      & > span:not(.mark, .state) {
+        flex: 1 1 calc(100% - 38px);
+      }
+
+      & > .state {
+        max-width: none;
+        margin-left: 0;
+        text-align: left;
+      }
+
+      /* As wide as the circle and the gap */
+      .mark ~ .state {
+        margin-left: 38px;
+      }
+    }
   }
 }

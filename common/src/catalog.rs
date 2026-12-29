@@ -293,14 +293,13 @@ impl Module {
         })
     }
 
-    /// Whether someone knows it, or has finished all lessons. `done` has ids of
-    /// modules and keys of lessons.
+    /// Whether someone has finished all lessons. `done` has their keys.
     pub fn is_done(&self, done: &BTreeSet<String>) -> bool {
         let finished = |entry: &Entry| match entry {
             Entry::Written(lesson) => done.contains(&lesson.key),
             Entry::Planned(_) => false,
         };
-        done.contains(&self.id) || self.lessons.iter().all(finished)
+        self.lessons.iter().all(finished)
     }
 
     pub fn lesson(&self, id: &str) -> Option<&Written> {

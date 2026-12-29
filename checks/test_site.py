@@ -100,10 +100,10 @@ def test_finishing_a_course(home):
         "Stack and heap",
         "Rust ownership",
     ):
-        expect(home.locator(".action")).to_contain_text(module)
+        expect(home.locator(".action:not(.second)")).to_contain_text(module)
         row(home, module).click()
         heading(home, module)
-        home.get_by_text("I already know this", exact=True).click()
+        home.get_by_text("Skip this module", exact=True).click()
         home.go_back()
         heading(home, course)
     expect(home.locator("main")).to_contain_text("completed this course")

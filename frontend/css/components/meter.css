@@ -22,6 +22,10 @@
       &.done {
         background: var(--accent);
       }
+
+      &.skipped {
+        background: var(--accent-fill);
+      }
     }
 
     .state {

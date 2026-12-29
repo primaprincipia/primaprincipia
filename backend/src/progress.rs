@@ -1,7 +1,7 @@
 //! What readers have finished, as part of their account.
 //!
 //! `PUT` and `DELETE` on `/api/progress/<module>/<lesson>` say whether a lesson
-//! is finished, and without a lesson, whether someone knows a module already.
+//! is finished, and without a lesson, whether someone skips a module.
 //! `/api/account` returns all of it.
 
 use std::collections::BTreeSet;
@@ -89,6 +89,7 @@ fn current(key: &str) -> String {
     format!("{}{lesson}", id.unwrap_or(module))
 }
 
+/// Skipped modules are in `known_module`, because they used to count as known.
 /// Doing the same again changes nothing, so the first date stays.
 async fn set(
     connection: &Connection,
@@ -133,7 +134,7 @@ async fn set(
     Ok(())
 }
 
-/// Finished lessons as `module/lesson`, and known modules as `module`, with the
+/// Finished lessons as `module/lesson`, and skipped modules as `module`, with the
 /// current ids of all modules.
 pub async fn all(connection: &Connection, user: i64) -> Result<BTreeSet<String>, database::Error> {
     let sql = "SELECT module || '/' || lesson FROM finished_lesson WHERE user = ?1

@@ -11,5 +11,16 @@
     border-radius: var(--radius);
     color: var(--background);
     text-decoration: none;
+
+    /* As a button that isn't the main thing to do */
+    &.second {
+      min-height: 40px;
+      margin-top: 0;
+      padding: 0 14px;
+      background: var(--background);
+      border: 1px solid var(--outline);
+      color: inherit;
+      font-size: var(--size-m);
+    }
   }
 }

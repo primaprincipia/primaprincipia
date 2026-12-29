@@ -730,7 +730,7 @@ mod tests {
         }
 
         async fn send(&mut self, method: &str, path: &str) -> Response {
-            self.send_json(method, path, "[]").await
+            self.send_json(method, path, "{}").await
         }
 
         async fn send_json(&mut self, method: &str, path: &str, body: &str) -> Response {
@@ -947,7 +947,7 @@ mod tests {
         assert_eq!(browser.send("PUT", shell).await.status(), StatusCode::OK);
         let plan = browser.status().await.me.unwrap().plan;
         assert!(plan.modules.contains("cs-shell") && plan.courses.is_empty());
-        let (path, body) = ("/api/plan/module/cs-c", r#"["cs-python"]"#);
+        let (path, body) = ("/api/plan/module/cs-c", r#"{"modules": ["cs-python"]}"#);
         browser.send_json("PUT", path, body).await;
         let plan = browser.status().await.me.unwrap().plan;
         assert_eq!(

@@ -5,10 +5,15 @@
 
 use leptos::prelude::*;
 
-use crate::{account::Account, content::Outline, language::t, plan::Item};
+use crate::{
+    account::Account,
+    content::Outline,
+    language::t,
+    plan::{Item, Selection},
+};
 
 /// The account has keys of finished lessons (`module/lesson`), and of whole
-/// modules that the reader says they already know (`module`).
+/// modules that the reader skips (`module`).
 #[derive(Clone, Copy)]
 pub struct Progress {
     account: Account,
@@ -21,8 +26,9 @@ pub struct Progress {
 pub enum State {
     /// Finished every lesson.
     Done,
-    /// The reader skips it, because they already know it.
-    Known,
+    /// The reader doesn't want to take it. It may still be in their plan, so that
+    /// it's back when they change their mind.
+    Skipped,
     /// Part of their plan.
     Enrolled,
     None,
@@ -32,7 +38,7 @@ impl State {
     pub fn label(self) -> &'static str {
         match self {
             Self::Done => t("Done"),
-            Self::Known => t("Known"),
+            Self::Skipped => t("Skipped"),
             Self::Enrolled => t("Enrolled"),
             Self::None => "",
         }
@@ -75,30 +81,39 @@ impl Progress {
     }
 
     /// By the id of a module.
-    pub fn set_known(self, module: &str, known: bool) {
-        self.set(module.to_owned(), known);
+    pub fn set_skipped(self, module: &str, skipped: bool) {
+        self.set(module.to_owned(), skipped);
     }
 
-    /// Adds something to the plan of the reader together with these modules, or
-    /// removes it without a list.
-    pub fn set_planned(self, item: Item, with: Option<Vec<String>>) {
+    /// Enrolls the reader with this selection, or removes something without one.
+    /// Then does the rest, if that worked.
+    pub fn set_planned(
+        self,
+        item: Item,
+        selection: Option<Selection>,
+        then: impl FnOnce() + 'static,
+    ) {
         self.failed.set(false);
         #[cfg(feature = "hydrate")]
         leptos::task::spawn_local(async move {
+            use gloo_net::http::Request;
             let url = match item {
                 Item::Course(id) => format!("/api/plan/course/{id}"),
                 Item::Module(module) => format!("/api/plan/module/{}", module.id),
             };
-            let request = match with {
-                Some(modules) => gloo_net::http::Request::put(&url).json(&modules),
-                None => gloo_net::http::Request::delete(&url).build(),
+            let request = match selection {
+                Some(selection) => Request::put(&url).json(&selection),
+                None => Request::delete(&url).build(),
             };
             let Ok(request) = request else {
                 return self.failed.set(true);
             };
             match request.send().await {
                 Ok(response) if response.ok() => match response.json().await {
-                    Ok(plan) => self.account.set_plan(plan),
+                    Ok(me) => {
+                        self.account.set_me(me);
+                        then();
+                    }
                     Err(_) => self.failed.set(true),
                 },
                 // Logged out in the meantime
@@ -107,23 +122,19 @@ impl Progress {
             }
         });
         #[cfg(not(feature = "hydrate"))]
-        let _ = (item, with);
+        let _ = (item, selection, then);
     }
 
     pub fn lesson(self, key: &str) -> bool {
         self.account.has(key)
     }
 
-    pub fn known(self, module: &str) -> bool {
-        self.account.has(module)
-    }
-
     pub fn state(self, module: &Outline) -> State {
         let id = &module.id;
         if module.planned == 0 && module.lessons.iter().all(|l| self.lesson(l)) {
             State::Done
-        } else if self.known(id) {
-            State::Known
+        } else if self.account.has(id) {
+            State::Skipped
         } else if self.account.plan(|p| p.modules.contains(id)) == Some(true) {
             State::Enrolled
         } else {
@@ -131,9 +142,14 @@ impl Progress {
         }
     }
 
-    /// Finished every lesson, or known already.
+    /// Finished every lesson.
     pub fn module(self, module: &Outline) -> bool {
-        matches!(self.state(module), State::Done | State::Known)
+        self.state(module) == State::Done
+    }
+
+    /// Nothing left to do, because it's finished or skipped.
+    pub fn settled(self, module: &Outline) -> bool {
+        matches!(self.state(module), State::Done | State::Skipped)
     }
 }
 

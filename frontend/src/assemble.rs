@@ -2,16 +2,16 @@
 
 use std::{collections::BTreeMap, sync::LazyLock};
 
-use common::catalog::{self, Catalog};
+use common::catalog::{self, Catalog, Preparation};
 
 use crate::{
     content::{
-        Body, Choice, Course, CourseRow, Entry, Landing, LessonPage, Link, Module, ModuleLink,
-        ModuleRow, Outline, Page, PlanPage, Subject, SubjectCard, Topic, TopicSection,
+        Body, Choice, Course, CourseRow, EnrollPage, Entry, Landing, LessonPage, Link, Module,
+        ModuleLink, ModuleRow, Outline, Page, PlanPage, Subject, SubjectCard, Topic, TopicSection,
     },
     language::{language, root, t},
     parse::{self, markdown},
-    plan::plan_page,
+    plan::{enroll_in, plan_page},
 };
 
 /// The catalog in each language, read and checked by the build script.
@@ -63,7 +63,10 @@ fn all() -> BTreeMap<String, Page> {
         }
         for c in courses(s) {
             let crumbs = vec![home.clone(), link(&c.title, &c.url)];
-            add(crumbs, Body::Course(course(c)));
+            add(crumbs.clone(), Body::Course(course(c)));
+            let mut crumbs = crumbs;
+            crumbs.push(link(t("Enroll"), &enroll_in("course", &c.id)));
+            add(crumbs, Body::Enroll(enroll_in_course(c)));
         }
     }
     for m in catalog.modules.values() {
@@ -74,6 +77,8 @@ fn all() -> BTreeMap<String, Page> {
             link(&m.title, &m.url),
         ];
         add(crumbs.clone(), Body::Module(module(m)));
+        crumbs.push(link(t("Enroll"), &enroll_in("module", &m.id)));
+        add(crumbs.clone(), Body::Enroll(enroll_in_module(m)));
         for (i, entry) in m.lessons.iter().enumerate() {
             let catalog::Entry::Written(l) = entry else {
                 continue;
@@ -135,25 +140,43 @@ fn module_row(module: &catalog::Module, within: &str) -> ModuleRow {
     }
 }
 
-/// What can be added to the plan together with something else.
-fn choice(module: &catalog::Module, needed: bool, why: Option<&String>) -> Choice {
+fn choice(module: &catalog::Module, optional: bool, why: Option<&String>) -> Choice {
     Choice {
         module: module_link(module),
+        summary: module.about.summary.clone(),
+        minutes: module.written().map(|l| l.minutes).sum(),
         needs: module.needs.clone(),
+        optional,
         why: why.cloned(),
-        needed,
     }
 }
 
-fn preparation(module: &catalog::Module) -> Vec<Choice> {
-    let catalog::Preparation { required, optional } = catalog().preparation(module);
+fn enroll_in_course(course: &catalog::Course) -> EnrollPage {
+    let modules = course.modules.iter().map(|m| {
+        let why = m.optional.as_ref();
+        choice(catalog().module(&m.id), why.is_some(), why)
+    });
+    EnrollPage {
+        course: Some(course.id.clone()),
+        title: course.title.clone(),
+        modules: modules.collect(),
+    }
+}
+
+fn enroll_in_module(module: &catalog::Module) -> EnrollPage {
+    let Preparation { required, optional } = catalog().preparation(module);
     let why = |m: &catalog::Module| {
         let found = module.helps.iter().find(|(id, _)| *id == m.id);
         found.map(|(_, why)| why)
     };
-    let required = required.into_iter().map(|m| choice(m, true, None));
-    let optional = optional.into_iter().map(|m| choice(m, false, why(m)));
-    required.chain(optional).collect()
+    let required = required.into_iter().map(|m| choice(m, false, None));
+    let optional = optional.into_iter().map(|m| choice(m, true, why(m)));
+    let this = choice(module, false, None);
+    EnrollPage {
+        course: None,
+        title: module.title.clone(),
+        modules: required.chain(optional).chain([this]).collect(),
+    }
 }
 
 /// The courses of a subject, in its order.
@@ -176,9 +199,13 @@ fn course_row(course: &catalog::Course, subject: Option<&catalog::Subject>) -> C
 
 fn plan() -> PlanPage {
     let subjects = &catalog().subjects;
+    let course = |c: &catalog::Course, s| {
+        let order = c.modules.iter().map(|m| m.id.clone());
+        (course_row(c, Some(s)), order.collect())
+    };
     let courses = subjects
         .iter()
-        .flat_map(|s| courses(s).map(move |c| course_row(c, Some(s))));
+        .flat_map(|s| courses(s).map(move |c| course(c, s)));
     PlanPage {
         courses: courses.collect(),
         modules: catalog()
@@ -236,15 +263,10 @@ fn course(course: &catalog::Course) -> Course {
         optional: m.optional.clone(),
         ..module_row(catalog().module(&m.id), &course.subject)
     };
-    let choices = course.modules.iter().map(|m| {
-        let needed = m.optional.is_none();
-        choice(catalog().module(&m.id), needed, m.optional.as_ref())
-    });
     Course {
         id: course.id.clone(),
         about: markdown(&course.about.full),
         modules: course.modules.iter().map(row).collect(),
-        choices: choices.collect(),
     }
 }
 
@@ -259,6 +281,7 @@ fn module(module: &catalog::Module) -> Module {
         catalog::Entry::Planned(title) => Entry::Planned(title.clone()),
     };
     let helps = |(id, why): &(String, String)| (module_link(catalog.module(id)), why.clone());
+    let Preparation { required, optional } = catalog.preparation(module);
     let needed_by = |c: &&catalog::Course| c.required().any(|id| id == module.id);
     Module {
         this: module_link(module),
@@ -277,6 +300,6 @@ fn module(module: &catalog::Module) -> Module {
             .filter(needed_by)
             .map(|c| link(&c.title, &c.url))
             .collect(),
-        choices: preparation(module),
+        preparation: required.into_iter().chain(optional).map(outline).collect(),
     }
 }

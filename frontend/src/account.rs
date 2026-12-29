@@ -37,7 +37,7 @@ pub struct Me {
     pub email: Option<String>,
     /// Ids of the providers that are connected.
     pub logins: Vec<String>,
-    /// Keys of finished lessons, and ids of modules that the reader knows.
+    /// Keys of finished lessons, and ids of modules that the reader skips.
     pub progress: BTreeSet<String>,
     /// During a deployment, the previous server may answer, which has none.
     #[serde(default)]
@@ -104,10 +104,10 @@ impl Account {
     }
 
     #[cfg(feature = "hydrate")]
-    pub fn set_plan(self, plan: Plan) {
+    pub fn set_me(self, me: Me) {
         self.0.update(|status| {
-            if let Some(me) = status.as_mut().and_then(|s| s.me.as_mut()) {
-                me.plan = plan;
+            if let Some(status) = status {
+                status.me = Some(me);
             }
         });
     }

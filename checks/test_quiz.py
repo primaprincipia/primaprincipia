@@ -57,15 +57,15 @@ def test_shell_answers(visit):
     expect(page.locator(".finish")).to_contain_text("answered all")
 
 
-def test_known_module(visit):
+def test_skipped_module(visit):
     page = visit(module_path("cs-shell"))
     expect(page.locator(".bar .account")).to_have_text("Log in")
-    expect(page.get_by_text("I already know this")).to_have_count(0)
-    log_in(page, "Knows Shells")
-    page.get_by_text("I already know this", exact=True).click()
+    expect(page.get_by_text("Skip this module")).to_have_count(0)
+    log_in(page, "Skips Shells")
+    page.get_by_text("Skip this module", exact=True).click()
     go(page, "/en/computer-science/programming")
-    expect(row(page, "The shell")).to_contain_text("Known")
-    # Known modules are no longer listed as needed.
+    expect(row(page, "The shell")).to_contain_text("Skipped")
+    # Skipped modules are no longer listed as needed.
     expect(row(page, "C basics")).to_contain_text("After Python basics")
     expect(row(page, "C basics")).not_to_contain_text("The shell")
 
