@@ -115,7 +115,8 @@ out the structure.
   language can grow lesson by lesson.
 - Every path starts with the language, so that one address always shows the same
   page. Only `/` has none, and leads to the reader's own language: their choice,
-  or else that of the browser.
+  or else that of the browser. The account keeps that choice, and logging in
+  brings it to the next browser.
 - Translations only contain texts. Ids, code, terminals and drawings come from
   the original, so they can't drift apart.
 - Each translation records the version of the original it was made from, and

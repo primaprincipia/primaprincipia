@@ -17,7 +17,10 @@ use axum::{
 };
 use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
 use base64::{Engine, prelude::BASE64_URL_SAFE_NO_PAD as BASE64};
-use frontend::{account::Status, language};
+use frontend::{
+    account::Status,
+    language::{self, Language},
+};
 use reqwest::{Client, Url};
 use serde::{Deserialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
@@ -36,6 +39,8 @@ const SESSION: &str = "session";
 const STARTED: &str = "login";
 const STARTED_PATH: &str = "/api/login";
 const STARTED_MINUTES: i64 = 10;
+/// How long a browser remembers the language, the same as in the header.
+const LANGUAGE_SECONDS: i64 = 365 * 24 * 60 * 60;
 
 /// The providers want to know who asks.
 const AGENT: &str = "primaprincipia";
@@ -141,6 +146,7 @@ impl Logins {
             TimeoutLayer::with_status_code(StatusCode::GATEWAY_TIMEOUT, Duration::from_secs(20));
         Router::new()
             .route("/api/account", get(account).delete(delete))
+            .route("/api/account/language/{code}", post(choose))
             .route("/api/login/{provider}", get(start))
             .route("/api/login/{provider}/callback", get(callback))
             .route("/api/logout", post(logout))
@@ -344,15 +350,26 @@ async fn callback(
     let connect = started.as_ref().is_some_and(|s| s.connect);
     let page = if connect { "settings" } else { "login" };
     let session = jar.get(SESSION).map(|c| c.value().to_owned());
+    let chosen = jar
+        .get(language::COOKIE)
+        .and_then(|c| language::find(c.value()));
     let jar = jar.remove(Cookie::build(STARTED).path(STARTED_PATH));
 
-    let problem = match log_in(&logins, provider, started, query, session).await {
-        Ok((Entry::Allowed(_), token)) => {
-            let cookie = logins.cookie(SESSION, token, "/", accounts::SESSION_SECONDS);
+    let problem = match log_in(&logins, provider, started, query, session, chosen).await {
+        Ok(Entered::Yes { token, language }) => {
+            let jar = jar.add(logins.cookie(SESSION, token, "/", accounts::SESSION_SECONDS));
+            let Some(language) = language else {
+                return (jar, Redirect::to(&to)).into_response();
+            };
+            let code = language.code.to_owned();
+            let mut cookie = logins.cookie(language::COOKIE, code, "/", LANGUAGE_SECONDS);
+            // The choice in the header has to be able to change it.
+            cookie.set_http_only(false);
+            let to = language::switch(&to, language);
             return (jar.add(cookie), Redirect::to(&to)).into_response();
         }
-        Ok((Entry::Exists { with }, _)) => vec![("problem", "exists".to_owned()), ("with", with)],
-        Ok((Entry::Taken, _)) => vec![("problem", "taken".to_owned())],
+        Ok(Entered::Exists { with }) => vec![("problem", "exists".to_owned()), ("with", with)],
+        Ok(Entered::Taken) => vec![("problem", "taken".to_owned())],
         Err(Error::Refused(reason)) if reason == "access_denied" => {
             vec![("problem", "cancelled".to_owned())]
         }
@@ -376,15 +393,29 @@ fn reading(to: &str, headers: &HeaderMap) -> &'static str {
         .code
 }
 
-/// Checks everything, and returns the token of a new session if the reader may
-/// enter.
+enum Entered {
+    Yes {
+        /// Of a new session
+        token: String,
+        /// The one that belongs to the account, if any
+        language: Option<&'static Language>,
+    },
+    Exists {
+        with: String,
+    },
+    Taken,
+}
+
+/// Checks everything, and starts a session if the reader may enter. `chosen` is
+/// the language that they chose in this browser before.
 async fn log_in(
     logins: &Logins,
     provider: &Provider,
     started: Option<Started>,
     query: Callback,
     session: Option<String>,
-) -> Result<(Entry, String), Error> {
+    chosen: Option<&Language>,
+) -> Result<Entered, Error> {
     let started = started
         .filter(|s| query.state.as_deref() == Some(&s.state))
         .ok_or(Error::NotStarted)?;
@@ -400,15 +431,21 @@ async fn log_in(
         None => None,
     };
     let connect = current.filter(|_| started.connect);
-    let entry = accounts::enter(&connection, &identity, connect).await?;
+    let user = match accounts::enter(&connection, &identity, connect).await? {
+        Entry::Allowed(user) => user,
+        Entry::Exists { with } => return Ok(Entered::Exists { with }),
+        Entry::Taken => return Ok(Entered::Taken),
+    };
+    let language = accounts::language(&connection, user, chosen.map(|l| l.code)).await?;
     let token = random();
-    if let Entry::Allowed(user) = entry {
-        accounts::start_session(&connection, user, &token).await?;
-        if let Some(old) = session {
-            accounts::end_session(&connection, &old).await?;
-        }
+    accounts::start_session(&connection, user, &token).await?;
+    if let Some(old) = session {
+        accounts::end_session(&connection, &old).await?;
     }
-    Ok((entry, token))
+    Ok(Entered::Yes {
+        token,
+        language: language.as_deref().and_then(language::find),
+    })
 }
 
 /// Asks the provider who has logged in.
@@ -532,6 +569,29 @@ async fn logout(State(logins): State<Logins>, jar: CookieJar) -> Response {
     (jar, StatusCode::NO_CONTENT).into_response()
 }
 
+/// Saves the language that the reader chose. By `POST`, because that is all that
+/// browsers can send while they leave a page.
+async fn choose(
+    State(logins): State<Logins>,
+    Path(code): Path<String>,
+    jar: CookieJar,
+) -> StatusCode {
+    let Some(language) = language::find(&code) else {
+        return StatusCode::NOT_FOUND;
+    };
+    let save = async {
+        let Some((connection, user)) = logins.reader(&jar).await? else {
+            return Ok(StatusCode::UNAUTHORIZED);
+        };
+        accounts::set_language(&connection, user, language.code).await?;
+        Ok::<_, Error>(StatusCode::NO_CONTENT)
+    };
+    save.await.unwrap_or_else(|error| {
+        tracing::error!("can't save a language: {error}");
+        StatusCode::SERVICE_UNAVAILABLE
+    })
+}
+
 /// Deletes the account of the reader. Other sites can't ask for that, because
 /// browsers leave out the cookie then.
 async fn delete(State(logins): State<Logins>, jar: CookieJar) -> Response {
@@ -653,8 +713,9 @@ mod tests {
                 if value.is_empty() {
                     self.cookies.remove(name);
                 } else {
-                    assert!(cookie.contains("HttpOnly") && cookie.contains("SameSite=Lax"));
-                    assert!(cookie.contains("Secure"));
+                    // Only the language is for scripts too.
+                    assert_eq!(cookie.contains("HttpOnly"), name != language::COOKIE);
+                    assert!(cookie.contains("SameSite=Lax") && cookie.contains("Secure"));
                     self.cookies.insert(name.to_owned(), value.to_owned());
                 }
             }
@@ -747,6 +808,42 @@ mod tests {
             browser.status().await.me.unwrap().logins,
             ["github", "google"]
         );
+    }
+
+    #[tokio::test]
+    async fn accounts_have_a_language() {
+        let mut browser = Browser::new().await;
+        let choose = "/api/account/language/de";
+        let status = browser.send("POST", choose).await.status();
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        // Without a choice, nothing changes.
+        assert_eq!(browser.log_in("github", "ada", "to=/en/x").await, "/en/x");
+        assert!(!browser.cookies.contains_key("language"));
+        let status = browser.send("POST", "/api/account/language/xx").await;
+        assert_eq!(status.status(), StatusCode::NOT_FOUND);
+        let status = browser.send("POST", choose).await.status();
+        assert_eq!(status, StatusCode::NO_CONTENT);
+
+        // On another device, and also if that had a different language.
+        for before in [None, Some("en")] {
+            browser.cookies.clear();
+            if let Some(before) = before {
+                let cookie = ("language".to_owned(), before.to_owned());
+                browser.cookies.extend([cookie]);
+            }
+            assert_eq!(browser.log_in("github", "ada", "to=/en/x").await, "/de/x");
+            assert_eq!(browser.cookies["language"], "de");
+        }
+    }
+
+    #[tokio::test]
+    async fn new_accounts_take_the_language_of_the_browser() {
+        let mut browser = Browser::new().await;
+        let cookie = ("language".to_owned(), "de".to_owned());
+        browser.cookies.extend([cookie]);
+        browser.log_in("github", "ada", "to=/de").await;
+        browser.cookies.clear();
+        assert_eq!(browser.log_in("github", "ada", "to=/en").await, "/de");
     }
 
     #[tokio::test]

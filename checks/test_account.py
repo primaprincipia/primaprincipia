@@ -7,7 +7,7 @@ import re
 
 from playwright.sync_api import expect
 
-from reader import agree, heading, lesson_path, ready, too_wide
+from reader import agree, go, heading, lesson_path, ready, too_wide
 
 
 def account(page):
@@ -140,3 +140,24 @@ def test_delete_the_account(visit):
     page.reload()
     ready(page)
     heading(page, "Log in")
+
+
+def test_language_belongs_to_the_account(visit):
+    """Chosen in one browser, and there after logging in with another."""
+    page = visit("/en/login")
+    choose(page, "Continue with GitHub", "Ada Speaks")
+    page.locator(".language").select_option("de")
+    page.wait_for_url("**/de")
+    ready(page)
+    page = visit("/en/login?to=/en/mathematics")
+    choose(page, "Continue with GitHub", "Ada Speaks")
+    assert page.evaluate("location.pathname") == "/de/mathematics"
+    go(page, "/")
+    assert page.evaluate("location.pathname") == "/de"
+
+    # The choice in the header still counts.
+    page.locator(".language").select_option("en")
+    page.wait_for_url("**/en")
+    ready(page)
+    go(page, "/")
+    assert page.evaluate("location.pathname") == "/en"

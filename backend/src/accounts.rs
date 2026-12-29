@@ -131,6 +131,33 @@ pub async fn user(connection: &Connection, token: &str) -> Result<Option<i64>, E
     id(rows).await
 }
 
+/// The language of the account. If it has none yet, that becomes the one that
+/// the reader chose in this browser before.
+pub async fn language(
+    connection: &Connection,
+    user: i64,
+    chosen: Option<&str>,
+) -> Result<Option<String>, Error> {
+    let mut rows = connection
+        .query(
+            "UPDATE user SET language = coalesce(language, ?2) WHERE id = ?1 RETURNING language",
+            params![user, chosen],
+        )
+        .await?;
+    let row = rows.next().await?;
+    Ok(row.map(|row| row.get(0)).transpose()?.flatten())
+}
+
+pub async fn set_language(connection: &Connection, user: i64, code: &str) -> Result<(), Error> {
+    connection
+        .execute(
+            "UPDATE user SET language = ?2 WHERE id = ?1",
+            params![user, code],
+        )
+        .await?;
+    Ok(())
+}
+
 /// Deletes the account and everything that belongs to it, because all other
 /// tables refer to it with `ON DELETE CASCADE`.
 pub async fn delete(connection: &Connection, user: i64) -> Result<(), Error> {

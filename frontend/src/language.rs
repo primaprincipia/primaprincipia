@@ -6,8 +6,8 @@
 //! page is loaded, and nothing else has to react to it.
 //!
 //! Only `/` has no language, and the server leads from there to the reader's
-//! own. That choice is stored in a cookie for now, and later belongs in the
-//! reader's profile.
+//! own. A cookie remembers that choice, and so does the account of readers who
+//! have one. Logging in brings it to the next browser.
 
 use std::fmt::Display;
 #[cfg(feature = "ssr")]
@@ -16,6 +16,7 @@ use std::{collections::BTreeMap, sync::OnceLock};
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
+use crate::account::Account;
 #[cfg(feature = "ssr")]
 use crate::content::Page;
 
@@ -63,6 +64,14 @@ fn split(path: &str) -> Option<(&'static Language, &str)> {
     let path = path.strip_prefix('/')?;
     let end = path.find('/').unwrap_or(path.len());
     Some((find(&path[..end])?, &path[end..]))
+}
+
+/// The same page in another language. Paths without a language stay the same.
+pub fn switch(path: &str, to: &Language) -> String {
+    match split(path) {
+        Some((_, rest)) => format!("/{}{rest}", to.code),
+        None => path.to_owned(),
+    }
 }
 
 /// The language of a path. Broken paths without one get the original, so that
@@ -138,16 +147,19 @@ pub fn tf(english: &'static str, values: &[&dyn Display]) -> String {
 
 #[component]
 pub fn LanguageChoice() -> impl IntoView {
-    let choose = |e| {
-        let code = event_target_value(&e);
+    let account: Account = expect_context();
+    let choose = move |e| {
+        let Some(chosen) = find(&event_target_value(&e)) else {
+            return;
+        };
+        let code = chosen.code;
+        account.save_language(code);
         let cookie = format!("{COOKIE}={code}; Path=/; Max-Age=31536000; SameSite=Lax");
         let _ = document()
             .unchecked_into::<web_sys::HtmlDocument>()
             .set_cookie(&cookie);
         // The same page, loaded again.
-        let path = path();
-        let rest = split(&path).map_or("", |(_, rest)| rest);
-        let _ = window().location().set_href(&format!("/{code}{rest}"));
+        let _ = window().location().set_href(&switch(&path(), chosen));
     };
     view! {
         <select class="language" aria-label=t("Language") on:change=choose>
@@ -222,6 +234,8 @@ mod tests {
         for path in ["/", "/a/b", "/xx/a", "/entropy"] {
             assert!(parts(path).is_none(), "{path}");
         }
+        assert_eq!(switch("/de/a/b", &LANGUAGES[0]), "/en/a/b");
+        assert_eq!(switch("/api/x", &LANGUAGES[1]), "/api/x");
     }
 
     #[test]
