@@ -7,8 +7,9 @@ use common::catalog::{self, Catalog, Preparation};
 use crate::{
     activity::activity_page,
     content::{
-        Body, Choice, Course, CourseRow, EnrollPage, Entry, Landing, LessonPage, Link, Module,
-        ModuleLink, ModuleRow, Outline, Page, PlanPage, Subject, SubjectCard, Topic, TopicSection,
+        Body, Choice, Course, CourseRow, EnrollPage, Entry, ExamPage, Landing, LessonPage, Link,
+        Module, ModuleLink, ModuleRow, Outline, Page, PlanPage, Subject, SubjectCard, Topic,
+        TopicSection,
     },
     language::{language, root, t},
     parse::{self, markdown},
@@ -33,7 +34,10 @@ pub fn permalink(module: &str, name: Option<&str>) -> Option<String> {
     let module = catalog().resolve(module)?;
     match name {
         None => Some(module.url.clone()),
-        Some(name) => module.lesson(name).map(|l| l.url.clone()),
+        Some(name) => {
+            let mut all = module.written().chain(&module.exam);
+            all.find(|l| l.id == name).map(|l| l.url.clone())
+        }
     }
 }
 
@@ -93,6 +97,7 @@ fn all() -> BTreeMap<String, Page> {
             crumbs.truncate(3);
             crumbs.push(link(&l.title, &l.url));
             let next = m.written().skip_while(|o| o.id != l.id).nth(1);
+            let next = next.or(m.exam.as_ref());
             let body = LessonPage {
                 position: i + 1,
                 total: m.lessons.len(),
@@ -101,6 +106,18 @@ fn all() -> BTreeMap<String, Page> {
                 lesson: parse::lesson(m, l),
             };
             add(crumbs.clone(), Body::Lesson(body));
+        }
+        if let Some(exam) = &m.exam {
+            crumbs.truncate(3);
+            crumbs.push(link(&exam.title, &exam.url));
+            let body = ExamPage {
+                id: m.id.clone(),
+                module: link(&m.title, &m.url),
+                minutes: exam.minutes,
+                lessons: m.written().map(|l| link(&l.title, &l.url)).collect(),
+                exam: parse::lesson(m, exam),
+            };
+            add(crumbs, Body::Exam(body));
         }
     }
     pages.into_iter().map(|p| (p.path.clone(), p)).collect()
@@ -119,6 +136,7 @@ fn outline(module: &catalog::Module) -> Outline {
         id: module.id.clone(),
         planned: module.lessons.len() - lessons.len(),
         lessons,
+        exam: module.exam.as_ref().map(|e| e.key.clone()),
     }
 }
 
@@ -151,7 +169,11 @@ fn choice(module: &catalog::Module, optional: bool, why: Option<&String>) -> Cho
     Choice {
         module: module_link(module),
         summary: module.about.summary.clone(),
-        minutes: module.written().map(|l| l.minutes).sum(),
+        minutes: module
+            .written()
+            .chain(&module.exam)
+            .map(|l| l.minutes)
+            .sum(),
         needs: module.needs.clone(),
         optional,
         why: why.cloned(),
@@ -219,8 +241,9 @@ fn plan() -> PlanPage {
             .in_order()
             .into_iter()
             .map(|m| {
-                let lessons = m.written().map(|l| link(&l.title, &l.url));
-                (module_row(m, ""), lessons.collect())
+                let steps = m.written().chain(&m.exam);
+                let steps = steps.map(|l| link(&l.title, &l.url));
+                (module_row(m, ""), steps.collect())
             })
             .collect(),
     }
@@ -310,6 +333,10 @@ fn module(module: &catalog::Module) -> Module {
         this: module_link(module),
         about: markdown(&module.about.full),
         lessons: module.lessons.iter().map(entry).collect(),
+        exam: module
+            .exam
+            .as_ref()
+            .map(|e| (link(&e.title, &e.url), e.minutes)),
         needs: module_links(&module.needs),
         helps: module.helps.iter().map(helps).collect(),
         leads_to: catalog

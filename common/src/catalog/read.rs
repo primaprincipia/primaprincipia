@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::{
-    Catalog, Course, CourseModule, Entry, Lesson, Module, ORIGINAL, Problems, Subject, Topic,
+    Catalog, Course, CourseModule, EXAM, Entry, Lesson, Module, ORIGINAL, Problems, Subject, Topic,
     Written,
     place::{self, Folder, Place},
     settings::{
@@ -59,6 +59,9 @@ impl Catalog {
                 Place::Module(_) => Ok(()),
                 Place::Lesson { module, lesson } => {
                     Lesson::read(path, text).map(|l| catalog.set_title(module, lesson, l))
+                }
+                Place::Exam(module) => {
+                    Lesson::read(path, text).map(|l| catalog.add_exam(module, l))
                 }
                 Place::Subject { subject } => {
                     Subject::read(subject, text).map(|s| catalog.subjects.push(s))
@@ -133,6 +136,9 @@ impl Catalog {
                     l.url = format!("{}/{}", m.url, l.id);
                 }
             }
+            if let Some(exam) = &mut m.exam {
+                exam.url = format!("{}/{EXAM}", m.url);
+            }
         }
         for c in self.courses.values_mut() {
             c.url = format!("/{language}/{}/courses/{}", c.subject, c.id);
@@ -158,6 +164,19 @@ impl Catalog {
         }
     }
 
+    /// Modules without a `module.md` are reported elsewhere.
+    fn add_exam(&mut self, folder: Folder, exam: Lesson) {
+        if let Some(module) = self.at_mut(folder) {
+            module.exam = Some(Written {
+                id: EXAM.to_owned(),
+                key: format!("{}/{EXAM}", module.id),
+                url: String::new(),
+                title: exam.settings.title,
+                minutes: exam.settings.minutes.unwrap_or_default(),
+            });
+        }
+    }
+
     /// Use the translations into a language, where there are any.
     pub fn translate(&mut self, files: &[(&str, &str)], language: &str) -> Vec<String> {
         self.set_urls(language);
@@ -177,6 +196,13 @@ impl Catalog {
         let original = match place {
             Place::Lesson { module, lesson } => {
                 self.set_title(module, lesson, Lesson::read(path, text)?);
+                return Ok(());
+            }
+            Place::Exam(module) => {
+                let title = Lesson::read(path, text)?.settings.title;
+                if let Some(exam) = self.at_mut(module).and_then(|m| m.exam.as_mut()) {
+                    exam.title = title;
+                }
                 return Ok(());
             }
             Place::Module(folder) => {
@@ -269,6 +295,7 @@ impl Module {
         });
         Ok(Self {
             lessons: lessons.collect(),
+            exam: None,
             id,
             subject: folder.subject.to_owned(),
             topic: folder.topic.to_owned(),

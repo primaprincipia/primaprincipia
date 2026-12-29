@@ -942,6 +942,30 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn exams_have_to_be_passed() {
+        let mut browser = Browser::new().await;
+        let (shell, good) = ("/api/exam/cs-shell", r#"{"correct": 8, "questions": 10}"#);
+        let status = browser.send_json("PUT", shell, good).await.status();
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        browser.log_in("github", "ada", "").await;
+        for (path, score, expected) in [
+            // Without an exam
+            ("/api/exam/cs-c", good, StatusCode::NOT_FOUND),
+            (
+                shell,
+                r#"{"correct": 7, "questions": 10}"#,
+                StatusCode::UNPROCESSABLE_ENTITY,
+            ),
+            ("/api/exam/shell", good, StatusCode::NO_CONTENT),
+        ] {
+            let status = browser.send_json("PUT", path, score).await.status();
+            assert_eq!(status, expected, "{path}");
+        }
+        let me = browser.status().await.me.unwrap();
+        assert_eq!(Vec::from_iter(me.progress), ["cs-shell/exam"]);
+    }
+
+    #[tokio::test]
     async fn plans_need_an_account() {
         let mut browser = Browser::new().await;
         let shell = "/api/plan/module/cs-shell";

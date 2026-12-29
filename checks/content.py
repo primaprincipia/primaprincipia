@@ -24,7 +24,7 @@ def lessons():
     for module, folder in MODULES.items():
         for path in sorted(folder.glob("*.md")):
             name, _, language = path.stem.partition(".")
-            if name != "module":
+            if name not in ("module", "exam"):
                 found.append((f"{module}/{name}", language or "en"))
     return found
 

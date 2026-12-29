@@ -9,6 +9,7 @@ pub mod activity;
 #[cfg(feature = "ssr")]
 pub mod assemble;
 pub mod content;
+pub mod exam;
 mod figures;
 pub mod language;
 mod lesson;

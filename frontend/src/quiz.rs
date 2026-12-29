@@ -30,6 +30,56 @@ pub fn matches(given: &str, expected: &str) -> bool {
     }
 }
 
+pub fn is_right(question: &Question, given: &str) -> bool {
+    match &question.answer {
+        Answer::Text(expected) => matches(given, expected),
+        Answer::Choice { right, .. } => given == right.to_string(),
+    }
+}
+
+/// Where the reader answers a question. Its text needs the id `question-<index>`.
+#[component]
+pub fn AnswerField(
+    index: usize,
+    question: &'static Question,
+    /// In which order to show the options, or else as they were written.
+    #[prop(optional)]
+    order: Vec<usize>,
+    /// Whether the answer can't change anymore.
+    #[prop(into)]
+    fixed: Signal<bool>,
+    /// Gets the text, or the number of the option.
+    change: Callback<String>,
+) -> impl IntoView {
+    let label = format!("question-{index}");
+    let input = move |e| change.run(event_target_value(&e));
+    match &question.answer {
+        Answer::Text(_) => view! {
+            <input type="text" aria-labelledby=label autocomplete="off" spellcheck="false"
+                placeholder=t("Your answer") on:input=input readonly=fixed />
+        }
+        .into_any(),
+        Answer::Choice { options, .. } => {
+            let order = if order.is_empty() {
+                (0..options.len()).collect()
+            } else {
+                order
+            };
+            view! {
+                <div class="options" role="radiogroup" aria-labelledby=label>
+                    {order.into_iter().map(|n| view! {
+                        <label>
+                            <input type="radio" name=format!("q{index}") value=n on:change=input disabled=fixed />
+                            <span inner_html=options[n].as_str()></span>
+                        </label>
+                    }).collect_view()}
+                </div>
+            }
+            .into_any()
+        }
+    }
+}
+
 #[component]
 pub fn Quiz(
     lesson: &'static Lesson,
@@ -77,42 +127,23 @@ fn QuestionView(
         {
             return;
         }
-        let correct = given.with_untracked(|g| match &question.answer {
-            Answer::Text(expected) => matches(g, expected),
-            Answer::Choice { right, .. } => *g == right.to_string(),
-        });
+        let correct = given.with_untracked(|g| is_right(question, g));
         status.set(if correct {
             Status::Right
         } else {
             Status::Wrong
         });
     };
-    let input = move |e| {
-        given.set(event_target_value(&e));
+    let change = Callback::new(move |answer| {
+        given.set(answer);
         status.set(Status::Open);
-    };
-    let label = format!("question-{index}");
+    });
 
     view! {
         // Some browsers fill in old answers after a reload, without telling us.
-        <form autocomplete="off" on:submit=submit>
-            <div id=label.clone() inner_html=question.text.as_str()></div>
-            {match &question.answer {
-                Answer::Text(_) => view! {
-                    <input type="text" aria-labelledby=label autocomplete="off" spellcheck="false"
-                        placeholder=t("Your answer") on:input=input readonly=right />
-                }.into_any(),
-                Answer::Choice { options, .. } => view! {
-                    <div class="options" role="radiogroup" aria-labelledby=label>
-                        {options.iter().enumerate().map(|(n, option)| view! {
-                            <label>
-                                <input type="radio" name=format!("q{index}") value=n on:change=input disabled=right />
-                                <span inner_html=option.as_str()></span>
-                            </label>
-                        }).collect_view()}
-                    </div>
-                }.into_any(),
-            }}
+        <form class="question" autocomplete="off" on:submit=submit>
+            <div id=format!("question-{index}") inner_html=question.text.as_str()></div>
+            <AnswerField index question fixed=Signal::derive(right) change />
             <button type="submit" class:gone=right disabled=move || given.with(|g| g.trim().is_empty())>{t("Check")}</button>
             <div class="feedback" aria-live="polite">
                 {move || match status.get() {

@@ -47,6 +47,7 @@ async fn all(connection: &Connection, user: i64) -> Result<Vec<Event>, database:
     let sql = "SELECT at, 0 AS what, module || '/' || lesson FROM finished_lesson WHERE user = ?1
         UNION ALL SELECT at, 1, course FROM course_enrollment WHERE user = ?1
         UNION ALL SELECT at, 2, module FROM module_enrollment WHERE user = ?1 AND explicit = 1
+        UNION ALL SELECT at, 3, module FROM passed_exam WHERE user = ?1
         ORDER BY at, what DESC";
     let mut rows = connection.query(sql, [user]).await?;
     let (mut events, mut seen) = (Vec::new(), BTreeSet::new());
@@ -55,7 +56,8 @@ async fn all(connection: &Connection, user: i64) -> Result<Vec<Event>, database:
         let what = match row.get::<i64>(1)? {
             0 => What::Lesson(current(&id)),
             1 => What::Course(id),
-            _ => What::Module(current(&id)),
+            2 => What::Module(current(&id)),
+            _ => What::Exam(current(&id)),
         };
         // It can be there twice, if the module got a new id in between.
         if seen.insert(what.clone()) {
@@ -88,6 +90,7 @@ mod tests {
             "INSERT INTO course_enrollment (user, course, at) VALUES (1, 'learn-to-code', 10)",
             "INSERT INTO module_enrollment (user, module, at, explicit) VALUES
                 (1, 'cs-shell', 10, 0), (1, 'cs-c', 10, 1), (1, 'cs-binary', 30, 1)",
+            "INSERT INTO passed_exam VALUES (1, 'shell', 50, 9, 10)",
         ] {
             db.execute(sql, ()).await.unwrap();
         }
@@ -97,6 +100,7 @@ mod tests {
         assert_eq!(
             events,
             [
+                (50, What::Exam(id("cs-shell"))),
                 (30, What::Module(id("cs-binary"))),
                 (20, What::Lesson(id("cs-shell/pipes"))),
                 (10, What::Course(id("learn-to-code"))),

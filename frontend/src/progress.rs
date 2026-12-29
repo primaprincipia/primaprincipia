@@ -8,12 +8,13 @@ use leptos::prelude::*;
 use crate::{
     account::Account,
     content::Outline,
+    exam::Score,
     language::t,
     plan::{Item, Selection, Unneeded},
 };
 
-/// The account has keys of finished lessons (`module/lesson`), and of whole
-/// modules that the reader skips (`module`).
+/// The account has keys of finished lessons (`module/lesson`), of passed exams
+/// (`module/exam`), and of whole modules that the reader skips (`module`).
 #[derive(Clone, Copy)]
 pub struct Progress {
     account: Account,
@@ -24,7 +25,7 @@ pub struct Progress {
 /// What a module is to the reader. If several apply, the first one counts.
 #[derive(Clone, Copy, PartialEq)]
 pub enum State {
-    /// Finished every lesson.
+    /// Passed the exam, or finished every lesson if there is none.
     Done,
     /// The reader doesn't want to take it. It may still be in their plan, so that
     /// it's back when they change their mind.
@@ -56,16 +57,44 @@ impl Progress {
         }
     }
 
-    /// Only shows once the server has saved it.
     fn set(self, key: String, done: bool) {
-        self.failed.set(false);
         #[cfg(feature = "hydrate")]
-        leptos::task::spawn_local(async move {
+        {
             let url = format!("/api/progress/{key}");
             let request = if done {
                 gloo_net::http::Request::put(&url)
             } else {
                 gloo_net::http::Request::delete(&url)
+            };
+            self.save(request.build(), key, done);
+        }
+        #[cfg(not(feature = "hydrate"))]
+        let _ = (key, done);
+    }
+
+    /// By the id of the module and the key of its exam.
+    pub fn pass_exam(self, module: &str, key: &str, score: Score) {
+        #[cfg(feature = "hydrate")]
+        {
+            let request = gloo_net::http::Request::put(&format!("/api/exam/{module}"));
+            self.save(request.json(&score), key.to_owned(), true);
+        }
+        #[cfg(not(feature = "hydrate"))]
+        let _ = (module, key, score);
+    }
+
+    /// Only shows once the server has saved it.
+    #[cfg(feature = "hydrate")]
+    fn save(
+        self,
+        request: Result<gloo_net::http::Request, gloo_net::Error>,
+        key: String,
+        done: bool,
+    ) {
+        self.failed.set(false);
+        leptos::task::spawn_local(async move {
+            let Ok(request) = request else {
+                return self.failed.set(true);
             };
             match request.send().await {
                 Ok(response) if response.ok() => self.account.mark(key, done),
@@ -74,8 +103,6 @@ impl Progress {
                 _ => self.failed.set(true),
             }
         });
-        #[cfg(not(feature = "hydrate"))]
-        let _ = (key, done);
     }
 
     /// By the key of a lesson, such as `cs-shell/pipes`.
@@ -179,13 +206,23 @@ impl Progress {
         });
     }
 
+    /// Whether the last change couldn't be saved.
+    pub fn has_failed(self) -> bool {
+        self.failed.get()
+    }
+
+    /// By the key of a lesson or an exam.
     pub fn lesson(self, key: &str) -> bool {
         self.account.has(key)
     }
 
     pub fn state(self, module: &Outline) -> State {
         let id = &module.id;
-        if module.planned == 0 && module.lessons.iter().all(|l| self.lesson(l)) {
+        let done = match &module.exam {
+            Some(exam) => self.lesson(exam),
+            None => module.planned == 0 && module.lessons.iter().all(|l| self.lesson(l)),
+        };
+        if done {
             State::Done
         } else if self.account.has(id) {
             State::Skipped
@@ -198,12 +235,12 @@ impl Progress {
         }
     }
 
-    /// Whether there is a lesson left that is already written.
+    /// Whether there is a lesson left that is already written, or the exam.
     pub fn has_next(self, module: &Outline) -> bool {
-        module.lessons.iter().any(|l| !self.lesson(l))
+        module.steps().any(|l| !self.lesson(l))
     }
 
-    /// Finished every lesson.
+    /// Whether it is done.
     pub fn module(self, module: &Outline) -> bool {
         self.state(module) == State::Done
     }

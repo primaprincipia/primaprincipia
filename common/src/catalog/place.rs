@@ -2,6 +2,8 @@
 
 use std::fmt;
 
+use super::EXAM;
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Place<'a> {
     Subject { subject: &'a str },
@@ -9,6 +11,7 @@ pub(super) enum Place<'a> {
     Course { subject: &'a str, course: &'a str },
     Module(Folder<'a>),
     Lesson { module: Folder<'a>, lesson: &'a str },
+    Exam(Folder<'a>),
 }
 
 /// Where a module is.
@@ -37,6 +40,7 @@ impl<'a> Place<'a> {
                 };
                 match file {
                     "module" => Self::Module(module),
+                    EXAM => Self::Exam(module),
                     lesson => Self::Lesson { module, lesson },
                 }
             }
@@ -90,6 +94,7 @@ mod tests {
                 },
             ),
             ("s/topics/t/m/module.de.md", Place::Module(module)),
+            ("s/topics/t/m/exam.md", Place::Exam(module)),
             (
                 "s/topics/t/m/one.md",
                 Place::Lesson {

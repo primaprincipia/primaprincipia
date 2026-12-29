@@ -74,7 +74,7 @@ def test_enroll_in_a_course(visit):
     log_in(page, "Ada Plans")
     page.get_by_role("link", name="Enroll").click()
     shell = choice(page, "The shell")
-    expect(shell).to_contain_text("5 lessons, 2 of them ready · 40 min")
+    expect(shell).to_contain_text("5 lessons, 2 of them ready · 55 min")
     testing = choice(page, "Unit testing")
     expect(testing).to_contain_text("Optional")
     expect(testing.locator(".why")).to_contain_text("breaks something")

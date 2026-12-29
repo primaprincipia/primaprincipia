@@ -2,18 +2,21 @@
 //!
 //! `PUT` and `DELETE` on `/api/progress/<module>/<lesson>` say whether a lesson
 //! is finished, and without a lesson, whether someone skips a module.
+//! `PUT` on `/api/exam/<module>` says that someone has passed the exam, with their
+//! [`Score`]. The browser checks the answers, like those of the quizzes.
 //! `/api/account` returns all of it.
 
 use std::collections::BTreeSet;
 
 use axum::{
-    Router,
+    Json, Router,
     extract::{Path, State},
     http::{Method, StatusCode},
     routing::put,
 };
 use axum_extra::extract::cookie::CookieJar;
-use frontend::assemble::catalog;
+use common::catalog::EXAM;
+use frontend::{assemble::catalog, exam::Score};
 use libsql::{Connection, params};
 
 use crate::{database, login::Logins, site::in_original};
@@ -25,6 +28,7 @@ pub fn routes() -> Router<Logins> {
             "/api/progress/{module}/{lesson}",
             put(lesson).delete(lesson),
         )
+        .route("/api/exam/{module}", put(exam))
 }
 
 async fn module(
@@ -43,6 +47,52 @@ async fn lesson(
     jar: CookieJar,
 ) -> StatusCode {
     change(state, method, module, Some(lesson), jar).await
+}
+
+async fn exam(
+    State(logins): State<Logins>,
+    Path(module): Path<String>,
+    jar: CookieJar,
+    Json(score): Json<Score>,
+) -> StatusCode {
+    let id = in_original(|| {
+        let module = catalog().resolve(&module)?;
+        module.exam.as_ref().map(|_| module.id.as_str())
+    });
+    let Some(id) = id else {
+        return StatusCode::NOT_FOUND;
+    };
+    if !score.is_enough() {
+        return StatusCode::UNPROCESSABLE_ENTITY;
+    }
+    let save = async {
+        let Some((connection, user)) = logins.reader(&jar).await? else {
+            return Ok(StatusCode::UNAUTHORIZED);
+        };
+        pass(&connection, user, id, score).await?;
+        Ok::<_, crate::login::Error>(StatusCode::NO_CONTENT)
+    };
+    save.await.unwrap_or_else(|error| {
+        tracing::error!("can't save an exam: {error}");
+        StatusCode::SERVICE_UNAVAILABLE
+    })
+}
+
+/// Only the first time counts.
+async fn pass(
+    connection: &Connection,
+    user: i64,
+    module: &str,
+    score: Score,
+) -> Result<(), database::Error> {
+    connection
+        .execute(
+            "INSERT INTO passed_exam (user, module, correct, questions) VALUES (?1, ?2, ?3, ?4)
+            ON CONFLICT DO NOTHING",
+            params![user, module, score.correct, score.questions],
+        )
+        .await?;
+    Ok(())
 }
 
 async fn change(
@@ -134,12 +184,13 @@ async fn set(
     Ok(())
 }
 
-/// Finished lessons as `module/lesson`, and skipped modules as `module`, with the
-/// current ids of all modules.
+/// Finished lessons as `module/lesson`, passed exams as `module/exam`, and skipped
+/// modules as `module`, with the current ids of all modules.
 pub async fn all(connection: &Connection, user: i64) -> Result<BTreeSet<String>, database::Error> {
     let sql = "SELECT module || '/' || lesson FROM finished_lesson WHERE user = ?1
+        UNION ALL SELECT module || '/' || ?2 FROM passed_exam WHERE user = ?1
         UNION ALL SELECT module FROM known_module WHERE user = ?1";
-    let mut rows = connection.query(sql, [user]).await?;
+    let mut rows = connection.query(sql, params![user, EXAM]).await?;
     let mut all = BTreeSet::new();
     while let Some(row) = rows.next().await? {
         all.insert(current(&row.get::<String>(0)?));
@@ -161,6 +212,32 @@ mod tests {
         assert!(ids("cs-shell", Some("nope")).is_none());
         // A link with the former id saves the current one.
         assert_eq!(ids("shell", Some("pipes")).unwrap(), ["cs-shell", "shell"]);
+    }
+
+    #[tokio::test]
+    async fn only_the_first_time_counts() {
+        let folder = TempDir::new().unwrap();
+        let db = Database::test(&folder).await.connect().await.unwrap();
+        db.execute("INSERT INTO user (name) VALUES ('Ada')", ())
+            .await
+            .unwrap();
+        for correct in [8, 10] {
+            let score = Score {
+                correct,
+                questions: 10,
+            };
+            pass(&db, 1, "cs-shell", score).await.unwrap();
+        }
+        assert_eq!(
+            Vec::from_iter(all(&db, 1).await.unwrap()),
+            ["cs-shell/exam"]
+        );
+        let mut rows = db
+            .query("SELECT correct FROM passed_exam", ())
+            .await
+            .unwrap();
+        let correct: i64 = rows.next().await.unwrap().unwrap().get(0).unwrap();
+        assert_eq!(correct, 8);
     }
 
     #[tokio::test]

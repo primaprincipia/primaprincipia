@@ -37,7 +37,14 @@
       }
     }
 
-    .lessons .state {
+    /* Comes after all lessons, and isn't one of them */
+    .exam-link {
+      font-family: var(--sans);
+      margin: var(--space-s) 0 0;
+      padding-left: 1.4em;
+    }
+
+    .lessons .state, .exam-link .state {
       margin-left: var(--space-m);
     }
 

@@ -1,4 +1,4 @@
-/* The questions at the end of a lesson. */
+/* The questions at the end of a lesson, and those of an exam. */
 
 @layer components {
   .quiz {
@@ -33,7 +33,7 @@
       border-bottom: var(--border);
     }
 
-    form {
+    .question {
       display: grid;
       justify-items: start;
       gap: var(--space-m);

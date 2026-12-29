@@ -31,6 +31,8 @@ pub enum What {
     /// Enrolled in a course or a module, by its id.
     Course(String),
     Module(String),
+    /// Passed the exam of a module, by the id of that.
+    Exam(String),
 }
 
 /// Days since 1970, which was a Thursday.
@@ -119,11 +121,17 @@ pub fn Activity(
 fn describe(all: &'static PlanPage, events: Vec<Event>) -> Vec<Entry> {
     let mut lessons = BTreeMap::new();
     let mut modules = BTreeMap::new();
+    let mut exams = BTreeMap::new();
     for (row, links) in &all.modules {
         let outline = &row.module.outline;
         modules.insert(outline.id.as_str(), &row.module.link);
         for (key, link) in outline.lessons.iter().zip(links) {
             lessons.insert(key.as_str(), (link, &row.module.link));
+        }
+        if outline.exam.is_some()
+            && let Some(link) = links.last()
+        {
+            exams.insert(outline.id.as_str(), (link, &row.module.link));
         }
     }
     let courses = all.courses.iter().map(|(c, _)| (c.id.as_str(), &c.link));
@@ -134,6 +142,13 @@ fn describe(all: &'static PlanPage, events: Vec<Event>) -> Vec<Entry> {
                 let (link, module) = lessons.get(key.as_str())?;
                 let about = format!("{} · {}", t("Finished a lesson"), module.title);
                 (*link, about)
+            }
+            What::Exam(id) => {
+                let (link, module) = exams.get(id.as_str())?;
+                (
+                    *link,
+                    format!("{} · {}", t("Passed the exam"), module.title),
+                )
             }
             What::Course(id) => (
                 *courses.get(id.as_str())?,

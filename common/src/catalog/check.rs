@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use super::{
-    Catalog, Course, Module, Problems, Subject, TRANSLATIONS,
+    Catalog, Course, EXAM, Module, Problems, Subject, TRANSLATIONS,
     place::{self, Place},
     settings::translated_version,
 };
@@ -89,6 +89,11 @@ impl Catalog {
             Some(_) => {}
         }
         for l in m.written() {
+            if l.id == EXAM {
+                errors.push(format!(
+                    "{at}: “{EXAM}” can't be a lesson, its path is taken"
+                ));
+            }
             let path = format!("{}/{}.md", m.dir(), l.id);
             if find(files, &path).is_none() {
                 errors.push(format!("{at}: there is no lesson “{}”", l.id));
@@ -169,12 +174,17 @@ impl Catalog {
     }
 
     fn check_listed(&self, path: &str, problems: &mut Problems) {
-        if let Some(Place::Lesson { module, lesson }) = Place::of(path)
-            && self.at(module).is_none_or(|m| m.lesson(lesson).is_none())
-        {
-            problems
-                .errors
-                .push(format!("{path}: isn't listed in the module's module.md"));
+        let errors = &mut problems.errors;
+        match Place::of(path) {
+            Some(Place::Lesson { module, lesson })
+                if self.at(module).is_none_or(|m| m.lesson(lesson).is_none()) =>
+            {
+                errors.push(format!("{path}: isn't listed in the module's module.md"));
+            }
+            Some(Place::Exam(module)) if self.at(module).is_none() => {
+                errors.push(format!("{path}: there is no module.md for it"));
+            }
+            _ => {}
         }
     }
 
@@ -345,6 +355,16 @@ pub(super) mod tests {
         );
         error(&[("a", "nedes: b\n")], &[], "unknown field `nedes`");
         error(&[("a", "lessons: [gone]\n")], &[], "no lesson “gone”");
+        error(
+            &[("a", "lessons: [exam]\n")],
+            &[],
+            "“exam” can't be a lesson",
+        );
+        error(
+            &[("a", "")],
+            &[("s/topics/t/b/exam.md", &lesson_file(""))],
+            "there is no module.md for it",
+        );
         error(
             &[("a", "")],
             &[("s/topics/t/a/stray.md", &lesson_file(""))],

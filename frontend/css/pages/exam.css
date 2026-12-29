@@ -1,0 +1,69 @@
+/* The exam of a module: what to expect, the questions, and the result above
+   them. The questions themselves are in quiz.css. */
+
+@layer pages {
+  .exam {
+    & > * {
+      max-width: 40rem;
+    }
+
+    & > p:not(.state) {
+      font: var(--size-xl)/1.6 var(--serif);
+    }
+
+    /* Within paragraphs, which are prose otherwise */
+    .action, footer p {
+      font-family: var(--sans);
+    }
+
+    .quiz {
+      margin-top: var(--space-l);
+      padding-top: 0;
+      border-top: none;
+    }
+
+    /* The button to finish, and how many questions are answered */
+    .hand-in {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-l);
+      margin-top: var(--space-l);
+
+      .action {
+        margin-top: 0;
+      }
+    }
+
+    .outcome {
+      margin-top: var(--space-l);
+      padding: 20px;
+      background: var(--contrast-fill);
+      border-radius: var(--radius);
+
+      &.passed {
+        background: var(--accent-fill);
+      }
+
+      h2 {
+        margin: 0;
+        scroll-margin-top: 80px;
+
+        /* Only so that screen readers start here, it can't be used */
+        &:focus {
+          outline: none;
+        }
+      }
+
+      p {
+        margin: var(--space-s) 0 0;
+      }
+    }
+
+    footer {
+      margin-top: 40px;
+      color: var(--text-soft);
+      font-size: var(--size-m);
+    }
+  }
+}

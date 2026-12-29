@@ -10,6 +10,9 @@
 //!   options (`- [ ]` and one `- [x]`), a `hint:` for wrong answers, a `why:`
 //!   for right ones, and the heading to go back to in `see:`.
 //!
+//! An exam, `exam.md`, only has questions. They have no `hint:`, and `see:` is the
+//! name of a lesson in the same module.
+//!
 //! Links use the ids of modules: `[text](lesson:cs-shell/pipes)`,
 //! `[text](module:cs-shell)`, and `[text](file:cs-shell/server.log)` for a
 //! download from the `files` folder of that module.
@@ -25,7 +28,7 @@
 
 use std::{collections::BTreeMap, sync::LazyLock};
 
-use common::catalog::{self, Module, Written};
+use common::catalog::{self, EXAM, Module, Written};
 use pulldown_cmark::{Options, Parser, html};
 
 use crate::{
@@ -48,9 +51,9 @@ pub fn lesson(module: &Module, lesson: &Written) -> Lesson {
 fn translated(module: &Module, lesson: &Written, language: &str) -> Lesson {
     let file = |name: String| FILES.get(&format!("{}/{name}.md", module.dir()));
     let original = file(lesson.id.clone()).expect("checked by the build");
-    let original = parse(lesson, catalog::ORIGINAL, original, None);
+    let original = parse(module, lesson, catalog::ORIGINAL, original, None);
     match file(format!("{}.{language}", lesson.id)) {
-        Some(file) => parse(lesson, language, file, Some(&original)),
+        Some(file) => parse(module, lesson, language, file, Some(&original)),
         None => original,
     }
 }
@@ -193,7 +196,8 @@ fn inline(text: &str) -> String {
         .to_owned()
 }
 
-fn question(body: &str, passages: &[(Passage, String)]) -> Question {
+/// `find` looks up what it says at `see:`.
+fn question(body: &str, find: impl Fn(&str) -> Option<usize>) -> Question {
     let field = |name: &str| {
         body.lines()
             .find_map(|l| l.strip_prefix(name))
@@ -221,20 +225,17 @@ fn question(body: &str, passages: &[(Passage, String)]) -> Question {
         }
     };
     let see = field("see:").expect("see");
-    let heading = format!("## {see}\n");
     Question {
         text: markdown(body.lines().next().expect("question")),
         answer,
-        hint: inline(field("hint:").expect("hint")),
+        hint: inline(field("hint:").unwrap_or_default()),
         why: inline(field("why:").expect("why")),
-        see: passages
-            .iter()
-            .position(|(_, text)| text.contains(&heading))
-            .unwrap_or_else(|| panic!("no heading {see}")),
+        see: find(see).unwrap_or_else(|| panic!("there is no “{see}”")),
     }
 }
 
 fn parse(
+    module: &Module,
     lesson: &Written,
     language: &str,
     file: &catalog::Lesson,
@@ -265,7 +266,17 @@ fn parse(
             ));
         } else if line == "::: quiz" {
             let body: Vec<_> = lines.by_ref().take_while(|l| *l != ":::").collect();
-            quiz.push(question(&body.join("\n"), &passages));
+            let body = body.join("\n");
+            quiz.push(if lesson.id == EXAM {
+                question(&body, |see| module.written().position(|l| l.id == see))
+            } else {
+                let question = question(&body, |see| {
+                    let heading = format!("## {see}\n");
+                    passages.iter().position(|(_, t)| t.contains(&heading))
+                });
+                assert!(!question.hint.is_empty(), "no hint: {body}");
+                question
+            });
         } else if let Some((_, text)) = passages.last_mut() {
             text.push_str(line);
             text.push('\n');
@@ -313,7 +324,7 @@ mod tests {
     use crate::figures::last_step;
 
     fn lessons() -> Vec<Lesson> {
-        let read = |m: &'static Module| m.written().map(|l| lesson(m, l));
+        let read = |m: &'static Module| m.written().chain(&m.exam).map(|l| lesson(m, l));
         catalog().modules.values().flat_map(read).collect()
     }
 
@@ -351,7 +362,8 @@ mod tests {
             for language in catalog::TRANSLATIONS {
                 let (module, id) = original.key.split_once('/').unwrap();
                 let module = catalog().module(module);
-                let new = translated(module, module.lesson(id).unwrap(), language);
+                let found = module.written().chain(&module.exam).find(|l| l.id == id);
+                let new = translated(module, found.unwrap(), language);
                 let key = format!("{} ({language})", original.key);
                 let ids = |l: &Lesson| l.figures.iter().map(|f| f.id.clone()).collect::<Vec<_>>();
                 assert_eq!(ids(original), ids(&new), "{key}");
@@ -375,6 +387,20 @@ mod tests {
                 };
                 assert_eq!(answers(original), answers(&new), "{key}");
             }
+        }
+    }
+
+    #[test]
+    fn exams_have_enough_questions() {
+        for exam in lessons().iter().filter(|l| l.key.ends_with("/exam")) {
+            assert!(exam.passages.is_empty() && exam.figures.is_empty());
+            // So that the next attempt has some that are new.
+            assert!(
+                exam.quiz.len() > crate::exam::QUESTIONS as usize,
+                "{}",
+                exam.key
+            );
+            assert!(exam.quiz.iter().all(|q| q.hint.is_empty()), "{}", exam.key);
         }
     }
 

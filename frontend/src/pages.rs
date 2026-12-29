@@ -15,6 +15,7 @@ use crate::{
         Body, Course, CourseRow, Entry, Landing, Link, Loaded, Module, ModuleLink, ModuleRow,
         Outline, Page, Problem, Subject, Topic, load,
     },
+    exam::ExamView,
     language::{LanguageChoice, root, t, tf},
     lesson::LessonView,
     plan::{Activate, Enroll, EnrollView, Item, PlanView},
@@ -149,6 +150,7 @@ fn PageView(page: &'static Page) -> impl IntoView {
         Body::Activity(all) => view! { <ActivityView page all /> }.into_any(),
         Body::Enroll(this) => view! { <EnrollView page this /> }.into_any(),
         Body::Lesson(this) => view! { <LessonView page this /> }.into_any(),
+        Body::Exam(this) => view! { <ExamView page this /> }.into_any(),
     }
 }
 
@@ -404,6 +406,8 @@ pub fn how_far(module: &'static Outline, needs: &'static [ModuleLink]) -> impl F
         let state = progress.state(module);
         if matches!(state, State::Done | State::Skipped) {
             state.label().to_owned()
+        } else if module.exam.is_some() && finished > 0 && finished == module.lessons.len() {
+            t("Ready for the exam").to_owned()
         } else if finished > 0 {
             let all = module.lessons.len() + module.planned;
             tf("{} of {} lessons", &[&finished, &all])
@@ -449,10 +453,15 @@ fn ModuleView(page: &'static Page, module: &'static Module) -> impl IntoView {
     let outline = &module.this.outline;
     let id = outline.id.as_str();
     let next = move || {
-        module.lessons.iter().find_map(|entry| match entry {
+        // Whoever has passed the exam doesn't need the lessons that are left.
+        if progress.module(outline) {
+            return None;
+        }
+        let lesson = module.lessons.iter().find_map(|entry| match entry {
             Entry::Written { link, key, .. } => (!progress.lesson(key)).then_some(link),
             Entry::Planned(_) => None,
-        })
+        });
+        lesson.or(module.exam.as_ref().map(|(link, _)| link))
     };
     let started = move || outline.lessons.iter().any(|l| progress.lesson(l));
 
@@ -480,6 +489,12 @@ fn ModuleView(page: &'static Page, module: &'static Module) -> impl IntoView {
                         }),
                     }).collect_view()}
                 </ol>
+                {module.exam.as_ref().map(|(link, minutes)| view! {
+                    <p class="exam-link">
+                        <A href=link.url.as_str()>{link.title.as_str()}</A>
+                        <span class="state">{move || if progress.module(outline) { format!("✓ {}", t("Passed")) } else { tf("{} min", &[minutes]) }}</span>
+                    </p>
+                })}
 
                 {(!module.helps.is_empty()).then(|| view! {
                     <h2>{t("Not required, but helpful")}</h2>

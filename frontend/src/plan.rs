@@ -657,13 +657,13 @@ fn Planned(all: &'static PlanPage, plan: Plan) -> impl IntoView {
     }
 }
 
-/// An active module with its next lesson.
+/// An active module with its next lesson, or its exam.
 #[component]
 pub fn Learning(row: &'static ModuleRow, lessons: &'static [Link]) -> impl IntoView {
     let progress = expect_context::<Progress>();
     let ModuleLink { link, outline } = &row.module;
     let next = move || {
-        let mut all = outline.lessons.iter().zip(lessons);
+        let mut all = outline.steps().zip(lessons);
         all.find(|(key, _)| !progress.lesson(key)).map(|(_, l)| l)
     };
     let started = move || outline.lessons.iter().any(|l| progress.lesson(l));

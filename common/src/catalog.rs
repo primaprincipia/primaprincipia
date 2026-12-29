@@ -8,6 +8,7 @@
 //!   topics/<topic>/<module>/
 //!     module.md                       id, title, needs, helps, lessons
 //!     <lesson>.md
+//!     exam.md                         questions about all lessons, optional
 //!     files/                          downloads for lessons
 //! ```
 //!
@@ -64,6 +65,9 @@ pub use settings::{Lesson, LessonSettings};
 /// Language of everything without a translation.
 pub const ORIGINAL: &str = "en";
 
+/// Name of the file with the exam of a module, which no lesson can have.
+pub const EXAM: &str = "exam";
+
 /// Languages that there can be translations for.
 pub const TRANSLATIONS: &[&str] = &["de"];
 
@@ -119,6 +123,8 @@ pub struct Module {
     pub helps: Vec<(String, String)>,
     pub formerly: Vec<String>,
     pub lessons: Vec<Entry>,
+    /// Passing it finishes the module. It has a key and a file like a lesson.
+    pub exam: Option<Written>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -293,8 +299,12 @@ impl Module {
         })
     }
 
-    /// Whether someone has finished all lessons. `done` has their keys.
+    /// Whether someone has passed the exam, or finished all lessons if there is
+    /// none. `done` has the keys of both.
     pub fn is_done(&self, done: &BTreeSet<String>) -> bool {
+        if let Some(exam) = &self.exam {
+            return done.contains(&exam.key);
+        }
         let finished = |entry: &Entry| match entry {
             Entry::Written(lesson) => done.contains(&lesson.key),
             Entry::Planned(_) => false,
@@ -345,6 +355,24 @@ mod tests {
         let ids = |m: &[&Module]| m.iter().map(|m| m.id.clone()).collect::<Vec<_>>();
         assert_eq!(ids(&found.required), ["a", "b", "c"]);
         assert_eq!(ids(&found.optional), ["x", "e"]);
+    }
+
+    #[test]
+    fn an_exam_decides_when_a_module_is_done() {
+        let module = "---\nid: m\ntitle: T\nlessons: [one, planned: Two]\n---\nText";
+        let lesson = "---\ntitle: L\nminutes: 5\nlicense: X\nlicense_url: https://x\n---\n";
+        let files = [
+            ("s/topics/t/m/module.md", module),
+            ("s/topics/t/m/one.md", lesson),
+            ("s/topics/t/m/exam.md", lesson),
+        ];
+        let done = |keys: &[&str], files| {
+            let keys = keys.iter().map(|k| (*k).to_owned()).collect();
+            Catalog::read(files).0.module("m").is_done(&keys)
+        };
+        assert!(!done(&["m/one"], &files));
+        assert!(done(&["m/exam"], &files));
+        assert!(!done(&["m/one", "m/exam"], &files[..2]));
     }
 
     #[test]

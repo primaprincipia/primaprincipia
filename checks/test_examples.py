@@ -27,6 +27,41 @@ PIPES_CLAIMS = [
     ("echo hi | tr a-z A-Z | tee c; cat c", "HI\nHI"),
 ]
 
+# What the exam of the shell module says.
+EXAM_CLAIMS = [
+    ("grep error app.log | wc -l > count.txt", ""),
+    ("grep error app.log | wc -l > count.txt; cat count.txt", "3"),
+    (
+        r"printf '1\n2\n3\n' > n; echo Ada >> n; wc -l < n; echo Ben > n; wc -l < n",
+        "4\n1",
+    ),
+    (
+        "cat app.log missing.log | wc -l",
+        "cat: missing.log: No such file or directory\n6",
+    ),
+    (r"printf 'b\na\nb\n' > v; uniq v | wc -l; uniq v | sort | wc -l", "3\n3"),
+    (r"printf 'b\na\nb\n' > v; sort v | uniq", "a\nb"),
+    (
+        r"printf 'd\nc\nd\nb\nc\na\nd\nb\n' > w; "
+        "sort w | uniq -c | sort -rn | head -n 1; sort w | uniq -c | head -n 1",
+        "3 d\n1 a",
+    ),
+    ("echo '2024-11-03 anna login' | cut -d ' ' -f 1 | cut -d '-' -f 2", "11"),
+    (
+        "echo 'echo hi' > backup; chmod +x backup; ./backup; "
+        "backup 2>&1 | grep -o 'command not found'",
+        "hi\ncommand not found",
+    ),
+    ("echo 'echo ${2:-10}' > show; bash show 3", "10"),
+    ("echo 'exit 1' > check; chmod +x check; ./check && echo fine", ""),
+    (
+        r"printf '08:01 info 0 errors\n08:02 error disk full\n08:03 warning many errors\n'"
+        " > l; grep -c error l; grep -c ' error ' l",
+        "3\n1",
+    ),
+    ("""echo 'echo $#' > report; bash report "old server.log" 3""", "2"),
+]
+
 
 @pytest.fixture
 def app_log(tmp_path):
@@ -57,8 +92,8 @@ def test_pipes_figures(app_log):
             assert bash(command, app_log) == normal(output), command
 
 
-@pytest.mark.parametrize("command, output", PIPES_CLAIMS)
-def test_pipes_claims(app_log, command, output):
+@pytest.mark.parametrize("command, output", PIPES_CLAIMS + EXAM_CLAIMS)
+def test_claims(app_log, command, output):
     assert bash(command, app_log) == normal(output)
 
 

@@ -37,6 +37,15 @@ SELECT json_object(
         ))
         FROM (SELECT * FROM known_module WHERE user = ?1 ORDER BY at)
     ),
+    'passed_exam', (
+        SELECT json_group_array(json_object(
+            'module', module,
+            'at', strftime('%Y-%m-%dT%H:%M:%SZ', at, 'unixepoch'),
+            'correct', correct,
+            'questions', questions
+        ))
+        FROM (SELECT * FROM passed_exam WHERE user = ?1 ORDER BY at)
+    ),
     'course_enrollment', (
         SELECT json_group_array(json_object(
             'course', course,

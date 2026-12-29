@@ -113,6 +113,7 @@ pub enum Body {
     Course(Course),
     Module(Module),
     Lesson(LessonPage),
+    Exam(ExamPage),
     Profile(PlanPage),
     Plan(PlanPage),
     Activity(PlanPage),
@@ -133,6 +134,15 @@ pub struct Outline {
     pub lessons: Vec<String>,
     /// How many are still to be written.
     pub planned: usize,
+    /// Key of the exam, if there is one. Then only that finishes the module.
+    pub exam: Option<String>,
+}
+
+impl Outline {
+    /// Keys of everything to do: the lessons, and then the exam.
+    pub fn steps(&self) -> impl Iterator<Item = &String> {
+        self.lessons.iter().chain(&self.exam)
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -168,7 +178,7 @@ pub struct EnrollPage {
 pub struct Choice {
     pub module: ModuleLink,
     pub summary: String,
-    /// How long all written lessons take.
+    /// How long all written lessons and the exam take.
     pub minutes: u32,
     /// Ids of what it needs itself.
     pub needs: Vec<String>,
@@ -228,7 +238,7 @@ pub struct Topic {
 pub struct PlanPage {
     /// With the ids of all modules, in the order in which to learn them.
     pub courses: Vec<(CourseRow, Vec<String>)>,
-    /// With the lessons that are written. Each after those that it needs.
+    /// With what [`Outline::steps`] leads to. Each after those that it needs.
     pub modules: Vec<(ModuleRow, Vec<Link>)>,
 }
 
@@ -245,6 +255,8 @@ pub struct Module {
     pub this: ModuleLink,
     pub about: String,
     pub lessons: Vec<Entry>,
+    /// With the minutes that it takes.
+    pub exam: Option<(Link, u32)>,
     pub needs: Vec<ModuleLink>,
     /// Modules, and what they help with.
     pub helps: Vec<(ModuleLink, String)>,
@@ -277,6 +289,18 @@ pub struct LessonPage {
 }
 
 #[derive(Serialize, Deserialize)]
+pub struct ExamPage {
+    /// Id of the module.
+    pub id: String,
+    pub module: Link,
+    pub minutes: u32,
+    pub lessons: Vec<Link>,
+    /// Only has questions, more than an attempt needs.
+    pub exam: Lesson,
+}
+
+/// Also an exam, which has no figures and passages.
+#[derive(Serialize, Deserialize)]
 pub struct Lesson {
     /// Identifies it in saved progress, such as `cs-shell/pipes`.
     pub key: String,
@@ -295,9 +319,10 @@ pub struct Lesson {
 pub struct Question {
     pub text: String,
     pub answer: Answer,
+    /// Exams have none.
     pub hint: String,
     pub why: String,
-    /// Passage that explains it.
+    /// Passage that explains it, or the lesson for a question of an exam.
     pub see: usize,
 }
 

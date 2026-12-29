@@ -13,7 +13,7 @@ Three modules with lessons, and placeholders for others. Needs
 - `content/<subject>/`: a subject, with a `subject.md`, its `courses/` and its
   `topics/`.
 - `content/<subject>/topics/<topic>/<module>/`: a module, with a `module.md`,
-  its lessons, and `files/` that they offer for download.
+  its lessons, an `exam.md` if it has one, and `files/` for download.
 - `content/**/*.de.md`: translations, next to their originals.
 - `content/interface.de.txt`: translations of all texts in the Rust code.
 - `checks/`: starts the built server, opens its pages in real browsers, and runs
@@ -35,7 +35,7 @@ Three modules with lessons, and placeholders for others. Needs
   lists the changes to its tables, which are in `migrations/`. Locally it is
   `target/database.sqlite`. `accounts.rs` has all queries about accounts, and
   `login.rs` logs readers in with GitHub and Google, and answers requests about
-  their account. `progress.rs` stores what they have finished, and
+  their account. `progress.rs` stores what they have finished and passed, and
   `plan.rs` what they have enrolled in. `activity.rs` works out from their dates
   what they did when, so there is no table for it.
   `accounts_data.sql` collects everything about someone for the download.
@@ -50,11 +50,12 @@ Three modules with lessons, and placeholders for others. Needs
     quizzes is described at the top.
   - `lesson.rs`: lesson page. Figures sit beside the text, or within it on small
     screens.
+  - `exam.rs`: the exam of a module.
   - `figures/`: code, tables, terminals and interactive drawings.
   - `machine.rs`, `vm.rs`, `pipeline.rs`: the simulations behind them.
   - `pages.rs`: loads pages and shows them: landing page, subjects, topics,
     courses and modules.
-  - `progress.rs`: finished lessons, which belong to the account.
+  - `progress.rs`: finished lessons and passed exams, which belong to the account.
   - `profile.rs`: the reader's profile.
   - `activity.rs`: what they have done, as a map of the year and a list.
   - `plan.rs`: the reader's plan, and the page to enroll in something.
@@ -100,6 +101,14 @@ What we agreed on, and why. These can change, but not by accident.
   section.
 - Each lesson ends with a quiz, and passing it marks the lesson as done, for
   readers with an account.
+- A module can end with an exam, and then only passing that makes it done. Its
+  questions combine several lessons and don't repeat the quizzes. There are more
+  than an attempt needs, best about 20, so that each attempt differs.
+- An exam has 10 questions without hints, and 8 right answers pass. Afterwards,
+  wrong ones lead to their lesson, but don't show the right answer. Anyone can
+  take it at any time, without the lessons, and as often as they like.
+- The browser checks quizzes and exams, so passing proves nothing to others. That
+  would have to change before we give out certificates.
 - Broken content fails the build: unknown ids, circular dependencies, dead
   links, unlisted files.
 
@@ -169,7 +178,7 @@ out the structure.
   shows active modules first, with their next lesson.
 - Skipped is never shown as done, but isn't in the way either: it isn't suggested
   as next, and nothing waits for it. There is no "I know this", because nobody
-  could check it. Whoever knows something can answer the quizzes.
+  could check it. Whoever knows something can take the exam, or answer the quizzes.
 - Enrolling in a course or a module puts it into the reader's plan. A page shows
   all modules in the order in which to learn them, where required ones can be
   skipped and optional ones added. Nothing is saved before the reader confirms.

@@ -20,9 +20,9 @@ use crate::{
     quiz::Quiz,
 };
 
-/// Added to the address when someone passes the quiz and then logs in. The page
+/// Added to the address when someone passes the quiz or an exam and then logs in. The page
 /// is loaded again, and would have forgotten it.
-const PASSED: &str = "passed";
+pub const PASSED: &str = "passed";
 
 /// Whether the reader wants figures beside the text. Shared by all lessons.
 #[derive(Clone, Copy)]
@@ -139,17 +139,23 @@ pub fn LessonView(page: &'static Page, this: &'static LessonPage) -> impl IntoVi
                 {lesson.passages.iter().enumerate().map(passage).collect_view()}
                 <Quiz lesson=lesson go_to=go_to passed=passed />
                 <Finish page this passed />
-                <footer>
-                    {lesson.source.as_ref().map(|(name, url, changes)| view! {
-                        <p>{t("Adapted from")} " " <a href=url.as_str()>{name.as_str()}</a> ". " {changes.as_str()}</p>
-                    })}
-                    <p>{t("This lesson is licensed under")} " " <a href=lesson.license_url.as_str()>{lesson.license.as_str()}</a> "."</p>
-                </footer>
+                <footer><Origin lesson licensed=t("This lesson is licensed under") /></footer>
             </article>
             <aside aria-label=t("Figure for the current passage")>
                 {lesson.figures.iter().enumerate().map(panel).collect_view()}
             </aside>
         </main>
+    }
+}
+
+/// Where a lesson or an exam comes from, and what others may do with it.
+#[component]
+pub fn Origin(lesson: &'static Lesson, licensed: &'static str) -> impl IntoView {
+    view! {
+        {lesson.source.as_ref().map(|(name, url, changes)| view! {
+            <p>{t("Adapted from")} " " <a href=url.as_str()>{name.as_str()}</a> ". " {changes.as_str()}</p>
+        })}
+        <p>{licensed} " " <a href=lesson.license_url.as_str()>{lesson.license.as_str()}</a> "."</p>
     }
 }
 
