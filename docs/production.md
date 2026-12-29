@@ -84,8 +84,7 @@ offers to log in:
 
 Both ask for the address that they lead back to, which has to match exactly:
 `https://primaprincipia.org/api/login/github/callback`, and the same with
-`google`. Logins only work on `primaprincipia.org`. `www` should redirect
-there, but doesn't yet.
+`google`. Logins only work on `primaprincipia.org`, which `www` redirects to.
 
 To try it locally, create separate apps with `http://localhost:3000` instead, and
 put the settings into `.env`, which `just serve` reads.
@@ -97,7 +96,12 @@ anyone.
 
 The pull zone is `7277518`. Its hostnames are `primaprincipia.org`,
 `www.primaprincipia.org` and `mc-mh26d034ap.bunny.run`, which Bunny chose. New
-ones belong into the same zone. The DNS is at Namecheap.
+ones belong into the same zone. The domain is registered at Namecheap, and its
+DNS is at Bunny, still without DNSSEC.
+
+An edge rule redirects `*://www.primaprincipia.org*` to
+`https://primaprincipia.org{{path}}`, which includes the query string. The
+address that Bunny chose shows the site itself, but nobody can log in there.
 
 The server decides what may be kept and for how long, in `backend/src/site.rs`.
 The CDN only has to follow that:
