@@ -1,4 +1,4 @@
-//! What the reader has signed up for.
+//! What the reader has enrolled in.
 //!
 //! The page lists all modules and courses in an order that works, the same for
 //! everyone, and the browser only shows those in the reader's plan.
@@ -25,7 +25,7 @@ pub struct Plan {
     pub modules: BTreeSet<String>,
 }
 
-/// What readers can sign up for. Courses only have their id.
+/// What readers can enroll in. Courses only have their id.
 #[derive(Clone, Copy)]
 pub enum Item {
     Course(&'static str),
@@ -43,13 +43,13 @@ impl Item {
 
 /// Path of the reader's plan.
 pub fn plan_page() -> String {
-    format!("{}/plan", root())
+    format!("{}/profile/plan", root())
 }
 
 /// Adds something to the plan or removes it, for readers with an account. Asks
 /// what else to add, if there is anything to choose.
 #[component]
-pub fn SignUp(item: Item, title: &'static str, choices: &'static [Choice]) -> impl IntoView {
+pub fn Enroll(item: Item, title: &'static str, choices: &'static [Choice]) -> impl IntoView {
     let account = expect_context::<Account>();
     let progress = expect_context::<Progress>();
     let dialog = NodeRef::<html::Dialog>::new();
@@ -77,7 +77,7 @@ pub fn SignUp(item: Item, title: &'static str, choices: &'static [Choice]) -> im
         shown.get().then(|| {
             view! {
                 <button on:click=click>
-                    {move || if planned.get() { t("Remove from your plan") } else { t("Add to your plan") }}
+                    {move || if planned.get() { t("Unenroll") } else { t("Enroll") }}
                 </button>
                 <dialog node_ref=dialog class="choose" aria-labelledby="choose-title">
                     <Choose item title choices chosen dialog />
@@ -169,12 +169,12 @@ fn Choose(
         Item::Module(_) => t("Not required, but helpful"),
     };
     view! {
-        <h2 id="choose-title">{tf("Add “{}”", &[&title])}</h2>
+        <h2 id="choose-title">{tf("Enroll in “{}”", &[&title])}</h2>
         <p>{t("Choose which modules to add.")}</p>
         {group(needed, true)}
         {group(optional, false)}
         <div class="buttons">
-            <button class="primary" on:click=add>{t("Add to your plan")}</button>
+            <button class="primary" on:click=add>{t("Enroll")}</button>
             {only.then(|| view! {
                 <button on:click=move |_| chosen.update(BTreeSet::clear)>{t("Only this module")}</button>
             })}
@@ -191,7 +191,7 @@ pub fn PlanView(page: &'static Page, all: &'static PlanPage) -> impl IntoView {
     let body = move || {
         match plan.get() {
         Some(plan) if plan == Plan::default() => view! {
-            <p>{t("Your plan is empty. Open a course or a module that interests you, and add it.")}</p>
+            <p>{t("Your plan is empty. Open a course or a module that interests you, and enroll in it.")}</p>
             <p><A href=root()>{t("Find something to learn")}</A></p>
         }
         .into_any(),

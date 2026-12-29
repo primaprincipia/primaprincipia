@@ -36,7 +36,7 @@ Three modules with lessons, and placeholders for others. Needs
   `target/database.sqlite`. `accounts.rs` has all queries about accounts, and
   `login.rs` logs readers in with GitHub and Google, and answers requests about
   their account. `progress.rs` stores what they have finished, and
-  `plan.rs` what they have signed up for.
+  `plan.rs` what they have enrolled in.
   `accounts_data.sql` collects everything about someone for the download.
 - `frontend/`: the pages, built both for the server and for the browser.
   `build.rs` checks the content and embeds it into the server. In `src/`:
@@ -155,17 +155,19 @@ out the structure.
 - Lessons can be read without JavaScript, with the figures within the text.
 - Progress is stored in the account, and nowhere else. Without one, lessons and
   quizzes work the same, but nothing is marked as done.
-- A module has one state: done, known, active, chosen or none. If several apply,
+- A module has one state: done, known, active, enrolled or none. If several apply,
   the first one counts. Readers can only choose modules that are none of them.
   Active is still to come.
-- Signing up for a course or a module puts it into the reader's plan. A dialog
-  offers what it needs, which is ticked, and what helps, which isn't. `/en/plan` lists every module, the same for everyone, and the browser
+- Enrolling in a course or a module puts it into the reader's plan. A dialog
+  offers what it needs, which is ticked, and what helps, which isn't.
+  `/en/profile/plan` lists every module, the same for everyone, and the browser
   only shows those in the plan.
 - URLs follow the folders: `/en/<subject>`, `/en/<subject>/<topic>`,
   `/en/<subject>/<topic>/<module>`,
   `/en/<subject>/<topic>/<module>/<lesson>` and
-  `/en/<subject>/courses/<course>`. `/en/login`, `/en/plan`, `/en/settings`
-  and later `/en/profile` are about the account.
+  `/en/<subject>/courses/<course>`. `/en/login`,
+  `/en/settings` and everything below `/en/profile` are about the account:
+  `plan` for now, later also `activity` and `schedule`.
 - `/en/module/<id>` and `/en/module/<id>/<lesson>` lead to the current path. Use
   them for links that have to last, such as in emails.
 - Downloads are at `/files/<id>/<file>`, without a language.

@@ -1,4 +1,4 @@
-"""Signing up for courses and modules, which puts them into the reader's plan."""
+"""Enrolling in courses and modules, which puts them into the reader's plan."""
 
 from playwright.sync_api import expect
 
@@ -9,24 +9,24 @@ COURSE = "/en/computer-science/courses/learn-to-code"
 
 def dialog(page):
     """Opens the dialog that asks what else to add."""
-    page.get_by_role("button", name="Add to your plan").click()
+    page.get_by_role("button", name="Enroll", exact=True).click()
     expect(page.get_by_role("dialog")).to_be_visible()
     return page.get_by_role("dialog")
 
 
 def add(page):
-    dialog(page).get_by_role("button", name="Add to your plan").click()
+    dialog(page).get_by_role("button", name="Enroll", exact=True).click()
     expect(page.get_by_role("dialog")).to_be_hidden()
-    expect(page.get_by_role("button", name="Remove from your plan")).to_be_visible()
+    expect(page.get_by_role("button", name="Unenroll")).to_be_visible()
 
 
 def remove(page):
-    page.get_by_role("button", name="Remove from your plan").click()
-    expect(page.get_by_role("button", name="Add to your plan")).to_be_visible()
+    page.get_by_role("button", name="Unenroll").click()
+    expect(page.get_by_role("button", name="Enroll", exact=True)).to_be_visible()
 
 
 def test_plan_needs_an_account(visit):
-    page = visit("/en/plan")
+    page = visit("/en/profile/plan")
     heading(page, "Your plan")
     page.locator("main").get_by_role("link", name="Log in").wait_for()
     expect(page.locator(".bar .plan")).to_have_count(0)
@@ -35,7 +35,7 @@ def test_plan_needs_an_account(visit):
     expect(page.get_by_role("button", name="plan")).to_have_count(0)
 
 
-def test_sign_up_for_a_course(visit):
+def test_enroll_in_a_course(visit):
     page = visit(COURSE)
     log_in(page, "Ada Plans")
     modules = page.locator(".rows").first.locator(".row b").all_text_contents()
@@ -64,10 +64,10 @@ def test_sign_up_for_a_course(visit):
     expect(page.locator("main")).to_contain_text("Your plan is empty.")
 
 
-def test_sign_up_for_a_module(visit):
+def test_enroll_in_a_module(visit):
     page = visit(module_path("cs-shell", "de"))
     log_in(page, "Ada Picks")
-    page.get_by_role("button", name="Zu deinem Plan hinzufügen").click()
+    page.get_by_role("button", name="Einschreiben").click()
     page.locator(".bar .plan").get_by_role("link", name="Dein Plan").click()
     heading(page, "Dein Plan")
     expect(row(page, "Die Shell")).to_be_visible()
@@ -90,9 +90,9 @@ def test_unsaved_plan(visit):
     page = visit(COURSE, problems=("Failed to load resource", "503"))
     log_in(page, "Ada Fails")
     page.route("**/api/plan/**", lambda route: route.fulfill(status=503))
-    dialog(page).get_by_role("button", name="Add to your plan").click()
+    dialog(page).get_by_role("button", name="Enroll", exact=True).click()
     expect(page.get_by_role("alert")).to_contain_text("couldn't be saved")
-    expect(page.get_by_role("button", name="Add to your plan")).to_be_visible()
+    expect(page.get_by_role("button", name="Enroll", exact=True)).to_be_visible()
 
 
 def test_choose_modules(visit):
@@ -102,7 +102,7 @@ def test_choose_modules(visit):
     page.get_by_role("button", name="I already know this").click()
     page.get_by_role("button", name="I don't know this after all").wait_for()
     # There is nothing to choose any more.
-    expect(page.get_by_role("button", name="Add to your plan")).to_have_count(0)
+    expect(page.get_by_role("button", name="Enroll", exact=True)).to_have_count(0)
 
     go(page, module_path("cs-memory"))
     box = dialog(page)
@@ -118,7 +118,7 @@ def test_choose_modules(visit):
     # Cancelling changes nothing, also with the keyboard.
     page.keyboard.press("Escape")
     expect(box).to_be_hidden()
-    expect(page.get_by_role("button", name="Add to your plan")).to_be_visible()
+    expect(page.get_by_role("button", name="Enroll", exact=True)).to_be_visible()
 
     # Ticking something also ticks what it needs.
     dialog(page).get_by_role("button", name="Only this module").click()
@@ -126,7 +126,7 @@ def test_choose_modules(visit):
     expect(python).not_to_be_checked()
     box.get_by_role("checkbox", name="C basics").check()
     expect(python).to_be_checked()
-    box.get_by_role("button", name="Add to your plan").click()
+    box.get_by_role("button", name="Enroll", exact=True).click()
     page.locator(".bar .plan a").click()
     heading(page, "Your plan")
     expect(page.locator(".rows .row b")).to_have_text(

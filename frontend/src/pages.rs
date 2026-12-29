@@ -16,7 +16,7 @@ use crate::{
     },
     language::{LanguageChoice, root, t, tf},
     lesson::LessonView,
-    plan::{Item, PlanView, SignUp},
+    plan::{Enroll, Item, PlanView},
     progress::{Progress, State, Unsaved},
 };
 
@@ -310,7 +310,7 @@ fn CourseView(page: &'static Page, course: &'static Course) -> impl IntoView {
                     Some(m) => Either::Left(view! { <Action link=&m.link started=started() /> }),
                     None => Either::Right(view! { <p><b>{t("You have completed this course.")}</b></p> }),
                 }}
-                <div class="signup"><SignUp item=Item::Course(&course.id) title=page.title() choices=&course.choices /> " " <Unsaved /></div>
+                <div class="enroll"><Enroll item=Item::Course(&course.id) title=page.title() choices=&course.choices /> " " <Unsaved /></div>
             </div>
             <h2>{t("Modules")}</h2>
             {added.then(|| view! {
@@ -446,7 +446,7 @@ fn ModuleView(page: &'static Page, module: &'static Module) -> impl IntoView {
                 <div class="lead" inner_html=module.about.as_str()></div>
                 <p class="state">{status(outline, &module.needs)}</p>
                 {move || next().map(|link| view! { <Action link started=started() /> })}
-                <div class="signup"><SignUp item=Item::Module(outline) title=page.title() choices=&module.choices /></div>
+                <div class="enroll"><Enroll item=Item::Module(outline) title=page.title() choices=&module.choices /></div>
 
                 <h2>{t("Lessons")}</h2>
                 <ol class="lessons">

@@ -1,14 +1,14 @@
--- What readers have signed up for. Ids of modules can be former ones, as in the
+-- What readers have enrolled in. Ids of modules can be former ones, as in the
 -- progress.
 
-CREATE TABLE course_signup (
+CREATE TABLE course_enrollment (
     user INTEGER NOT NULL REFERENCES user ON DELETE CASCADE,
     course TEXT NOT NULL,
     at INTEGER NOT NULL DEFAULT (unixepoch()),
     PRIMARY KEY (user, course)
 ) STRICT;
 
-CREATE TABLE module_signup (
+CREATE TABLE module_enrollment (
     user INTEGER NOT NULL REFERENCES user ON DELETE CASCADE,
     module TEXT NOT NULL,
     at INTEGER NOT NULL DEFAULT (unixepoch()),

@@ -24,7 +24,7 @@ pub enum State {
     /// The reader skips it, because they already know it.
     Known,
     /// Part of their plan.
-    Chosen,
+    Enrolled,
     None,
 }
 
@@ -33,7 +33,7 @@ impl State {
         match self {
             Self::Done => t("Done"),
             Self::Known => t("Known"),
-            Self::Chosen => t("In your plan"),
+            Self::Enrolled => t("Enrolled"),
             Self::None => "",
         }
     }
@@ -125,7 +125,7 @@ impl Progress {
         } else if self.known(id) {
             State::Known
         } else if self.account.plan(|p| p.modules.contains(id)) == Some(true) {
-            State::Chosen
+            State::Enrolled
         } else {
             State::None
         }

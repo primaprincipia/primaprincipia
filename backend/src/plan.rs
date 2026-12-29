@@ -1,4 +1,4 @@
-//! What readers have signed up for, as part of their account.
+//! What readers have enrolled in, as part of their account.
 //!
 //! `PUT` and `DELETE` on `/api/plan/course/<id>` and `/api/plan/module/<id>` add
 //! something to the plan or remove it, and return the plan afterwards.
@@ -129,7 +129,7 @@ fn list<'a>(ids: impl IntoIterator<Item = &'a str>) -> String {
     serde_json::json!(ids.into_iter().collect::<Vec<_>>()).to_string()
 }
 
-/// What readers sign up for.
+/// What readers enroll in.
 #[derive(Clone, Copy)]
 enum Item<'a> {
     Course(&'a Course),
@@ -177,7 +177,7 @@ async fn add(
     if let Item::Course(course) = item {
         transaction
             .execute(
-                "INSERT INTO course_signup (user, course) VALUES (?1, ?2)
+                "INSERT INTO course_enrollment (user, course) VALUES (?1, ?2)
                 ON CONFLICT DO NOTHING",
                 params![user, course.id.as_str()],
             )
@@ -186,7 +186,7 @@ async fn add(
     for (ids, explicit) in [(needed, 0), (picked, 1)] {
         transaction
             .execute(
-                "INSERT INTO module_signup (user, module, explicit)
+                "INSERT INTO module_enrollment (user, module, explicit)
                 SELECT ?1, value, ?3 FROM json_each(?2) WHERE true
                 ON CONFLICT DO UPDATE SET explicit = max(explicit, excluded.explicit)",
                 params![user, list(ids), explicit],
@@ -215,12 +215,12 @@ async fn remove(
         .await?;
     match item {
         Removed::Course(id) => {
-            let sql = "DELETE FROM course_signup WHERE user = ?1 AND course = ?2";
+            let sql = "DELETE FROM course_enrollment WHERE user = ?1 AND course = ?2";
             transaction.execute(sql, params![user, id]).await?;
         }
         Removed::Module(module) => {
             let ids = module.formerly.iter().chain([&module.id]);
-            let sql = "DELETE FROM module_signup WHERE user = ?1
+            let sql = "DELETE FROM module_enrollment WHERE user = ?1
                 AND module IN (SELECT value FROM json_each(?2))";
             let ids = list(ids.map(String::as_str));
             transaction.execute(sql, params![user, ids]).await?;
@@ -253,7 +253,7 @@ async fn clean_up(
     });
     connection
         .execute(
-            "DELETE FROM module_signup WHERE user = ?1 AND explicit = 0
+            "DELETE FROM module_enrollment WHERE user = ?1 AND explicit = 0
             AND module IN (SELECT value FROM json_each(?2))",
             params![user, list(unneeded.map(|(id, _)| id.as_str()))],
         )
@@ -267,8 +267,8 @@ async fn saved(
     connection: &Connection,
     user: i64,
 ) -> Result<(Vec<String>, Vec<(String, bool)>), database::Error> {
-    let sql = "SELECT 1, course, 1 FROM course_signup WHERE user = ?1
-        UNION ALL SELECT 0, module, explicit FROM module_signup WHERE user = ?1";
+    let sql = "SELECT 1, course, 1 FROM course_enrollment WHERE user = ?1
+        UNION ALL SELECT 0, module, explicit FROM module_enrollment WHERE user = ?1";
     let mut rows = connection.query(sql, [user]).await?;
     let (mut courses, mut modules) = (Vec::new(), Vec::new());
     while let Some(row) = rows.next().await? {
@@ -399,7 +399,7 @@ mod tests {
     async fn former_ids_can_be_removed() {
         let folder = TempDir::new().unwrap();
         let (db, catalog) = (open(&folder).await, example());
-        let sql = "INSERT INTO module_signup (user, module, explicit) VALUES (1, 'old', 1)";
+        let sql = "INSERT INTO module_enrollment (user, module, explicit) VALUES (1, 'old', 1)";
         db.execute(sql, ()).await.unwrap();
         let gone = Removed::Module(catalog.module("a"));
         remove(&db, 1, &catalog, gone).await.unwrap();
