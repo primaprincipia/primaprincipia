@@ -345,7 +345,7 @@ mod tests {
                 "INSERT INTO finished_lesson VALUES (?1, 'cs-shell', 'pipes', 0)",
                 "INSERT INTO known_module VALUES (?1, 'cs-shell', 0)",
                 "INSERT INTO course_enrollment VALUES (?1, 'programming', 0)",
-                "INSERT INTO module_enrollment VALUES (?1, 'cs-shell', 0, 1)",
+                "INSERT INTO module_enrollment VALUES (?1, 'cs-shell', 0, 1, 0)",
             ] {
                 db.execute(sql, [user]).await.unwrap();
             }

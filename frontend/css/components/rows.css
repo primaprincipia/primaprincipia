@@ -1,7 +1,7 @@
 /* A list of modules or courses, one per row. */
 
 @layer components {
-  /* Circle that shows whether a module is done, or its number in a course */
+  /* Circle that shows whether a module is done or active, or its number in a course */
   .mark {
     flex: none;
     display: grid;
@@ -16,6 +16,11 @@
       background: var(--accent);
       border-color: var(--accent);
       color: var(--background);
+    }
+
+    /* What the reader is learning now */
+    &.active {
+      border: 3px solid var(--accent);
     }
   }
 

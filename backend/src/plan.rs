@@ -4,7 +4,10 @@
 //! something to the plan or remove it, and return the account afterwards.
 //! `/api/account` returns it too.
 //!
-//! `PUT` comes with a [`Selection`]: which modules to add as well, and which to
+//! `PUT` and `DELETE` on `/api/plan/active/<id>` say whether the reader is
+//! learning a module of their plan now. Only they decide that.
+//!
+//! `PUT` for a course or a module comes with a [`Selection`]: which modules to add as well, and which to
 //! skip. Skipped ones are part of the plan too, so that they are back when the
 //! reader changes their mind. When something is removed, so is what was only
 //! there because of it, but never what the reader picked.
@@ -14,7 +17,7 @@ use std::collections::BTreeSet;
 use axum::{
     Json, Router,
     extract::{Path, State},
-    http::StatusCode,
+    http::{Method, StatusCode},
     response::{IntoResponse, Response},
     routing::put,
 };
@@ -40,6 +43,7 @@ pub fn routes() -> Router<Logins> {
     Router::new()
         .route("/api/plan/course/{id}", course)
         .route("/api/plan/module/{id}", module)
+        .route("/api/plan/active/{id}", put(activate).delete(activate))
 }
 
 async fn add_course(
@@ -123,6 +127,25 @@ async fn remove_module(
             return Ok(None);
         };
         remove(&connection, user, original(), Removed::Module(module)).await?;
+        Ok(accounts::me(&connection, user).await?)
+    };
+    answer(change.await)
+}
+
+async fn activate(
+    State(logins): State<Logins>,
+    method: Method,
+    Path(id): Path<String>,
+    jar: CookieJar,
+) -> Response {
+    let Some(module) = original().resolve(&id) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let change = async {
+        let Some((connection, user)) = logins.reader(&jar).await? else {
+            return Ok(None);
+        };
+        set_active(&connection, user, module, method == Method::PUT).await?;
         Ok(accounts::me(&connection, user).await?)
     };
     answer(change.await)
@@ -271,6 +294,26 @@ async fn remove(
     Ok(())
 }
 
+/// Changes nothing if the module isn't in the plan. Doing the same again keeps
+/// the first date.
+async fn set_active(
+    connection: &Connection,
+    user: i64,
+    module: &Module,
+    active: bool,
+) -> Result<(), database::Error> {
+    let ids = module.formerly.iter().chain([&module.id]);
+    connection
+        .execute(
+            "UPDATE module_enrollment
+            SET active_since = CASE WHEN ?3 THEN coalesce(active_since, unixepoch()) END
+            WHERE user = ?1 AND module IN (SELECT value FROM json_each(?2))",
+            params![user, list(ids.map(String::as_str)), i64::from(active)],
+        )
+        .await?;
+    Ok(())
+}
+
 /// Removes modules that the reader didn't pick, and that nothing in the plan
 /// needs any more.
 async fn clean_up(
@@ -303,10 +346,9 @@ async fn clean_up(
 
 /// Ids of courses, and of modules with whether the reader picked them, as they
 /// are in the database.
-async fn saved(
-    connection: &Connection,
-    user: i64,
-) -> Result<(Vec<String>, Vec<(String, bool)>), database::Error> {
+type Saved = (Vec<String>, Vec<(String, bool)>);
+
+async fn saved(connection: &Connection, user: i64) -> Result<Saved, database::Error> {
     let sql = "SELECT 1, course, 1 FROM course_enrollment WHERE user = ?1
         UNION ALL SELECT 0, module, explicit FROM module_enrollment WHERE user = ?1";
     let mut rows = connection.query(sql, [user]).await?;
@@ -325,10 +367,17 @@ async fn saved(
 pub async fn all(connection: &Connection, user: i64) -> Result<Plan, database::Error> {
     let catalog = original();
     let (courses, modules) = saved(connection, user).await?;
-    let current = |(id, _): &(String, bool)| catalog.resolve(id).map(|m| m.id.clone());
+    let current = |id: &String| catalog.resolve(id).map(|m| m.id.clone());
+    let sql = "SELECT module FROM module_enrollment WHERE user = ?1 AND active_since IS NOT NULL";
+    let mut rows = connection.query(sql, [user]).await?;
+    let mut active = BTreeSet::new();
+    while let Some(row) = rows.next().await? {
+        active.extend(current(&row.get(0)?));
+    }
     Ok(Plan {
         courses: courses.into_iter().collect(),
-        modules: modules.iter().filter_map(current).collect(),
+        modules: modules.iter().filter_map(|(id, _)| current(id)).collect(),
+        active,
     })
 }
 
@@ -458,6 +507,36 @@ mod tests {
         let both = select(&[], &["b"]);
         add(&db, 1, &catalog, b, &both).await.unwrap();
         assert_eq!(skipped().await, "");
+    }
+
+    #[tokio::test]
+    async fn only_modules_in_the_plan_can_be_active() {
+        let folder = TempDir::new().unwrap();
+        let db = open(&folder).await;
+        let shell = original().module("cs-shell");
+        let active = async |user| Vec::from_iter(all(&db, user).await.unwrap().active).concat();
+        set_active(&db, 1, shell, true).await.unwrap();
+        assert_eq!(active(1).await, "");
+
+        let sql = "INSERT INTO module_enrollment (user, module, explicit)
+            VALUES (1, 'shell', 1), (2, 'cs-shell', 1)";
+        db.execute(sql, ()).await.unwrap();
+        set_active(&db, 1, shell, true).await.unwrap();
+        // The first date stays.
+        let sql = "UPDATE module_enrollment SET active_since = 5 WHERE user = 1";
+        db.execute(sql, ()).await.unwrap();
+        set_active(&db, 1, shell, true).await.unwrap();
+        let sql = "SELECT active_since FROM module_enrollment WHERE user = 1";
+        let mut rows = db.query(sql, ()).await.unwrap();
+        let since: i64 = rows.next().await.unwrap().unwrap().get(0).unwrap();
+        drop(rows);
+        assert_eq!(since, 5);
+        assert_eq!(active(1).await, "cs-shell");
+        assert_eq!(active(2).await, "");
+
+        set_active(&db, 1, shell, false).await.unwrap();
+        assert_eq!(active(1).await, "");
+        assert_eq!(modules(&db, 1).await, "shell");
     }
 
     #[tokio::test]

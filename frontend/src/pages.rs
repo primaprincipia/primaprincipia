@@ -16,7 +16,7 @@ use crate::{
     },
     language::{LanguageChoice, root, t, tf},
     lesson::LessonView,
-    plan::{Enroll, EnrollView, Item, PlanView},
+    plan::{Activate, Enroll, EnrollView, Item, PlanView},
     progress::{Progress, State, Unsaved},
 };
 
@@ -364,7 +364,11 @@ pub fn Mark(
 ) -> impl IntoView {
     let progress = expect_context::<Progress>();
     view! {
-        <span class="mark" aria-hidden="true" class:done=move || progress.module(module)>
+        <span
+            class="mark" aria-hidden="true"
+            class:done=move || progress.module(module)
+            class:active=move || progress.state(module) == State::Active
+        >
             {move || match number {
                 _ if progress.module(module) => "✓".to_owned(),
                 Some(n) => n.to_string(),
@@ -374,8 +378,18 @@ pub fn Mark(
     }
 }
 
-/// How far the reader is, or what stands in the way.
+/// The same as `how_far`, and whether the module is active.
 fn status(module: &'static Outline, needs: &'static [ModuleLink]) -> impl Fn() -> String {
+    let progress = expect_context::<Progress>();
+    let how_far = how_far(module, needs);
+    move || match progress.state(module) {
+        State::Active => format!("{} · {}", State::Active.label(), how_far()),
+        _ => how_far(),
+    }
+}
+
+/// How far the reader is, or what stands in the way.
+pub fn how_far(module: &'static Outline, needs: &'static [ModuleLink]) -> impl Fn() -> String {
     let progress = expect_context::<Progress>();
     move || {
         let finished = module.lessons.iter().filter(|l| progress.lesson(l)).count();
@@ -447,7 +461,7 @@ fn ModuleView(page: &'static Page, module: &'static Module) -> impl IntoView {
                 <div class="lead" inner_html=module.about.as_str()></div>
                 <p class="state">{status(outline, &module.needs)}</p>
                 {move || next().map(|link| view! { <Action link started=started() /> })}
-                <div class="enroll"><Enroll item=Item::Module(outline) preparation=&module.preparation /></div>
+                <div class="enroll"><Activate module=outline needs=&module.needs /> " " <Enroll item=Item::Module(outline) preparation=&module.preparation /></div>
 
                 <h2>{t("Lessons")}</h2>
                 <ol class="lessons">

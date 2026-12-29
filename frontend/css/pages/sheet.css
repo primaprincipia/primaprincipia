@@ -63,11 +63,24 @@
 
     /* Adding something to the plan */
     .enroll {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-s) var(--space-m);
       margin: var(--space-l) 0 0;
       font-family: var(--sans);
 
       &:empty {
         display: none;
+      }
+
+      /* To make another module active, below the buttons */
+      .offer {
+        order: 1;
+        flex-basis: 100%;
+        margin: 0;
+        font-family: var(--sans);
+        font-size: var(--size-m);
       }
     }
 

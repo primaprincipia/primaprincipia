@@ -225,8 +225,8 @@ pub struct Topic {
 pub struct PlanPage {
     /// With the ids of all modules, in the order in which to learn them.
     pub courses: Vec<(CourseRow, Vec<String>)>,
-    /// Each after those that it needs.
-    pub modules: Vec<ModuleRow>,
+    /// With the lessons that are written. Each after those that it needs.
+    pub modules: Vec<(ModuleRow, Vec<Link>)>,
 }
 
 #[derive(Serialize, Deserialize)]

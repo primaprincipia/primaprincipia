@@ -1,0 +1,33 @@
+/* The modules that the reader is learning now, at the top of their plan. */
+
+@layer pages {
+  .learning {
+    max-width: 52rem;
+    margin: var(--space-l) 0 0;
+    padding: 0;
+    border-bottom: var(--border);
+    list-style: none;
+
+    li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-s) var(--space-l);
+      padding: var(--space-l) 0;
+      border-top: var(--border);
+    }
+
+    h3 {
+      margin: 0;
+      font-size: var(--size-l);
+    }
+
+    .about {
+      flex: 1 1 14rem;
+    }
+
+    .action {
+      margin: 0;
+    }
+  }
+}

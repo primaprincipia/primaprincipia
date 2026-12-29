@@ -4,7 +4,7 @@ import re
 
 from playwright.sync_api import expect
 
-from reader import agree, go, heading, log_in, module_path, row, too_wide
+from reader import agree, go, heading, log_in, module_path, ready, row, too_wide
 
 COURSE = "/en/computer-science/courses/learn-to-code"
 ENROLL = "/en/profile/enroll/course/learn-to-code"
@@ -142,6 +142,78 @@ def test_enroll_in_a_module(visit):
     expect(row(page, "Stack and heap")).to_be_visible()
 
 
+def learning(page, title):
+    """An active module at the top of the plan."""
+    return page.locator(".learning li").filter(
+        has=page.locator("h3").get_by_text(title, exact=True)
+    )
+
+
+def test_active_modules(visit):
+    page = visit(module_path("cs-virtual-memory"))
+    log_in(page, "Ada Focuses")
+    start = page.get_by_role("button", name="Make active", exact=True)
+    pause = page.get_by_role("button", name="Pause", exact=True)
+    page.get_by_role("link", name="Enroll").click()
+    enroll(page)
+    # Nothing is active before the reader says so.
+    expect(page.locator(".learning")).to_have_count(0)
+    expect(page.locator("main")).to_contain_text("make it active")
+
+    row(page, "Virtual memory").click()
+    start.click()
+    expect(pause).to_be_visible()
+    expect(page.locator(".module .state").first).to_contain_text("Active")
+    # Only the one that has a lesson, and only until it is active too.
+    offer = page.locator(".offer")
+    expect(offer).to_have_count(1)
+    expect(offer).to_contain_text("Pointers")
+    offer.get_by_role("button", name="Make that active too").click()
+    expect(offer).to_have_count(0)
+
+    page.locator(".bar .plan a").click()
+    titles = page.locator(".learning h3")
+    expect(titles).to_have_text(["Pointers", "Virtual memory"])
+    expect(planned(page).get_by_text("Pointers", exact=True)).to_have_count(0)
+    page.reload()
+    expect(titles).to_have_count(2)
+    ready(page)
+    learning(page, "Pointers").get_by_role("button", name="Pause").click()
+    expect(titles).to_have_text(["Virtual memory"])
+    expect(planned(page).get_by_text("Pointers", exact=True)).to_have_count(1)
+
+    # Leads to a lesson, not to the module.
+    learning(page, "Virtual memory").locator(".action").click()
+    expect(page.locator("article")).to_be_visible()
+
+    # It stays active only as long as it is in the plan.
+    go(page, module_path("cs-virtual-memory"))
+    page.get_by_role("button", name="Unenroll").click()
+    expect(pause).to_have_count(0)
+    page.locator(".bar .plan a").click()
+    expect(page.locator(".learning")).to_have_count(0)
+
+
+def test_finishing_a_lesson_activates_nothing(visit):
+    page = visit(module_path("cs-shell"))
+    log_in(page, "Ada Finishes")
+    page.get_by_role("button", name="Enroll").click()
+    expect(page.get_by_role("button", name="Make active")).to_be_visible()
+    # As if the quiz had been answered
+    saved = page.request.put("/api/progress/cs-shell/pipes")
+    assert saved.ok
+    go(page, PLAN)
+    expect(row(page, "The shell")).to_contain_text("1 of 5 lessons")
+    expect(page.locator(".learning")).to_have_count(0)
+    # The next lesson is the other one.
+    row(page, "The shell").click()
+    page.get_by_role("button", name="Make active").click()
+    page.locator(".bar .plan a").click()
+    shell = learning(page, "The shell")
+    expect(shell).to_contain_text("1 of 5 lessons")
+    expect(shell.locator(".action")).not_to_have_attribute("href", re.compile("/pipes$"))
+
+
 def test_german(visit):
     page = visit("/de/profile/enroll/course/learn-to-code")
     log_in(page, "Ada Lernt")
@@ -162,9 +234,15 @@ def test_on_a_phone(visit):
     assert too_wide(page) <= 0
     enroll(page)
     assert too_wide(page) <= 0
+    row(page, "The shell").click()
+    page.get_by_role("button", name="Make active").click()
+    page.get_by_role("button", name="Pause").wait_for()
+    assert too_wide(page) <= 0
     page.locator(".bar .account a").click()
     page.locator("main").get_by_role("link", name="Your plan").click()
     heading(page, "Your plan")
+    expect(learning(page, "The shell")).to_be_visible()
+    assert too_wide(page) <= 0
 
 
 def test_unsaved_plan(visit):

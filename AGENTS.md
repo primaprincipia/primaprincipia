@@ -160,7 +160,10 @@ out the structure.
 - Progress is stored in the account, and nowhere else. Without one, lessons and
   quizzes work the same, but nothing is marked as done.
 - A module has one state: done, skipped, active, enrolled or none. If several
-  apply, the first one counts. Active is still to come.
+  apply, the first one counts.
+- Active is what the reader is learning now. Only they decide that, finishing a
+  lesson doesn't. It has to be in their plan, and there is no limit. The plan
+  shows active modules first, with their next lesson.
 - Skipped is never shown as done, but isn't in the way either: it isn't suggested
   as next, and nothing waits for it. There is no "I know this", because nobody
   could check it. Whoever knows something can answer the quizzes.

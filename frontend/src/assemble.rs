@@ -211,7 +211,10 @@ fn plan() -> PlanPage {
         modules: catalog()
             .in_order()
             .into_iter()
-            .map(|m| module_row(m, ""))
+            .map(|m| {
+                let lessons = m.written().map(|l| link(&l.title, &l.url));
+                (module_row(m, ""), lessons.collect())
+            })
             .collect(),
     }
 }

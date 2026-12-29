@@ -29,6 +29,8 @@ pub enum State {
     /// The reader doesn't want to take it. It may still be in their plan, so that
     /// it's back when they change their mind.
     Skipped,
+    /// The reader is learning it now. Only they decide that.
+    Active,
     /// Part of their plan.
     Enrolled,
     None,
@@ -39,6 +41,7 @@ impl State {
         match self {
             Self::Done => t("Done"),
             Self::Skipped => t("Skipped"),
+            Self::Active => t("Active"),
             Self::Enrolled => t("Enrolled"),
             Self::None => "",
         }
@@ -93,9 +96,8 @@ impl Progress {
         selection: Option<Selection>,
         then: impl FnOnce() + 'static,
     ) {
-        self.failed.set(false);
         #[cfg(feature = "hydrate")]
-        leptos::task::spawn_local(async move {
+        {
             use gloo_net::http::Request;
             let url = match item {
                 Item::Course(id) => format!("/api/plan/course/{id}"),
@@ -105,6 +107,38 @@ impl Progress {
                 Some(selection) => Request::put(&url).json(&selection),
                 None => Request::delete(&url).build(),
             };
+            self.change_plan(request, then);
+        }
+        #[cfg(not(feature = "hydrate"))]
+        let _ = (item, selection, then);
+    }
+
+    /// By the id of a module in the plan.
+    pub fn set_active(self, module: &str, active: bool) {
+        #[cfg(feature = "hydrate")]
+        {
+            use gloo_net::http::Request;
+            let url = format!("/api/plan/active/{module}");
+            let request = if active {
+                Request::put(&url)
+            } else {
+                Request::delete(&url)
+            };
+            self.change_plan(request.build(), || {});
+        }
+        #[cfg(not(feature = "hydrate"))]
+        let _ = (module, active);
+    }
+
+    /// The server answers with the account as it is afterwards.
+    #[cfg(feature = "hydrate")]
+    fn change_plan(
+        self,
+        request: Result<gloo_net::http::Request, gloo_net::Error>,
+        then: impl FnOnce() + 'static,
+    ) {
+        self.failed.set(false);
+        leptos::task::spawn_local(async move {
             let Ok(request) = request else {
                 return self.failed.set(true);
             };
@@ -121,8 +155,6 @@ impl Progress {
                 _ => self.failed.set(true),
             }
         });
-        #[cfg(not(feature = "hydrate"))]
-        let _ = (item, selection, then);
     }
 
     pub fn lesson(self, key: &str) -> bool {
@@ -135,11 +167,18 @@ impl Progress {
             State::Done
         } else if self.account.has(id) {
             State::Skipped
+        } else if self.account.plan(|p| p.active.contains(id)) == Some(true) {
+            State::Active
         } else if self.account.plan(|p| p.modules.contains(id)) == Some(true) {
             State::Enrolled
         } else {
             State::None
         }
+    }
+
+    /// Whether there is a lesson left that is already written.
+    pub fn has_next(self, module: &Outline) -> bool {
+        module.lessons.iter().any(|l| !self.lesson(l))
     }
 
     /// Finished every lesson.

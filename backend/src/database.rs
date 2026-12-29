@@ -32,6 +32,7 @@ const MIGRATIONS: &[Migration] = &[
         "enrollment",
         include_str!("../migrations/0004_enrollment.sql"),
     ),
+    ("active", include_str!("../migrations/0005_active.sql")),
 ];
 
 type Migration = (&'static str, &'static str);

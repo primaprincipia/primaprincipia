@@ -11,18 +11,21 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     account::{Account, login_page},
-    content::{Choice, EnrollPage, Outline, Page, PlanPage},
+    content::{Choice, EnrollPage, Link, ModuleLink, ModuleRow, Outline, Page, PlanPage},
     language::{root, t, tf},
-    pages::{Action, Bar, Courses, Mark, Rows},
+    pages::{Action, Bar, Courses, Mark, Rows, how_far},
     progress::{Progress, State, Unsaved},
 };
 
 /// Ids of courses and modules.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Plan {
     pub courses: BTreeSet<String>,
     /// Including those that a course or another module needs.
     pub modules: BTreeSet<String>,
+    /// Those of them that the reader is learning now.
+    pub active: BTreeSet<String>,
 }
 
 /// What the reader selects when they enroll in something. Both are ids of modules.
@@ -46,7 +49,9 @@ impl Item {
     fn is_planned(self, account: Account, progress: Progress) -> bool {
         match self {
             Self::Course(id) => account.plan(|p| p.courses.contains(id)) == Some(true),
-            Self::Module(module) => progress.state(module) == State::Enrolled,
+            Self::Module(module) => {
+                matches!(progress.state(module), State::Active | State::Enrolled)
+            }
         }
     }
 
@@ -102,6 +107,46 @@ pub fn Enroll(
         } else {
             view! { <A href=item.url() attr:class="action second">{t("Enroll")}</A> }.into_any()
         }
+    }
+}
+
+/// Makes a module of the plan active, or pauses it. An active one can build on
+/// others that the reader hasn't finished, so it offers to make them active too.
+#[component]
+pub fn Activate(module: &'static Outline, needs: &'static [ModuleLink]) -> impl IntoView {
+    let progress = expect_context::<Progress>();
+    let state = Memo::new(move |_| progress.state(module));
+    // Without a lesson to read, there is nothing to do yet.
+    let waiting = move |m: &Outline| progress.state(m) == State::Enrolled && progress.has_next(m);
+    let can_start = Memo::new(move |_| waiting(module));
+    let offers = move || {
+        let missing = needs.iter().filter(|n| waiting(&n.outline));
+        missing
+            .map(|need| {
+                let title = &need.link.title;
+                let start = move |_| progress.set_active(&need.outline.id, true);
+                view! {
+                    <p class="offer">
+                        {tf("This module builds on “{}”, which you haven't finished.", &[title])} " "
+                        <button class="link" on:click=start>{t("Make that active too")}</button>
+                    </p>
+                }
+            })
+            .collect_view()
+    };
+    move || {
+        match state.get() {
+        State::Active => view! {
+            <button on:click=move |_| progress.set_active(&module.id, false)>{t("Pause")}</button>
+            {offers}
+        }
+        .into_any(),
+        _ if can_start.get() => view! {
+            <button on:click=move |_| progress.set_active(&module.id, true)>{t("Make active")}</button>
+        }
+        .into_any(),
+        _ => ().into_any(),
+    }
     }
 }
 
@@ -414,44 +459,90 @@ fn Planned(all: &'static PlanPage, plan: Plan) -> impl IntoView {
     let mut modules: Vec<_> = all
         .modules
         .iter()
-        .filter(|r| plan.modules.contains(&r.module.outline.id))
+        .filter(|(r, _)| plan.modules.contains(&r.module.outline.id))
         .collect();
-    modules.sort_by_key(|r| {
+    modules.sort_by_key(|(r, _)| {
         let place = order.iter().position(|id| **id == r.module.outline.id);
         place.unwrap_or(order.len())
     });
     let modules = StoredValue::new(modules);
     let rows = move |state| {
-        let mut rows = modules.get_value();
-        rows.retain(|r| progress.state(&r.module.outline) == state);
-        rows
+        let modules = modules.get_value().into_iter();
+        let same = modules.filter(|(r, _)| progress.state(&r.module.outline) == state);
+        same.collect::<Vec<_>>()
     };
+    let list = move |state| rows(state).into_iter().map(|(r, _)| r).collect::<Vec<_>>();
+    // What to do first, as long as the reader hasn't decided that.
     let next = move || {
-        rows(State::Enrolled)
-            .into_iter()
-            .find(|r| !r.module.outline.lessons.is_empty())
+        let mut enrolled = list(State::Enrolled).into_iter();
+        enrolled.find(|r| progress.has_next(&r.module.outline))
     };
     view! {
-        {move || next().map(|row| {
-            let lessons = &row.module.outline.lessons;
-            let started = lessons.iter().any(|l| progress.lesson(l));
-            view! { <Action link=&row.module.link started /> }
-        })}
+        {move || {
+            let active = rows(State::Active);
+            if active.is_empty() {
+                next().map(|row| {
+                    let lessons = &row.module.outline.lessons;
+                    let started = lessons.iter().any(|l| progress.lesson(l));
+                    view! {
+                        <Action link=&row.module.link started />
+                        <p class="soft">{t("When you start learning a module, make it active. Then you'll find its next lesson here.")}</p>
+                    }
+                }).into_any()
+            } else {
+                view! {
+                    <h2 class="more">{State::Active.label()}</h2>
+                    <ul class="learning">
+                        {active.into_iter().map(|(row, lessons)| view! { <Learning row lessons /> }).collect_view()}
+                    </ul>
+                }.into_any()
+            }
+        }}
         {(!courses.is_empty()).then(|| view! {
             <h2 class="more">{t("Courses")}</h2>
             <Courses courses />
         })}
         {move || {
-            let rows = rows(State::Enrolled);
-            if rows.is_empty() {
-                Either::Left(view! { <p><b>{t("You have finished everything in your plan.")}</b></p> })
+            let enrolled = list(State::Enrolled);
+            if !enrolled.is_empty() {
+                Some(Either::Right(view! { <h2 class="more">{t("Modules")}</h2> <Rows rows=enrolled /> }))
+            } else if rows(State::Active).is_empty() {
+                Some(Either::Left(view! { <p><b>{t("You have finished everything in your plan.")}</b></p> }))
             } else {
-                Either::Right(view! { <h2 class="more">{t("Modules")}</h2> <Rows rows /> })
+                None
             }
         }}
         {[State::Done, State::Skipped].map(|state| move || {
-            let rows = rows(state);
+            let rows = list(state);
             (!rows.is_empty()).then(|| view! { <h2 class="more">{state.label()}</h2> <Rows rows /> })
         }).into_iter().collect_view()}
+    }
+}
+
+/// An active module with its next lesson.
+#[component]
+fn Learning(row: &'static ModuleRow, lessons: &'static [Link]) -> impl IntoView {
+    let progress = expect_context::<Progress>();
+    let ModuleLink { link, outline } = &row.module;
+    let next = move || {
+        let mut all = outline.lessons.iter().zip(lessons);
+        all.find(|(key, _)| !progress.lesson(key)).map(|(_, l)| l)
+    };
+    let started = move || outline.lessons.iter().any(|l| progress.lesson(l));
+    view! {
+        <li>
+            <Mark module=outline />
+            <div class="about">
+                <h3><A href=link.url.as_str()>{link.title.as_str()}</A></h3>
+                <span class="state">{how_far(outline, &row.needs)}</span>
+            </div>
+            {move || next().map(|link| view! { <Action link started=started() /> })}
+            <button
+                on:click=move |_| progress.set_active(&outline.id, false)
+                aria-label=tf("Pause {}", &[&link.title])
+            >
+                {t("Pause")}
+            </button>
+        </li>
     }
 }

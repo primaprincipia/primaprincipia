@@ -48,7 +48,8 @@ SELECT json_object(
         SELECT json_group_array(json_object(
             'module', module,
             'at', strftime('%Y-%m-%dT%H:%M:%SZ', at, 'unixepoch'),
-            'explicit', explicit
+            'explicit', explicit,
+            'active_since', strftime('%Y-%m-%dT%H:%M:%SZ', active_since, 'unixepoch')
         ))
         FROM (SELECT * FROM module_enrollment WHERE user = ?1 ORDER BY at)
     )
