@@ -3,20 +3,19 @@
 //! Every figure is also rendered as a still within the text. CSS decides which
 //! of the two is visible, so narrow screens and print need no extra logic.
 
-use common::catalog::{Entry, Module, Written};
-use leptos::{either::Either, ev, html, prelude::*};
+use leptos::{ev, html, prelude::*};
 use leptos_router::{
     NavigateOptions,
     components::A,
-    hooks::{use_navigate, use_params_map, use_query_map},
+    hooks::{use_navigate, use_query_map},
 };
 
 use crate::{
     account::{Account, login_page},
-    content::{Lesson, Loaded, Passage, State, catalog, load},
+    content::{Lesson, LessonPage, Page, Passage, State},
     figures::{FigureView, Markers},
     language::{language, t, tf},
-    pages::{Bar, NotFound, crumbs_to, module_at},
+    pages::Bar,
     progress::{Progress, Unsaved},
     quiz::Quiz,
 };
@@ -28,91 +27,6 @@ const PASSED: &str = "passed";
 /// Whether the reader wants figures beside the text. Shared by all lessons.
 #[derive(Clone, Copy)]
 pub struct Beside(pub RwSignal<bool>);
-
-#[component]
-pub fn LessonPage() -> impl IntoView {
-    let params = use_params_map();
-    let id = Memo::new(move |_| params.with(|p| Some((&*module_at(p)?.id, p.get("lesson")?))));
-    let find = move || {
-        let (module, lesson) = id.get()?;
-        let module = catalog().module(module);
-        Some((module, module.lesson(&lesson)?))
-    };
-    move || match find() {
-        Some((module, about)) => view! { <Frame module about /> }.into_any(),
-        None => view! { <NotFound /> }.into_any(),
-    }
-}
-
-/// What is there before the lesson has been loaded.
-#[component]
-fn Frame(module: &'static Module, about: &'static Written) -> impl IntoView {
-    let Beside(beside) = expect_context();
-    let mut crumbs = crumbs_to(module);
-    crumbs.push((&about.title, about.url.clone()));
-
-    // Without waiting, or else going back would lose the place on the page.
-    let lesson = match Loaded::before(about) {
-        Some(Loaded(lesson)) => view! { <LessonView module about lesson /> }.into_any(),
-        None => view! { <Loading module about /> }.into_any(),
-    };
-    view! {
-        <Markers />
-        <Bar crumbs=crumbs>
-            <nav aria-label=t("Figures") class="layout">
-                <button aria-pressed=move || beside.get().to_string() on:click=move |_| beside.set(true)>{t("Figures beside text")}</button>
-                <button aria-pressed=move || (!beside.get()).to_string() on:click=move |_| beside.set(false)>{t("In text")}</button>
-            </nav>
-        </Bar>
-        <main class="lesson" class:beside=move || beside.get()>{lesson}</main>
-    }
-}
-
-#[component]
-fn Loading(module: &'static Module, about: &'static Written) -> impl IntoView {
-    let lesson = Resource::new(|| (), move |()| load(about));
-    let waiting = move || {
-        view! {
-            <article aria-busy="true">
-                <Heading module about />
-                <p class="waiting">{t("Loading…")}</p>
-            </article>
-        }
-    };
-    view! {
-        <Suspense fallback=waiting>
-            {move || Suspend::new(async move {
-                match lesson.await {
-                    Some(Loaded(lesson)) => Either::Left(view! { <LessonView module about lesson /> }),
-                    None => Either::Right(view! {
-                        <article>
-                            <Heading module about />
-                            <p class="note" role="alert">
-                                {t("This lesson couldn't be loaded.")} " "
-                                // Loads the whole page, in case the site has changed.
-                                <a href=about.url.as_str() rel="external">{t("Try again")}</a>
-                            </p>
-                        </article>
-                    }),
-                }
-            })}
-        </Suspense>
-    }
-}
-
-/// "Lesson 1 of 2", and its title.
-#[component]
-fn Heading(module: &'static Module, about: &'static Written) -> impl IntoView {
-    let position = module
-        .lessons
-        .iter()
-        .position(|l| matches!(l, Entry::Written(l) if l.id == about.id))
-        .map_or(0, |i| i + 1);
-    view! {
-        <p class="crumb">{tf("Lesson {} of {}", &[&position, &module.lessons.len()])}</p>
-        <h1>{about.title.as_str()}</h1>
-    }
-}
 
 /// Number figures in the order in which the text shows them.
 fn number(lesson: &Lesson, figure: usize) -> usize {
@@ -126,11 +40,9 @@ fn number(lesson: &Lesson, figure: usize) -> usize {
 }
 
 #[component]
-fn LessonView(
-    module: &'static Module,
-    about: &'static Written,
-    lesson: &'static Lesson,
-) -> impl IntoView {
+pub fn LessonView(page: &'static Page, this: &'static LessonPage) -> impl IntoView {
+    let lesson = &this.lesson;
+    let Beside(beside) = expect_context();
     let active = RwSignal::new(0_usize);
     let refs: Vec<NodeRef<html::Section>> =
         lesson.passages.iter().map(|_| NodeRef::new()).collect();
@@ -179,7 +91,7 @@ fn LessonView(
         }
     });
     let passed = RwSignal::new(false);
-    finish_once_passed(about, passed);
+    finish_once_passed(page, lesson, passed);
 
     let passage = move |(i, p): (usize, &'static Passage)| {
         let still = Signal::derive(move || p.state.clone());
@@ -210,14 +122,23 @@ fn LessonView(
     };
 
     view! {
+        <Markers />
+        <Bar crumbs=page.crumbs.clone()>
+            <nav aria-label=t("Figures") class="layout">
+                <button aria-pressed=move || beside.get().to_string() on:click=move |_| beside.set(true)>{t("Figures beside text")}</button>
+                <button aria-pressed=move || (!beside.get()).to_string() on:click=move |_| beside.set(false)>{t("In text")}</button>
+            </nav>
+        </Bar>
+        <main class="lesson" class:beside=move || beside.get()>
             <article lang=lesson.language.as_str()>
-                <Heading module about />
+                <p class="crumb">{tf("Lesson {} of {}", &[&this.position, &this.total])}</p>
+                <h1>{page.title()}</h1>
                 {(lesson.language != language().code).then(|| view! {
                     <p class="note" lang=language().code>{t("This lesson hasn't been translated yet, so you see the original.")}</p>
                 })}
                 {lesson.passages.iter().enumerate().map(passage).collect_view()}
                 <Quiz lesson=lesson go_to=go_to passed=passed />
-                <Finish module about passed />
+                <Finish page this passed />
                 <footer>
                     {lesson.source.as_ref().map(|(name, url, changes)| view! {
                         <p>{t("Adapted from")} " " <a href=url.as_str()>{name.as_str()}</a> ". " {changes.as_str()}</p>
@@ -228,12 +149,13 @@ fn LessonView(
             <aside aria-label=t("Figure for the current passage")>
                 {lesson.figures.iter().enumerate().map(panel).collect_view()}
             </aside>
+        </main>
     }
 }
 
 /// Marks the lesson as done after the quiz, or after logging in, whichever comes
 /// last.
-fn finish_once_passed(lesson: &'static Written, passed: RwSignal<bool>) {
+fn finish_once_passed(page: &'static Page, lesson: &'static Lesson, passed: RwSignal<bool>) {
     let progress = expect_context::<Progress>();
     let account = expect_context::<Account>();
     let logged_in = Memo::new(move |_| account.is_logged_in());
@@ -248,27 +170,23 @@ fn finish_once_passed(lesson: &'static Written, passed: RwSignal<bool>) {
                 scroll: false,
                 ..Default::default()
             };
-            navigate(&lesson.url, options);
+            navigate(&page.path, options);
         }
     });
     Effect::new(move |_| {
         if passed.get() && logged_in.get() {
-            progress.set_lesson(lesson, true);
+            progress.set_lesson(&lesson.key, true);
         }
     });
 }
 
 /// Where to go from here, and a way to finish without the quiz.
 #[component]
-fn Finish(
-    module: &'static Module,
-    about: &'static Written,
-    passed: RwSignal<bool>,
-) -> impl IntoView {
+fn Finish(page: &'static Page, this: &'static LessonPage, passed: RwSignal<bool>) -> impl IntoView {
     let progress = expect_context::<Progress>();
     let account = expect_context::<Account>();
-    let done = move || progress.lesson(about);
-    let next = module.written().skip_while(|l| l.id != about.id).nth(1);
+    let key = this.lesson.key.as_str();
+    let done = move || progress.lesson(key);
     view! {
         <div class="finish" class:done=done>
             <p aria-live="polite">
@@ -281,21 +199,21 @@ fn Finish(
                 }}
                 " "
                 {move || account.is_logged_in().then(|| view! {
-                    <button class="link" on:click=move |_| progress.set_lesson(about, !untrack(|| progress.lesson(about)))>
+                    <button class="link" on:click=move |_| progress.set_lesson(key, !untrack(|| progress.lesson(key)))>
                         {move || if done() { t("Mark as not done") } else { t("Mark as done without the quiz") }}
                     </button>
                 })}
                 {move || account.can_log_in().then(|| {
                     let query = if passed.get() { format!("?{PASSED}=1") } else { String::new() };
-                    let to = format!("{}{query}", about.url);
+                    let to = format!("{}{query}", page.path);
                     view! { <A href=login_page(&to)>{t("Log in to save your progress")}</A> }
                 })}
                 " "
                 <Unsaved />
             </p>
-            {match next {
+            {match &this.next {
                 Some(l) => view! { <A href=l.url.as_str()>{tf("Next: {}", &[&l.title])}</A> }.into_any(),
-                None => view! { <A href=module.url.as_str()>{tf("Back to {}", &[&module.title])}</A> }.into_any(),
+                None => view! { <A href=this.module.url.as_str()>{tf("Back to {}", &[&this.module.title])}</A> }.into_any(),
             }}
         </div>
     }

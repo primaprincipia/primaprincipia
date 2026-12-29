@@ -1,6 +1,7 @@
 """Checks the pages around the lessons, and the links between them."""
 
 import re
+from urllib.parse import urlsplit
 
 import pytest
 from playwright.sync_api import expect
@@ -39,6 +40,9 @@ def follow(page, title):
 
 
 def path(page):
+    """Of a page, or of an address."""
+    if isinstance(page, str):
+        return urlsplit(page).path
     return page.evaluate("location.pathname")
 
 
@@ -111,40 +115,55 @@ def test_link_between_lessons(visit):
     assert page.evaluate("window.kept"), "the app was reloaded"
 
 
-def test_loading_a_lesson(visit):
-    """Only the title is there at first, and going back needs no loading."""
+def content(path):
+    """Matches the request for what a page shows."""
+    return f"**/content{path}"
+
+
+def test_loading_a_page(visit):
+    """Waits for the server, but going back needs no loading."""
     page = visit(lesson_path("cs-virtual-memory/tlb"))
     waiting = []
-    page.route("**/content/**", waiting.append)
+    page.route(content("/**"), waiting.append)
     scroll_to(page, 2)
     # WebKit takes a moment to remember the place.
     page.wait_for_timeout(500)
-    # A click by the mouse would scroll to the link first.
+    # The mouse would scroll to the link, and load the page before the click.
     page.get_by_role("link", name="Page tables with several levels").first.evaluate(
         "link => link.click()"
     )
-    heading(page, "Page tables in practice")
     expect(page.get_by_text("Loading…")).to_be_visible()
-    expect(page.locator("article section")).to_have_count(0)
+    expect(page.locator("h1")).to_have_count(0)
     waiting[0].continue_()
-    expect(page.locator("article section")).not_to_have_count(0)
-    expect(page.get_by_text("Loading…")).to_have_count(0)
     heading(page, "Page tables in practice")
+    expect(page.get_by_text("Loading…")).to_have_count(0)
 
     page.go_back()
     heading(page, "The TLB")
     page.wait_for_function(f"{ACTIVE} === 2")
     page.go_forward()
     heading(page, "Page tables in practice")
-    expect(page.locator("article section")).not_to_have_count(0)
-    assert [route.request.url.split("/content/")[1] for route in waiting] == [
-        "en/cs-virtual-memory/page-tables"
+    assert [path(route.request.url) for route in waiting] == [
+        "/content" + lesson_path("cs-virtual-memory/page-tables")
     ]
 
 
-def test_lesson_that_cannot_be_loaded(visit):
+def test_loading_before_the_click(visit):
+    page = visit("/en")
+    for name, reach in (("Physics", "hover"), ("Linguistics", "focus")):
+        link = page.locator("main a").filter(has_text=name)
+        with page.expect_response(content(f"/en/{name.lower()}")):
+            getattr(link, reach)()
+    # Give the app a moment to keep what has arrived.
+    page.wait_for_timeout(200)
+    page.route(content("/**"), lambda route: route.abort())
+    page.locator("main a").filter(has_text="Physics").evaluate("a => a.click()")
+    heading(page, "Physics")
+
+
+def test_page_that_cannot_be_loaded(visit):
     page = visit(module_path("cs-shell"), problems=("503",))
-    page.route("**/content/**", lambda route: route.fulfill(status=503))
+    page.route(content("/**"), lambda route: route.fulfill(status=503))
     page.locator(".lessons a").first.click()
     expect(page.get_by_role("alert")).to_contain_text("couldn't be loaded")
     page.get_by_role("link", name="Try again").click()
@@ -152,16 +171,17 @@ def test_lesson_that_cannot_be_loaded(visit):
     heading(page, "Connecting programs")
 
 
-def test_lessons_stay_on_the_server(visit):
-    """Or else every reader would download all of them."""
+def test_content_stays_on_the_server(visit):
+    """Or else every reader would download all of it, again after each change."""
     page = visit("/en")
     url = page.evaluate(
         """performance.getEntriesByType('resource')
             .map(entry => entry.name).find(name => name.endsWith('.wasm'))"""
     )
     code = page.request.get(url).body()
-    assert b"Connecting programs" in code, "titles are in the catalog"
-    assert b"save space but cost time" not in code
+    assert b"Free to learn." in code, "the interface is part of it"
+    for text in (b"Connecting programs", b"Virtual memory", b"save space but cost"):
+        assert text not in code
 
 
 @pytest.mark.parametrize(

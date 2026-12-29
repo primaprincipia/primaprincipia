@@ -11,13 +11,13 @@
 
 use std::fmt::Display;
 #[cfg(feature = "ssr")]
-use std::sync::OnceLock;
+use std::{collections::BTreeMap, sync::OnceLock};
 
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
 #[cfg(feature = "ssr")]
-use crate::content::Lesson;
+use crate::content::Page;
 
 /// Cookie with the language that the reader chose.
 pub const COOKIE: &str = "language";
@@ -27,9 +27,9 @@ pub struct Language {
     name: &'static str,
     /// Lines of `English = translation`, for everything outside the lessons.
     texts: &'static str,
-    /// The lessons in this language, read when they are first needed.
+    /// All pages in this language by path, put together when first needed.
     #[cfg(feature = "ssr")]
-    pub lessons: OnceLock<Vec<Lesson>>,
+    pub pages: OnceLock<BTreeMap<String, Page>>,
 }
 
 impl Language {
@@ -39,7 +39,7 @@ impl Language {
             name,
             texts,
             #[cfg(feature = "ssr")]
-            lessons: OnceLock::new(),
+            pages: OnceLock::new(),
         }
     }
 }

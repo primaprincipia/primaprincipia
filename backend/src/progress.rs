@@ -13,7 +13,7 @@ use axum::{
     routing::put,
 };
 use axum_extra::extract::cookie::CookieJar;
-use frontend::content;
+use frontend::assemble::catalog;
 use libsql::{Connection, params};
 
 use crate::{database, login::Logins, site::in_original};
@@ -73,13 +73,20 @@ async fn change(
 /// has the lesson.
 fn ids(module: &str, lesson: Option<&str>) -> Option<Vec<String>> {
     in_original(|| {
-        let module = content::catalog().resolve(module)?;
+        let module = catalog().resolve(module)?;
         if let Some(lesson) = lesson {
             module.lesson(lesson)?;
         }
         let former = module.formerly.iter().cloned();
         Some(std::iter::once(module.id.clone()).chain(former).collect())
     })
+}
+
+/// Update a key that was saved before its module got a new id.
+fn current(key: &str) -> String {
+    let (module, lesson) = key.split_at(key.find('/').unwrap_or(key.len()));
+    let id = in_original(|| catalog().resolve(module).map(|m| m.id.as_str()));
+    format!("{}{lesson}", id.unwrap_or(module))
 }
 
 /// Doing the same again changes nothing, so the first date stays.
@@ -126,14 +133,15 @@ async fn set(
     Ok(())
 }
 
-/// Finished lessons as `module/lesson`, and known modules as `module`.
+/// Finished lessons as `module/lesson`, and known modules as `module`, with the
+/// current ids of all modules.
 pub async fn all(connection: &Connection, user: i64) -> Result<BTreeSet<String>, database::Error> {
     let sql = "SELECT module || '/' || lesson FROM finished_lesson WHERE user = ?1
         UNION ALL SELECT module FROM known_module WHERE user = ?1";
     let mut rows = connection.query(sql, [user]).await?;
     let mut all = BTreeSet::new();
     while let Some(row) = rows.next().await? {
-        all.insert(row.get(0)?);
+        all.insert(current(&row.get::<String>(0)?));
     }
     Ok(all)
 }
@@ -170,10 +178,7 @@ mod tests {
             set(&db, 2, &shell, None, true).await.unwrap();
         }
         let ada = all(&db, 1).await.unwrap();
-        assert_eq!(
-            Vec::from_iter(ada),
-            ["cs-shell", "cs-shell/pipes", "shell/pipes"]
-        );
+        assert_eq!(Vec::from_iter(ada), ["cs-shell", "cs-shell/pipes"]);
         set(&db, 1, &shell, Some("pipes"), false).await.unwrap();
         assert_eq!(Vec::from_iter(all(&db, 1).await.unwrap()), ["cs-shell"]);
         set(&db, 1, &shell, None, false).await.unwrap();

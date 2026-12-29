@@ -35,20 +35,20 @@ Three modules with lessons, and placeholders for others. Needs
   `login.rs` logs readers in with GitHub and Google. `progress.rs` stores what
   they have finished.
 - `frontend/`: the pages, built both for the server and for the browser.
-  `build.rs` checks the content and embeds it as JSON, because a YAML parser
-  would make the download for browsers much larger. In `src/`:
+  `build.rs` checks the content and embeds it into the server. In `src/`:
   - `lib.rs`: the document, and which page belongs to which path.
   - `account.rs`: who is logged in, and the login page.
   - `language.rs`: the language of the page. Use `t("…")` for texts in the code.
-  - `content.rs`: the catalog, what a lesson consists of, and how the browser
-    loads one.
+  - `content.rs`: what each page shows, and how the browser loads that.
+  - `assemble.rs`: puts together what each page shows, only on the server.
   - `parse.rs`: reads lessons, only on the server. The syntax for figures and
     quizzes is described at the top.
   - `lesson.rs`: lesson page. Figures sit beside the text, or within it on small
     screens.
   - `figures/`: code, tables, terminals and interactive drawings.
   - `machine.rs`, `vm.rs`, `pipeline.rs`: the simulations behind them.
-  - `pages.rs`: landing page, subjects, topics, courses and modules.
+  - `pages.rs`: loads pages and shows them: landing page, subjects, topics,
+    courses and modules.
   - `progress.rs`: finished lessons, which belong to the account.
 - `frontend/css/`: the styles, see below. `main.css` lists the files.
 - `frontend/assets/`: fonts, icons, and the logo in the header, which CSS
@@ -130,8 +130,10 @@ out the structure.
 - So that the CDN can keep them, pages are the same for everyone. Anything that
   depends on the reader, such as progress, is added in the browser. Only `/`
   differs, and is never kept.
-- Lessons stay on the server, and browsers load one when it is opened. Otherwise
-  every reader would download all of them. The first page comes with its lesson.
+- Content stays on the server. The first page comes with what it shows, and for
+  others the browser asks for `/content` followed by the path of the page, once
+  the pointer reaches a link. Otherwise every reader would download all lessons,
+  and again after each change to a text.
 - What a request is about goes into the path, never the query string, because
   the CDN ignores that. This rules out Leptos server functions for anything that
   the CDN should keep.

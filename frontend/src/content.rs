@@ -1,53 +1,28 @@
-//! The content of the site, and what a lesson consists of.
+//! What each page shows, and how it gets there.
 //!
-//! The catalog is embedded, since every page needs it. Lessons stay on the
-//! server, where `parse.rs` reads them. The first page comes with its lesson, and
-//! the browser loads others when the reader opens them.
+//! The server puts all pages together, see `assemble.rs`. The first page comes
+//! with its content, and the browser loads others when the reader goes there. So
+//! browsers only know what is on the pages that the reader has opened.
 
 use std::{
     collections::BTreeMap,
-    sync::{LazyLock, Mutex, PoisonError},
+    sync::{Mutex, PoisonError},
 };
 
-use common::catalog::{Catalog, Written};
-use pulldown_cmark::{Options, Parser, html};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::language::language;
+/// Pages that have been loaded, by path, for as long as the site is open.
+static LOADED: Mutex<BTreeMap<String, &'static Page>> = Mutex::new(BTreeMap::new());
 
-/// The catalog in each language, read and checked by the build script.
-static CATALOGS: LazyLock<BTreeMap<String, Catalog>> = LazyLock::new(|| {
-    let json = include_str!(concat!(env!("OUT_DIR"), "/catalogs.json"));
-    serde_json::from_str(json).expect("written by the build script")
-});
-
-/// The catalog in the language of the page.
-pub fn catalog() -> &'static Catalog {
-    &CATALOGS[language().code]
-}
-
-/// The current path of a module or lesson, for links that have to last.
-/// Understands former ids.
-pub fn permalink(module: &str, name: Option<&str>) -> Option<String> {
-    let module = catalog().resolve(module)?;
-    match name {
-        None => Some(module.url.clone()),
-        Some(name) => module.lesson(name).map(|l| l.url.clone()),
-    }
-}
-
-/// Lessons that have been loaded, for as long as the page is open.
-static LOADED: Mutex<BTreeMap<String, &'static Lesson>> = Mutex::new(BTreeMap::new());
-
-/// A lesson on its way to the page, which is then kept in [`LOADED`].
+/// A page on its way to the reader, which is then kept in [`LOADED`].
 #[derive(Clone, Copy)]
-pub struct Loaded(pub &'static Lesson);
+pub struct Loaded(pub &'static Page);
 
 impl Loaded {
-    /// If the reader has opened it before. Never on the server.
-    pub fn before(lesson: &Written) -> Option<Self> {
+    /// If the browser has loaded it before. Never on the server.
+    pub fn before(path: &str) -> Option<Self> {
         let loaded = LOADED.lock().unwrap_or_else(PoisonError::into_inner);
-        loaded.get(&lesson.key).copied().map(Self)
+        loaded.get(path).copied().map(Self)
     }
 }
 
@@ -59,46 +34,207 @@ impl Serialize for Loaded {
 
 impl<'de> Deserialize<'de> for Loaded {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let lesson = Lesson::deserialize(deserializer)?;
+        let page = Page::deserialize(deserializer)?;
         let mut loaded = LOADED.lock().unwrap_or_else(PoisonError::into_inner);
-        // Each lesson is leaked once at most, so that pages can refer to it.
-        let lesson = *loaded
-            .entry(lesson.key.clone())
-            .or_insert_with(|| Box::leak(Box::new(lesson)));
-        Ok(Self(lesson))
+        // Each page is leaked once at most, so that views can refer to it.
+        let page = *loaded
+            .entry(page.path.clone())
+            .or_insert_with(|| Box::leak(Box::new(page)));
+        Ok(Self(page))
     }
 }
 
-/// Get a lesson in the language of the page.
+/// Why there is no page to show.
+#[derive(Clone, Copy, Serialize, Deserialize)]
+pub enum Problem {
+    /// It doesn't exist.
+    Missing,
+    /// The server couldn't be reached, or is a different version.
+    Failed,
+}
+
+/// Get a page by its path, which starts with the language.
 #[cfg(feature = "ssr")]
-pub async fn load(lesson: &'static Written) -> Option<Loaded> {
-    crate::parse::lesson(&lesson.key).map(Loaded)
+pub async fn load(path: String) -> Result<Loaded, Problem> {
+    crate::assemble::page(&path)
+        .map(Loaded)
+        .ok_or(Problem::Missing)
 }
 
-/// Ask the server for a lesson. Everything it depends on is in the path, because
+/// Ask the server for a page. Everything it depends on is in the path, because
 /// the CDN ignores the rest of the address.
-#[cfg(not(feature = "ssr"))]
-pub async fn load(lesson: &'static Written) -> Option<Loaded> {
-    #[cfg(feature = "hydrate")]
-    {
-        let url = format!("/content/{}/{}", language().code, lesson.key);
-        // Browsers have one thread, but resources don't know that.
-        let request = async move {
-            let response = gloo_net::http::Request::get(&url).send().await.ok()?;
-            response.ok().then_some(response)?.json().await.ok()
-        };
-        send_wrapper::SendWrapper::new(request).await
-    }
-    #[cfg(not(feature = "hydrate"))]
-    {
-        let _ = lesson;
-        None
+#[cfg(all(feature = "hydrate", not(feature = "ssr")))]
+pub async fn load(path: String) -> Result<Loaded, Problem> {
+    let request = async move {
+        let url = format!("/content{path}");
+        let response = gloo_net::http::Request::get(&url).send().await;
+        match response.map_err(|_| Problem::Failed)? {
+            r if r.ok() => r.json().await.map_err(|_| Problem::Failed),
+            r if r.status() == 404 => Err(Problem::Missing),
+            _ => Err(Problem::Failed),
+        }
+    };
+    // Browsers have one thread, but resources don't know that.
+    send_wrapper::SendWrapper::new(request).await
+}
+
+#[cfg(not(any(feature = "hydrate", feature = "ssr")))]
+pub async fn load(_path: String) -> Result<Loaded, Problem> {
+    Err(Problem::Failed)
+}
+
+/// Load a page that the reader will probably open next. If that fails, it is
+/// loaded again when they do.
+#[cfg(feature = "hydrate")]
+pub fn load_early(path: String) {
+    static ASKED: Mutex<std::collections::BTreeSet<String>> =
+        Mutex::new(std::collections::BTreeSet::new());
+    let mut asked = ASKED.lock().unwrap_or_else(PoisonError::into_inner);
+    if Loaded::before(&path).is_none() && asked.insert(path.clone()) {
+        leptos::task::spawn_local(async move {
+            let _ = load(path).await;
+        });
     }
 }
 
 #[derive(Serialize, Deserialize)]
+pub struct Page {
+    pub path: String,
+    /// The way to this page, which comes last. Empty for the front page.
+    pub crumbs: Vec<Link>,
+    pub body: Body,
+}
+
+#[derive(Serialize, Deserialize)]
+pub enum Body {
+    Landing(Landing),
+    Subject(Subject),
+    Topic(Topic),
+    Course(Course),
+    Module(Module),
+    Lesson(LessonPage),
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Link {
+    pub title: String,
+    pub url: String,
+}
+
+/// What it takes to finish a module.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Outline {
+    pub id: String,
+    /// Keys of the lessons that can be read.
+    pub lessons: Vec<String>,
+    /// How many are still to be written.
+    pub planned: usize,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct ModuleLink {
+    pub link: Link,
+    pub outline: Outline,
+}
+
+/// A module in a list that describes each of them.
+#[derive(Serialize, Deserialize)]
+pub struct ModuleRow {
+    pub module: ModuleLink,
+    pub summary: String,
+    /// Where it comes from, if that is another subject than the page's.
+    pub subject: Option<String>,
+    pub needs: Vec<ModuleLink>,
+    /// Whether the course is about it, and not only needs it.
+    pub goal: bool,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct CourseRow {
+    pub link: Link,
+    pub summary: String,
+    /// Where it comes from, if the page doesn't say so.
+    pub subject: Option<String>,
+    pub modules: Vec<Outline>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Landing {
+    pub subjects: Vec<SubjectCard>,
+    pub featured: Vec<CourseRow>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct SubjectCard {
+    pub link: Link,
+    pub summary: String,
+    pub courses: usize,
+    pub modules: Vec<Outline>,
+}
+
+// All descriptions called `about` are HTML.
+
+#[derive(Serialize, Deserialize)]
+pub struct Subject {
+    pub about: String,
+    pub courses: Vec<CourseRow>,
+    pub topics: Vec<TopicSection>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct TopicSection {
+    pub link: Link,
+    pub summary: String,
+    pub modules: Vec<ModuleLink>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Topic {
+    pub about: String,
+    pub modules: Vec<ModuleRow>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Course {
+    pub about: String,
+    pub required: Vec<ModuleRow>,
+    pub optional: Vec<ModuleRow>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Module {
+    pub this: ModuleLink,
+    pub about: String,
+    pub lessons: Vec<Entry>,
+    pub needs: Vec<ModuleLink>,
+    /// Modules, and what they help with.
+    pub helps: Vec<(ModuleLink, String)>,
+    pub leads_to: Vec<ModuleLink>,
+    /// Those that need it.
+    pub courses: Vec<Link>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub enum Entry {
+    /// With the key of the lesson.
+    Written(Link, String),
+    /// Title of a lesson that doesn't exist yet.
+    Planned(String),
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct LessonPage {
+    /// Counted from 1, out of all lessons of the module.
+    pub position: usize,
+    pub total: usize,
+    pub module: Link,
+    pub next: Option<Link>,
+    pub lesson: Lesson,
+}
+
+#[derive(Serialize, Deserialize)]
 pub struct Lesson {
-    /// The one that the catalog has for it.
+    /// Identifies it in saved progress, such as `cs-shell/pipes`.
     pub key: String,
     /// The original if there is no translation.
     pub language: String,
@@ -174,72 +310,4 @@ pub struct State {
     pub lines: Option<(usize, usize)>,
     /// Values to show below the code.
     pub watch: Vec<String>,
-}
-
-/// Replace each `](kind:target)` with a link to `url(target)`.
-fn link(text: &str, kind: &str, url: impl Fn(&str) -> String) -> String {
-    let start = format!("]({kind}:");
-    let mut parts = text.split(&start);
-    let mut out = parts.next().unwrap_or_default().to_owned();
-    for part in parts {
-        let (target, rest) = part.split_once(')').expect("closed link");
-        out.push_str(&format!("]({}){rest}", url(target)));
-    }
-    out
-}
-
-/// Point `lesson:`, `module:` and `file:` links to the right place.
-fn links(text: &str) -> String {
-    let text = link(text, "lesson", |target| {
-        let (module, lesson) = target.split_once('/').expect("module/lesson");
-        let lesson = catalog().module(module).lesson(lesson);
-        lesson.expect("checked by the build").url.clone()
-    });
-    let text = link(&text, "module", |id| catalog().module(id).url.clone());
-    link(&text, "file", |file| format!("/files/{file}"))
-}
-
-pub fn markdown(text: &str) -> String {
-    let text = links(text);
-    let mut out = String::new();
-    html::push_html(&mut out, Parser::new_ext(&text, Options::ENABLE_TABLES));
-    // Without `download`, the router would look for a page.
-    superscript(&out.replace("<a href=\"/files/", "<a download href=\"/files/"))
-}
-
-/// `2^12` becomes 2¹² in text. Lessons need it often and Markdown lacks it.
-fn superscript(html: &str) -> String {
-    let mut out = String::new();
-    let mut rest = html;
-    while let Some(i) = rest.find('^') {
-        let digits = rest[i + 1..].bytes().take_while(u8::is_ascii_digit).count();
-        out.push_str(&rest[..i]);
-        if digits == 0 {
-            out.push('^');
-        } else {
-            out.push_str(&format!("<sup>{}</sup>", &rest[i + 1..i + 1 + digits]));
-        }
-        rest = &rest[i + 1 + digits..];
-    }
-    out + rest
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn links_point_to_pages() {
-        assert_eq!(
-            links(
-                "a [b](lesson:cs-shell/pipes) [c](module:math-logic) [d](file:cs-shell/e) [f](https://g)"
-            ),
-            "a [b](/en/computer-science/programming/shell/pipes) [c](/en/mathematics/logic/logic) [d](/files/cs-shell/e) [f](https://g)"
-        );
-    }
-
-    #[test]
-    fn powers_become_superscript() {
-        assert_eq!(superscript("2^12 a^b"), "2<sup>12</sup> a^b");
-    }
 }

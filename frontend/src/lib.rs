@@ -5,6 +5,8 @@
 //! that depends on the reader is added in the browser, from an `Effect`.
 
 pub mod account;
+#[cfg(feature = "ssr")]
+pub mod assemble;
 pub mod content;
 mod figures;
 pub mod language;
@@ -12,7 +14,7 @@ mod lesson;
 mod machine;
 mod pages;
 #[cfg(feature = "ssr")]
-pub mod parse;
+mod parse;
 mod pipeline;
 mod progress;
 mod quiz;
@@ -64,18 +66,15 @@ pub fn App() -> impl IntoView {
     let account = account::Account::new();
     provide_context(account);
     provide_context(progress::Progress::new(account));
+    pages::follow_pointer();
     view! {
         <pages::Prototype />
         <Router>
             <Routes fallback=pages::NotFound>
                 <ParentRoute path=StaticSegment(language().code) view=Outlet>
-                    <Route path=path!("") view=pages::Landing />
+                    <Route path=path!("") view=pages::AnyPage />
                     <Route path=path!("/login") view=account::AccountPage />
-                    <Route path=path!("/:subject") view=pages::SubjectPage />
-                    <Route path=path!("/:subject/courses/:course") view=pages::CoursePage />
-                    <Route path=path!("/:subject/:topic") view=pages::TopicPage />
-                    <Route path=path!("/:subject/:topic/:module") view=pages::ModulePage />
-                    <Route path=path!("/:subject/:topic/:module/:lesson") view=lesson::LessonPage />
+                    <Route path=path!("/*rest") view=pages::AnyPage />
                 </ParentRoute>
             </Routes>
         </Router>

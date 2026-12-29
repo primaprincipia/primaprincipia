@@ -94,5 +94,5 @@ screen = Bildschirm
 2: errors = 2: Fehler
 Input from {}, output to {}, errors to {} = Eingabe: {}, Ausgabe: {}, Fehler: {}
 Loading… = Wird geladen …
-This lesson couldn't be loaded. = Diese Lektion konnte nicht geladen werden.
+This page couldn't be loaded. = Diese Seite konnte nicht geladen werden.
 Try again = Noch einmal versuchen

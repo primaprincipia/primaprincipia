@@ -39,8 +39,7 @@
 //! understanding, and says in what way.
 //!
 //! The frontend's build script reads all of this, refuses to build broken
-//! content, and embeds the result as JSON. Browsers never see any YAML, as a
-//! parser for it would add a lot to what they download.
+//! content, and embeds the result into the server as JSON.
 
 use std::collections::BTreeSet;
 

@@ -26,12 +26,11 @@
 use std::{collections::BTreeMap, sync::LazyLock};
 
 use common::catalog::{self, Module, Written};
+use pulldown_cmark::{Options, Parser, html};
 
 use crate::{
-    content::{
-        Answer, Command, Figure, Kind, Language, Lesson, Passage, Question, State, catalog,
-        markdown,
-    },
+    assemble::catalog,
+    content::{Answer, Command, Figure, Kind, Language, Lesson, Passage, Question, State},
     language::language,
 };
 
@@ -41,13 +40,9 @@ static FILES: LazyLock<BTreeMap<String, catalog::Lesson>> = LazyLock::new(|| {
     serde_json::from_str(json).expect("written by the build script")
 });
 
-/// All written lessons in the language of the page.
-fn lessons() -> &'static [Lesson] {
-    let language = language();
-    let written = |m| Module::written(m).map(move |l| translated(m, l, language.code));
-    language
-        .lessons
-        .get_or_init(|| catalog().modules.iter().flat_map(written).collect())
+/// Read a lesson in the language of the request.
+pub fn lesson(module: &Module, lesson: &Written) -> Lesson {
+    translated(module, lesson, language().code)
 }
 
 fn translated(module: &Module, lesson: &Written, language: &str) -> Lesson {
@@ -60,9 +55,52 @@ fn translated(module: &Module, lesson: &Written, language: &str) -> Lesson {
     }
 }
 
-/// Find a lesson by its key, such as `cs-shell/pipes`.
-pub fn lesson(key: &str) -> Option<&'static Lesson> {
-    lessons().iter().find(|l| l.key == key)
+/// Replace each `](kind:target)` with a link to `url(target)`.
+fn link(text: &str, kind: &str, url: impl Fn(&str) -> String) -> String {
+    let start = format!("]({kind}:");
+    let mut parts = text.split(&start);
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        let (target, rest) = part.split_once(')').expect("closed link");
+        out.push_str(&format!("]({}){rest}", url(target)));
+    }
+    out
+}
+
+/// Point `lesson:`, `module:` and `file:` links to the right place.
+fn links(text: &str) -> String {
+    let text = link(text, "lesson", |target| {
+        let (module, lesson) = target.split_once('/').expect("module/lesson");
+        let lesson = catalog().module(module).lesson(lesson);
+        lesson.expect("checked by the build").url.clone()
+    });
+    let text = link(&text, "module", |id| catalog().module(id).url.clone());
+    link(&text, "file", |file| format!("/files/{file}"))
+}
+
+pub fn markdown(text: &str) -> String {
+    let text = links(text);
+    let mut out = String::new();
+    html::push_html(&mut out, Parser::new_ext(&text, Options::ENABLE_TABLES));
+    // Without `download`, the router would look for a page.
+    superscript(&out.replace("<a href=\"/files/", "<a download href=\"/files/"))
+}
+
+/// `2^12` becomes 2¹² in text. Lessons need it often and Markdown lacks it.
+fn superscript(html: &str) -> String {
+    let mut out = String::new();
+    let mut rest = html;
+    while let Some(i) = rest.find('^') {
+        let digits = rest[i + 1..].bytes().take_while(u8::is_ascii_digit).count();
+        out.push_str(&rest[..i]);
+        if digits == 0 {
+            out.push('^');
+        } else {
+            out.push_str(&format!("<sup>{}</sup>", &rest[i + 1..i + 1 + digits]));
+        }
+        rest = &rest[i + 1 + digits..];
+    }
+    out + rest
 }
 
 fn range(s: &str) -> (usize, usize) {
@@ -274,6 +312,11 @@ mod tests {
     use super::*;
     use crate::figures::last_step;
 
+    fn lessons() -> Vec<Lesson> {
+        let read = |m: &'static Module| m.written().map(|l| lesson(m, l));
+        catalog().modules.iter().flat_map(read).collect()
+    }
+
     #[test]
     fn cues_fit_their_figures() {
         for lesson in lessons().iter() {
@@ -346,5 +389,20 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn links_point_to_pages() {
+        assert_eq!(
+            links(
+                "a [b](lesson:cs-shell/pipes) [c](module:math-logic) [d](file:cs-shell/e) [f](https://g)"
+            ),
+            "a [b](/en/computer-science/programming/shell/pipes) [c](/en/mathematics/logic/logic) [d](/files/cs-shell/e) [f](https://g)"
+        );
+    }
+
+    #[test]
+    fn powers_become_superscript() {
+        assert_eq!(superscript("2^12 a^b"), "2<sup>12</sup> a^b");
     }
 }

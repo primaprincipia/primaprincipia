@@ -11,9 +11,9 @@ use axum::{
 };
 use frontend::{
     DOWNLOADS,
-    content::permalink,
+    assemble::{self, permalink},
     language::{self, COOKIE, Language, Requested},
-    parse, shell,
+    shell,
 };
 use leptos::{nonce::Nonce, prelude::*};
 use leptos_axum::render_app_async_with_context;
@@ -31,8 +31,8 @@ const FOREVER: &str = "public, max-age=31536000, immutable";
 /// Fonts, icons and downloads.
 const FILE: &str = "public, max-age=86400";
 /// Browsers ask again soon, and the CDN (`s-maxage`) answers most of the time.
-/// It can be much longer once deployments clear the CDN. Lessons change with the
-/// pages that show them.
+/// It can be much longer once deployments clear the CDN. The content
+/// changes together with the pages that show it.
 const PAGE: &str = "public, max-age=60, s-maxage=3600";
 /// Missing pages may appear with the next deployment.
 const MISSING: &str = "public, max-age=60";
@@ -63,7 +63,7 @@ pub fn router(options: LeptosOptions, logins: Logins) -> Router {
         .route("/", get(start))
         .route("/api/health", get(|| async { "ok" }))
         .route("/api/version", get(version))
-        .route("/content/{language}/{module}/{lesson}", get(lesson))
+        .route("/content/{*path}", get(content))
         .route("/files/{module}/{file}", get(download))
         .merge(logins.routes())
         // Everything else is a file, a page, or missing.
@@ -120,12 +120,12 @@ pub fn in_original<T>(look: impl FnOnce() -> T) -> T {
     in_language(language::of(""), look)
 }
 
-/// A lesson for readers who come from another page. Only depends on the path, so
-/// that the CDN can keep it.
-async fn lesson(Path((language, module, lesson)): Path<(String, String, String)>) -> Response {
-    let find = |language| in_language(language, || parse::lesson(&format!("{module}/{lesson}")));
-    match language::find(&language).and_then(find) {
-        Some(lesson) => Json(lesson).into_response(),
+/// What a page shows, for readers who come from another one. The address is that
+/// of the page, after `/content`.
+async fn content(Path(path): Path<String>) -> Response {
+    let path = format!("/{path}");
+    match in_language(language::of(&path), || assemble::page(&path)) {
+        Some(page) => Json(page).into_response(),
         None => StatusCode::NOT_FOUND.into_response(),
     }
 }
@@ -238,8 +238,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn lessons_can_be_kept() {
-        let one = get("/content/de/cs-shell/pipes", &[]).await;
+    async fn content_can_be_kept() {
+        let one = get("/content/de/computer-science/programming/shell/pipes", &[]).await;
         assert_eq!(header(&one, "content-type"), "application/json");
         assert_eq!(header(&one, "cache-control"), PAGE);
         assert_eq!(header(&one, "cdn-tag"), "changing");
@@ -247,7 +247,7 @@ mod tests {
         assert!(one.contains("\"language\":\"de\"") && one.contains("Programme"));
         // The CDN ignores these, so they can't matter.
         let other = get(
-            "/content/de/cs-shell/pipes?language=en",
+            "/content/de/computer-science/programming/shell/pipes?language=en",
             &[("cookie", "language=en"), ("accept-language", "en")],
         )
         .await;
@@ -267,6 +267,27 @@ mod tests {
         let response = get("/api/version", &[]).await;
         assert_eq!(header(&response, "cache-control"), NEVER);
         assert_eq!(text(response).await, "unknown");
+    }
+
+    /// Rendering can move between threads, and nothing in a page may mind.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn pages_can_be_rendered_by_several_threads() {
+        for path in [
+            "/en",
+            "/en/computer-science",
+            "/en/computer-science/programming",
+            "/en/computer-science/courses/learn-to-code",
+            "/en/computer-science/programming/shell",
+            "/en/computer-science/programming/shell/pipes",
+        ] {
+            let all: Vec<_> = (0..100)
+                .map(|_| tokio::spawn(async move { text(get(path, &[]).await).await }))
+                .collect();
+            for page in all {
+                let page = page.await.expect(path);
+                assert!(page.contains("</html>"), "{path}");
+            }
+        }
     }
 
     #[tokio::test]
@@ -298,8 +319,9 @@ mod tests {
             "/en/nope",
             "/en/module/nope",
             "/en/module/cs-shell/pipes/nope",
-            "/content/en/cs-shell/nope",
-            "/content/xx/cs-shell/pipes",
+            "/content/en/nope",
+            "/content/xx/mathematics",
+            "/content/mathematics",
             "/files/cs-shell/nope",
             "/files/cs-shell/..%2Fmodule.md",
             "/pkg/nope.js",

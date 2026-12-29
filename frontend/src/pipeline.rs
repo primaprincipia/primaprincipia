@@ -53,7 +53,7 @@ pub fn ended(program: usize, step: usize) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{content::Kind, parse::lesson};
+    use crate::{assemble::catalog, content::Kind, parse};
 
     #[test]
     fn does_what_the_text_says() {
@@ -75,7 +75,8 @@ mod tests {
 
     #[test]
     fn log_is_the_one_in_the_lesson() {
-        let lesson = lesson("cs-shell/pipes").unwrap();
+        let module = catalog().module("cs-shell");
+        let lesson = parse::lesson(module, module.lesson("pipes").unwrap());
         let Kind::Terminal(commands) = &lesson.figures[0].kind else {
             panic!("a terminal")
         };

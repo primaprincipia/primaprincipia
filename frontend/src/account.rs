@@ -15,9 +15,8 @@ use leptos_router::{
 };
 use serde::{Deserialize, Serialize};
 
-#[cfg(feature = "hydrate")]
-use crate::progress;
 use crate::{
+    content::Link,
     language::{root, t, tf},
     pages::Bar,
 };
@@ -37,7 +36,7 @@ pub struct Me {
     pub email: Option<String>,
     /// Ids of the providers that are connected.
     pub logins: Vec<String>,
-    /// See `progress.rs`.
+    /// Keys of finished lessons, and ids of modules that the reader knows.
     pub progress: BTreeSet<String>,
 }
 
@@ -64,14 +63,10 @@ impl Account {
     #[cfg(feature = "hydrate")]
     pub fn load(self) {
         leptos::task::spawn_local(async move {
-            let mut status: Status = match gloo_net::http::Request::get("/api/account").send().await
-            {
+            let status = match gloo_net::http::Request::get("/api/account").send().await {
                 Ok(response) if response.ok() => response.json().await.unwrap_or_default(),
                 _ => Status::default(),
             };
-            if let Some(me) = &mut status.me {
-                me.progress = me.progress.iter().map(|k| progress::current(k)).collect();
-            }
             self.0.set(Some(status));
         });
     }
@@ -195,7 +190,7 @@ pub fn AccountPage() -> impl IntoView {
         })
     };
     view! {
-        <Bar crumbs=vec![(t("Account"), String::new())] />
+        <Bar crumbs=vec![Link { title: t("Account").to_owned(), url: String::new() }] />
         <main class="sheet login">
             {body}
             <noscript><p>{t("Logging in needs JavaScript.")}</p></noscript>

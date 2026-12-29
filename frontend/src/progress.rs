@@ -3,10 +3,9 @@
 //! It belongs to their account, so without one nothing is marked as done. This
 //! is the only place that knows how it gets there.
 
-use common::catalog::{Entry, Module, Written};
 use leptos::prelude::*;
 
-use crate::{account::Account, content::catalog, language::t};
+use crate::{account::Account, content::Outline, language::t};
 
 /// The account has keys of finished lessons (`module/lesson`), and of whole
 /// modules that the reader says they already know (`module`).
@@ -15,16 +14,6 @@ pub struct Progress {
     account: Account,
     /// The last change couldn't be saved.
     failed: RwSignal<bool>,
-}
-
-/// Update a key that was saved before its module got a new id.
-#[cfg_attr(not(feature = "hydrate"), allow(dead_code))]
-pub fn current(key: &str) -> String {
-    let (module, lesson) = key
-        .split_once('/')
-        .map_or((key, None), |(m, l)| (m, Some(l)));
-    let module = catalog().resolve(module).map_or(module, |m| &m.id);
-    lesson.map_or(module.to_owned(), |l| format!("{module}/{l}"))
 }
 
 impl Progress {
@@ -57,41 +46,28 @@ impl Progress {
         let _ = (key, done);
     }
 
-    pub fn set_lesson(self, lesson: &Written, done: bool) {
-        self.set(lesson.key.clone(), done);
+    /// By the key of a lesson, such as `cs-shell/pipes`.
+    pub fn set_lesson(self, key: &str, done: bool) {
+        self.set(key.to_owned(), done);
     }
 
-    pub fn set_known(self, module: &Module, known: bool) {
-        self.set(module.id.clone(), known);
+    /// By the id of a module.
+    pub fn set_known(self, module: &str, known: bool) {
+        self.set(module.to_owned(), known);
     }
 
-    pub fn lesson(self, lesson: &Written) -> bool {
-        self.account.has(&lesson.key)
+    pub fn lesson(self, key: &str) -> bool {
+        self.account.has(key)
     }
 
-    pub fn known(self, module: &Module) -> bool {
-        self.account.has(&module.id)
+    pub fn known(self, module: &str) -> bool {
+        self.account.has(module)
     }
 
     /// Finished every lesson, or known already.
-    pub fn module(self, module: &Module) -> bool {
-        self.known(module)
-            || !module
-                .lessons
-                .iter()
-                .any(|l| matches!(l, Entry::Planned(_)))
-                && module.written().all(|l| self.lesson(l))
-    }
-
-    /// Titles of the modules this one directly builds on that aren't finished.
-    pub fn missing(self, module: &Module) -> Vec<&'static str> {
-        module
-            .needs
-            .iter()
-            .map(|n| catalog().module(n))
-            .filter(|n| !self.module(n))
-            .map(|n| n.title.as_str())
-            .collect()
+    pub fn module(self, module: &Outline) -> bool {
+        self.known(&module.id)
+            || module.planned == 0 && module.lessons.iter().all(|l| self.lesson(l))
     }
 }
 

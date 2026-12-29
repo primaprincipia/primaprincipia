@@ -109,8 +109,8 @@ The CDN only has to follow that:
 | Disable Cookies | Off | It removes cookies from answers, so nobody could log in |
 
 The CDN ignores query strings, so `/en?a` and `/en?b` get the same answer. What
-an answer depends on has to be in the path. Lessons are at
-`/content/<language>/<module>/<lesson>` for that reason.
+an answer depends on has to be in the path. What a page shows is at `/content`
+followed by the path of the page for that reason.
 
 Request Coalescing looks useful, but also applies to answers that must not be
 shared. When we tried it, German readers who opened `/` at the same time as

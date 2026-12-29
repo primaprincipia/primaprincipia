@@ -1,5 +1,11 @@
 /* What all pages except lessons share: width, headings and introduction. */
 
+@keyframes appear {
+  from {
+    visibility: hidden;
+  }
+}
+
 @layer pages {
   .sheet {
     max-width: 1080px;
@@ -31,6 +37,12 @@
 
     .state {
       font-family: var(--sans);
+    }
+
+    /* Only if loading takes long enough to notice */
+    .waiting {
+      color: var(--text-soft);
+      animation: appear 0s .4s both;
     }
 
     h2 a, h3 a {

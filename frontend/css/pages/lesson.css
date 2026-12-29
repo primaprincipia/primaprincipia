@@ -2,12 +2,6 @@
    passage on the right. On small screens, or if the reader prefers it, figures
    are within the text. The text itself is in typography.css. */
 
-@keyframes appear {
-  from {
-    visibility: hidden;
-  }
-}
-
 @layer pages {
   .lesson {
     article {
@@ -43,12 +37,6 @@
       border-radius: var(--radius);
       color: var(--text-soft);
       font: var(--size-l)/1.5 var(--serif);
-    }
-
-    /* Only if loading takes long enough to notice */
-    .waiting {
-      color: var(--text-soft);
-      animation: appear 0s .4s both;
     }
 
     /* A figure within the text */
