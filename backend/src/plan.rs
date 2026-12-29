@@ -1,16 +1,18 @@
 //! What readers have enrolled in, as part of their account.
 //!
-//! `PUT` and `DELETE` on `/api/plan/course/<id>` and `/api/plan/module/<id>` add
-//! something to the plan or remove it, and return the account afterwards.
-//! `/api/account` returns it too.
+//! `PUT` on `/api/plan/course/<id>` and `/api/plan/module/<id>` adds something
+//! to the plan. It comes with a [`Selection`]: which modules to add as well, and
+//! which to skip. Skipped ones are part of the plan too, so that they are back
+//! when the reader changes their mind.
+//!
+//! `POST` on the same path with `/unenroll` removes it. Some modules may only be
+//! there because of it, and `/unneeded/<language>` lists them, never those that
+//! the reader picked. The request to unenroll says which of them to remove too.
 //!
 //! `PUT` and `DELETE` on `/api/plan/active/<id>` say whether the reader is
 //! learning a module of their plan now. Only they decide that.
 //!
-//! `PUT` for a course or a module comes with a [`Selection`]: which modules to add as well, and which to
-//! skip. Skipped ones are part of the plan too, so that they are back when the
-//! reader changes their mind. When something is removed, so is what was only
-//! there because of it, but never what the reader picked.
+//! All changes return the account afterwards. `/api/account` has the plan too.
 
 use std::collections::BTreeSet;
 
@@ -19,30 +21,39 @@ use axum::{
     extract::{Path, State},
     http::{Method, StatusCode},
     response::{IntoResponse, Response},
-    routing::put,
+    routing::{get, post, put},
 };
 use axum_extra::extract::cookie::CookieJar;
 use common::catalog::{Catalog, Course, Module};
 use frontend::{
-    account::Me,
-    assemble::catalog,
+    assemble::{self, catalog},
+    language,
     plan::{Plan, Selection},
 };
 use libsql::{Connection, TransactionBehavior, params};
+use serde::Serialize;
 
 use crate::{
     accounts, database,
     login::{self, Logins},
     progress,
-    site::in_original,
+    site::{in_language, in_original},
 };
 
 pub fn routes() -> Router<Logins> {
-    let course = put(add_course).delete(remove_course);
-    let module = put(add_module).delete(remove_module);
     Router::new()
-        .route("/api/plan/course/{id}", course)
-        .route("/api/plan/module/{id}", module)
+        .route("/api/plan/course/{id}", put(add_course))
+        .route("/api/plan/module/{id}", put(add_module))
+        .route("/api/plan/course/{id}/unenroll", post(leave_course))
+        .route("/api/plan/module/{id}/unenroll", post(leave_module))
+        .route(
+            "/api/plan/course/{id}/unneeded/{language}",
+            get(unneeded_after_course),
+        )
+        .route(
+            "/api/plan/module/{id}/unneeded/{language}",
+            get(unneeded_after_module),
+        )
         .route("/api/plan/active/{id}", put(activate).delete(activate))
 }
 
@@ -99,37 +110,79 @@ async fn add_module(
 }
 
 /// Also works for courses that don't exist any more.
-async fn remove_course(
-    State(logins): State<Logins>,
+async fn leave_course(
+    logins: State<Logins>,
     Path(id): Path<String>,
     jar: CookieJar,
+    Json(also): Json<Vec<String>>,
+) -> Response {
+    leave(logins, jar, Left::Course(&id), &also).await
+}
+
+async fn leave_module(
+    logins: State<Logins>,
+    Path(id): Path<String>,
+    jar: CookieJar,
+    Json(also): Json<Vec<String>>,
+) -> Response {
+    match original().resolve(&id) {
+        Some(module) => leave(logins, jar, Left::Module(module), &also).await,
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+async fn leave(
+    State(logins): State<Logins>,
+    jar: CookieJar,
+    item: Left<'_>,
+    also: &[String],
 ) -> Response {
     let change = async {
         let Some((connection, user)) = logins.reader(&jar).await? else {
             return Ok(None);
         };
-        remove(&connection, user, original(), Removed::Course(&id)).await?;
+        remove(&connection, user, original(), item, also).await?;
         Ok(accounts::me(&connection, user).await?)
     };
     answer(change.await)
 }
 
-async fn remove_module(
-    State(logins): State<Logins>,
-    Path(id): Path<String>,
+async fn unneeded_after_course(
+    logins: State<Logins>,
+    Path((id, language)): Path<(String, String)>,
     jar: CookieJar,
 ) -> Response {
-    let Some(module) = original().resolve(&id) else {
+    unneeded_after(logins, jar, Left::Course(&id), &language).await
+}
+
+async fn unneeded_after_module(
+    logins: State<Logins>,
+    Path((id, language)): Path<(String, String)>,
+    jar: CookieJar,
+) -> Response {
+    match original().resolve(&id) {
+        Some(module) => unneeded_after(logins, jar, Left::Module(module), &language).await,
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+async fn unneeded_after(
+    State(logins): State<Logins>,
+    jar: CookieJar,
+    item: Left<'_>,
+    language: &str,
+) -> Response {
+    let Some(language) = language::find(language) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let change = async {
+    let look = async {
         let Some((connection, user)) = logins.reader(&jar).await? else {
             return Ok(None);
         };
-        remove(&connection, user, original(), Removed::Module(module)).await?;
-        Ok(accounts::me(&connection, user).await?)
+        let ids = unneeded(&saved(&connection, user).await?, original(), item);
+        Ok(Some(in_language(language, || assemble::unneeded(&ids))))
     };
-    answer(change.await)
+    answer(look.await)
 }
 
 async fn activate(
@@ -151,12 +204,12 @@ async fn activate(
     answer(change.await)
 }
 
-fn answer(me: Result<Option<Me>, login::Error>) -> Response {
-    match me {
-        Ok(Some(me)) => Json(me).into_response(),
+fn answer(result: Result<Option<impl Serialize>, login::Error>) -> Response {
+    match result {
+        Ok(Some(result)) => Json(result).into_response(),
         Ok(None) => StatusCode::UNAUTHORIZED.into_response(),
         Err(error) => {
-            tracing::error!("can't change a plan: {error}");
+            tracing::error!("can't use a plan: {error}");
             StatusCode::SERVICE_UNAVAILABLE.into_response()
         }
     }
@@ -260,38 +313,86 @@ async fn add(
     Ok(())
 }
 
+/// What readers unenroll from.
 #[derive(Clone, Copy)]
-enum Removed<'a> {
+enum Left<'a> {
     /// By id, since it may not exist any more.
     Course(&'a str),
     Module(&'a Module),
 }
 
+/// Removes it, and those modules of `also` that nothing needs without it. The
+/// others stay, because the reader wants to keep them.
 async fn remove(
     connection: &Connection,
     user: i64,
     catalog: &Catalog,
-    item: Removed<'_>,
+    item: Left<'_>,
+    also: &[String],
 ) -> Result<(), database::Error> {
     let transaction = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .await?;
+    let unneeded = unneeded(&saved(&transaction, user).await?, catalog, item);
+    let (gone, kept): (Vec<&str>, Vec<&str>) = unneeded
+        .into_iter()
+        .partition(|id| also.iter().any(|a| a == id));
+    // From now on they are there for their own sake, or because of each other.
+    let needed: BTreeSet<_> = kept.iter().flat_map(|id| catalog.foundations(id)).collect();
+    let picked = kept.into_iter().filter(|id| !needed.contains(id));
+    let with_former = |id: &str| {
+        let module = catalog.module(id);
+        module.formerly.iter().chain([&module.id])
+    };
+    let mut gone: Vec<_> = gone.into_iter().flat_map(with_former).collect();
     match item {
-        Removed::Course(id) => {
+        Left::Course(id) => {
             let sql = "DELETE FROM course_enrollment WHERE user = ?1 AND course = ?2";
             transaction.execute(sql, params![user, id]).await?;
         }
-        Removed::Module(module) => {
-            let ids = module.formerly.iter().chain([&module.id]);
-            let sql = "DELETE FROM module_enrollment WHERE user = ?1
-                AND module IN (SELECT value FROM json_each(?2))";
-            let ids = list(ids.map(String::as_str));
-            transaction.execute(sql, params![user, ids]).await?;
-        }
+        Left::Module(module) => gone.extend(with_former(&module.id)),
     }
-    clean_up(&transaction, user, catalog).await?;
+    let sql = "DELETE FROM module_enrollment WHERE user = ?1
+        AND module IN (SELECT value FROM json_each(?2))";
+    let gone = list(gone.into_iter().map(String::as_str));
+    transaction.execute(sql, params![user, gone]).await?;
+    let sql = "UPDATE module_enrollment SET explicit = 1 WHERE user = ?1
+        AND module IN (SELECT value FROM json_each(?2))";
+    let picked = list(picked.flat_map(with_former).map(String::as_str));
+    transaction.execute(sql, params![user, picked]).await?;
     transaction.commit().await?;
     Ok(())
+}
+
+/// Modules that the reader didn't pick, and that nothing else in the plan needs
+/// once this is gone. With their current ids, in the order in which to learn them.
+fn unneeded<'a>(
+    (courses, modules): &Saved,
+    catalog: &'a Catalog,
+    without: Left<'_>,
+) -> Vec<&'a str> {
+    let stays = |module: &&Module| !matches!(without, Left::Module(m) if m.id == module.id);
+    let with = |explicit| {
+        let same = modules.iter().filter(move |(_, e)| *e == explicit);
+        same.filter_map(|(id, _)| catalog.resolve(id)).filter(stays)
+    };
+    let mut needed = BTreeSet::new();
+    let others = courses
+        .iter()
+        .filter(|id| !matches!(without, Left::Course(c) if c == *id));
+    for course in others.filter_map(|id| catalog.courses.get(id)) {
+        needed.extend(course.required());
+    }
+    for module in with(true) {
+        needed.insert(module.id.as_str());
+        needed.extend(catalog.foundations(&module.id));
+    }
+    let mut found: Vec<_> = with(false).map(|m| m.id.as_str()).collect();
+    found.retain(|id| !needed.contains(id));
+    let order = catalog.in_order();
+    found.sort_by_key(|id| (order.iter().position(|m| m.id == *id), *id));
+    found.dedup();
+    found
 }
 
 /// Changes nothing if the module isn't in the plan. Doing the same again keeps
@@ -309,36 +410,6 @@ async fn set_active(
             SET active_since = CASE WHEN ?3 THEN coalesce(active_since, unixepoch()) END
             WHERE user = ?1 AND module IN (SELECT value FROM json_each(?2))",
             params![user, list(ids.map(String::as_str)), i64::from(active)],
-        )
-        .await?;
-    Ok(())
-}
-
-/// Removes modules that the reader didn't pick, and that nothing in the plan
-/// needs any more.
-async fn clean_up(
-    connection: &Connection,
-    user: i64,
-    catalog: &Catalog,
-) -> Result<(), database::Error> {
-    let (courses, modules) = saved(connection, user).await?;
-    let mut needed = BTreeSet::new();
-    for course in courses.iter().filter_map(|id| catalog.courses.get(id)) {
-        needed.extend(course.required());
-    }
-    let picked = modules.iter().filter(|(_, explicit)| *explicit);
-    for module in picked.filter_map(|(id, _)| catalog.resolve(id)) {
-        needed.extend(catalog.foundations(&module.id));
-    }
-    let unneeded = modules.iter().filter(|(id, explicit)| {
-        let current = catalog.resolve(id).map(|m| m.id.as_str());
-        !explicit && current.is_none_or(|id| !needed.contains(id))
-    });
-    connection
-        .execute(
-            "DELETE FROM module_enrollment WHERE user = ?1 AND explicit = 0
-            AND module IN (SELECT value FROM json_each(?2))",
-            params![user, list(unneeded.map(|(id, _)| id.as_str()))],
         )
         .await?;
     Ok(())
@@ -435,13 +506,50 @@ mod tests {
         }
     }
 
+    /// Together with everything that nothing needs any more.
+    async fn leave_all(
+        db: &Connection,
+        user: i64,
+        catalog: &Catalog,
+        item: Left<'_>,
+    ) -> Result<(), database::Error> {
+        let also = unneeded(&saved(db, user).await?, catalog, item);
+        let also: Vec<_> = also.into_iter().map(str::to_owned).collect();
+        remove(db, user, catalog, item, &also).await
+    }
+
+    #[tokio::test]
+    async fn readers_choose_what_is_removed() {
+        let folder = TempDir::new().unwrap();
+        let (db, catalog) = (open(&folder).await, example());
+        let k = Item::Course(&catalog.courses["k"]);
+        add(&db, 1, &catalog, k, &select(&["a", "b", "c"], &[]))
+            .await
+            .unwrap();
+        let without_k = Left::Course("k");
+        let all = saved(&db, 1).await.unwrap();
+        assert_eq!(unneeded(&all, &catalog, without_k), ["a", "b", "c"]);
+        // Looking changes nothing, and what is still needed can't be removed.
+        assert_eq!(modules(&db, 1).await, "abc");
+        let without_c = Left::Module(catalog.module("c"));
+        assert!(unneeded(&all, &catalog, without_c).is_empty());
+
+        let gone = ["c".to_owned(), "nope".to_owned()];
+        remove(&db, 1, &catalog, without_k, &gone).await.unwrap();
+        // One of them was kept for its own sake, and the other because of that.
+        let (courses, mut kept) = saved(&db, 1).await.unwrap();
+        kept.sort();
+        assert!(courses.is_empty());
+        assert_eq!(kept, [("a".to_owned(), false), ("b".to_owned(), true)]);
+    }
+
     #[tokio::test]
     async fn only_what_is_needed_stays() {
         let folder = TempDir::new().unwrap();
         let (db, catalog) = (open(&folder).await, example());
         let k = Item::Course(&catalog.courses["k"]);
         let module = |id| Item::Module(catalog.module(id));
-        let gone = |id| Removed::Module(catalog.module(id));
+        let gone = |id| Left::Module(catalog.module(id));
         let abc = select(&["a", "b", "c"], &[]);
         for user in [1, 2] {
             add(&db, user, &catalog, k, &abc).await.unwrap();
@@ -452,7 +560,7 @@ mod tests {
         assert_eq!(modules(&db, 1).await, "abcd");
 
         // The other module still needs the first two.
-        remove(&db, 1, &catalog, Removed::Course("k"))
+        leave_all(&db, 1, &catalog, Left::Course("k"))
             .await
             .unwrap();
         assert_eq!(modules(&db, 1).await, "abd");
@@ -460,14 +568,14 @@ mod tests {
         add(&db, 1, &catalog, module("a"), &Selection::default())
             .await
             .unwrap();
-        remove(&db, 1, &catalog, gone("d")).await.unwrap();
+        leave_all(&db, 1, &catalog, gone("d")).await.unwrap();
         assert_eq!(modules(&db, 1).await, "a");
-        remove(&db, 1, &catalog, gone("a")).await.unwrap();
+        leave_all(&db, 1, &catalog, gone("a")).await.unwrap();
         assert_eq!(modules(&db, 1).await, "");
         assert_eq!(modules(&db, 2).await, "abc");
 
         // Part of a course, but the reader doesn't want it.
-        remove(&db, 2, &catalog, gone("a")).await.unwrap();
+        leave_all(&db, 2, &catalog, gone("a")).await.unwrap();
         assert_eq!(modules(&db, 2).await, "bc");
     }
 
@@ -480,8 +588,8 @@ mod tests {
         let chosen = select(&["b", "e", "x"], &[]);
         add(&db, 1, &catalog, c, &chosen).await.unwrap();
         assert_eq!(modules(&db, 1).await, "bce");
-        let gone = Removed::Module(catalog.module("c"));
-        remove(&db, 1, &catalog, gone).await.unwrap();
+        let gone = Left::Module(catalog.module("c"));
+        leave_all(&db, 1, &catalog, gone).await.unwrap();
         assert_eq!(modules(&db, 1).await, "e");
 
         let nothing = Selection::default();
@@ -545,8 +653,8 @@ mod tests {
         let (db, catalog) = (open(&folder).await, example());
         let sql = "INSERT INTO module_enrollment (user, module, explicit) VALUES (1, 'old', 1)";
         db.execute(sql, ()).await.unwrap();
-        let gone = Removed::Module(catalog.module("a"));
-        remove(&db, 1, &catalog, gone).await.unwrap();
+        let gone = Left::Module(catalog.module("a"));
+        leave_all(&db, 1, &catalog, gone).await.unwrap();
         assert_eq!(modules(&db, 1).await, "");
     }
 }

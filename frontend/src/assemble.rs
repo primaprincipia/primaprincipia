@@ -11,7 +11,7 @@ use crate::{
     },
     language::{language, root, t},
     parse::{self, markdown},
-    plan::{enroll_in, plan_page},
+    plan::{Unneeded, enroll_in, plan_page},
 };
 
 /// The catalog in each language, read and checked by the build script.
@@ -217,6 +217,19 @@ fn plan() -> PlanPage {
             })
             .collect(),
     }
+}
+
+/// What the reader can also remove when they unenroll from something.
+pub fn unneeded(ids: &[&str]) -> Vec<Unneeded> {
+    let modules = ids.iter().map(|id| {
+        let mut needs = catalog().foundations(id);
+        needs.retain(|n| ids.contains(n));
+        Unneeded {
+            module: module_link(catalog().module(id)),
+            needs: needs.into_iter().map(str::to_owned).collect(),
+        }
+    });
+    modules.collect()
 }
 
 fn landing() -> Landing {

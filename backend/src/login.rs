@@ -954,8 +954,20 @@ mod tests {
             Vec::from_iter(plan.modules),
             ["cs-c", "cs-python", "cs-shell"]
         );
-        browser.send("DELETE", path).await;
-        browser.send("DELETE", shell).await;
+        // In the language of the page
+        let unneeded = browser.send("GET", &format!("{path}/unneeded/de")).await;
+        let unneeded = axum::body::to_bytes(unneeded.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        let unneeded: serde_json::Value = serde_json::from_slice(&unneeded).unwrap();
+        assert_eq!(unneeded[0]["module"]["outline"]["id"], "cs-python");
+        let url = unneeded[0]["module"]["link"]["url"].as_str().unwrap();
+        assert!(url.starts_with("/de/"), "{url}");
+        for (path, also) in [(path, r#"["cs-python"]"#), (shell, "[]")] {
+            let path = format!("{path}/unenroll");
+            let status = browser.send_json("POST", &path, also).await.status();
+            assert_eq!(status, StatusCode::OK);
+        }
         assert!(browser.status().await.me.unwrap().plan.modules.is_empty());
         for path in ["/api/plan/module/nope", "/api/plan/course/nope"] {
             let status = browser.send("PUT", path).await.status();

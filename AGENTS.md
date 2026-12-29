@@ -170,6 +170,9 @@ out the structure.
 - Enrolling in a course or a module puts it into the reader's plan. A page shows
   all modules in the order in which to learn them, where required ones can be
   skipped and optional ones added. Nothing is saved before the reader confirms.
+- Unenrolling asks which modules to remove too, if they are only in the plan
+  because of that. Active ones stay unless the reader ticks them, and those that
+  the reader picked or that something else needs aren't up for removal.
 - `/en/profile/plan` lists every module, the same for everyone, and the browser
   only shows those in the plan.
 - URLs follow the folders: `/en/<subject>`, `/en/<subject>/<topic>`,

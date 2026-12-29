@@ -108,7 +108,7 @@ fn moved(path: &str) -> Option<String> {
 }
 
 /// Like a request, so that the content is in the right language.
-fn in_language<T>(language: &'static Language, look: impl FnOnce() -> T) -> T {
+pub fn in_language<T>(language: &'static Language, look: impl FnOnce() -> T) -> T {
     Owner::new().with(|| {
         provide_context(Requested(language));
         look()

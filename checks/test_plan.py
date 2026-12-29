@@ -30,6 +30,19 @@ def planned(page, title="Modules"):
     return rows.locator(".row b")
 
 
+def unenroll(page):
+    """Asks to leave, and returns the question what to remove too."""
+    page.get_by_role("button", name="Unenroll").click()
+    question = page.locator(".leaving")
+    question.wait_for()
+    return question
+
+
+def leave(question):
+    question.get_by_role("button", name="Unenroll").click()
+    expect(question).to_have_count(0)
+
+
 def test_enrolling_needs_an_account(visit):
     page = visit(PLAN)
     heading(page, "Your plan")
@@ -77,7 +90,13 @@ def test_enroll_in_a_course(visit):
     go(page, ENROLL)
     expect(page.locator(".confirm")).to_contain_text("You are enrolled.")
     go(page, COURSE)
-    page.get_by_role("button", name="Unenroll").click()
+    question = unenroll(page)
+    expect(question).to_contain_text("because of this course")
+    expect(question.locator("label")).to_have_text(["The shell", "C basics"])
+    # Nothing has happened yet.
+    question.get_by_role("button", name="Cancel").click()
+    expect(question).to_have_count(0)
+    leave(unenroll(page))
     page.get_by_role("link", name="Enroll").wait_for()
     page.locator(".bar .plan a").click()
     # The reader picked the second one, so it stays, and so does what it needs.
@@ -188,10 +207,48 @@ def test_active_modules(visit):
 
     # It stays active only as long as it is in the plan.
     go(page, module_path("cs-virtual-memory"))
-    page.get_by_role("button", name="Unenroll").click()
+    leave(unenroll(page))
     expect(pause).to_have_count(0)
     page.locator(".bar .plan a").click()
     expect(page.locator(".learning")).to_have_count(0)
+
+
+def test_choose_what_to_remove(visit):
+    page = visit(ENROLL)
+    log_in(page, "Ada Leaves")
+    page.goto(ENROLL)
+    enroll(page)
+    row(page, "The shell").click()
+    page.get_by_role("button", name="Make active").click()
+    page.get_by_role("button", name="Pause").wait_for()
+
+    go(page, COURSE)
+    question = unenroll(page)
+    python = question.get_by_label("Python basics")
+    shell = question.get_by_label("The shell")
+    c = question.get_by_label("C basics")
+    # What the reader is learning now stays, unless they tick it.
+    expect(python).to_be_checked()
+    expect(shell).not_to_be_checked()
+    expect(question.locator("label").nth(1)).to_contain_text("Active")
+    # C needs the other two, so keeping it keeps them.
+    c.uncheck()
+    expect(python).not_to_be_checked()
+    # And without one of them, it goes too.
+    python.check()
+    expect(c).to_be_checked()
+    expect(shell).not_to_be_checked()
+    leave(question)
+    go(page, PLAN)
+    expect(learning(page, "The shell")).to_be_visible()
+    expect(page.locator(".row")).to_have_count(0)
+
+    # The reader has kept it, so nothing else takes it along.
+    row_link = learning(page, "The shell").locator("h3 a")
+    row_link.click()
+    page.get_by_role("button", name="Unenroll").click()
+    page.get_by_role("button", name="Enroll", exact=True).wait_for()
+    expect(page.locator(".leaving")).to_have_count(0)
 
 
 def test_finishing_a_lesson_activates_nothing(visit):
@@ -237,6 +294,9 @@ def test_on_a_phone(visit):
     row(page, "The shell").click()
     page.get_by_role("button", name="Make active").click()
     page.get_by_role("button", name="Pause").wait_for()
+    assert too_wide(page) <= 0
+    go(page, COURSE)
+    unenroll(page)
     assert too_wide(page) <= 0
     page.locator(".bar .account a").click()
     page.locator("main").get_by_role("link", name="Your plan").click()

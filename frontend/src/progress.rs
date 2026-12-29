@@ -9,7 +9,7 @@ use crate::{
     account::Account,
     content::Outline,
     language::t,
-    plan::{Item, Selection},
+    plan::{Item, Selection, Unneeded},
 };
 
 /// The account has keys of finished lessons (`module/lesson`), and of whole
@@ -88,29 +88,42 @@ impl Progress {
         self.set(module.to_owned(), skipped);
     }
 
-    /// Enrolls the reader with this selection, or removes something without one.
     /// Then does the rest, if that worked.
-    pub fn set_planned(
-        self,
-        item: Item,
-        selection: Option<Selection>,
-        then: impl FnOnce() + 'static,
-    ) {
+    pub fn enroll(self, item: Item, selection: Selection, then: impl FnOnce() + 'static) {
         #[cfg(feature = "hydrate")]
         {
-            use gloo_net::http::Request;
-            let url = match item {
-                Item::Course(id) => format!("/api/plan/course/{id}"),
-                Item::Module(module) => format!("/api/plan/module/{}", module.id),
-            };
-            let request = match selection {
-                Some(selection) => Request::put(&url).json(&selection),
-                None => Request::delete(&url).build(),
-            };
+            let request = gloo_net::http::Request::put(&item.api()).json(&selection);
             self.change_plan(request, then);
         }
         #[cfg(not(feature = "hydrate"))]
         let _ = (item, selection, then);
+    }
+
+    /// Together with these modules, by id.
+    pub fn unenroll(self, item: Item, also: Vec<String>) {
+        #[cfg(feature = "hydrate")]
+        {
+            let url = format!("{}/unenroll", item.api());
+            let request = gloo_net::http::Request::post(&url).json(&also);
+            self.change_plan(request, || {});
+        }
+        #[cfg(not(feature = "hydrate"))]
+        let _ = (item, also);
+    }
+
+    /// Asks what is only in the plan because of this.
+    pub fn unneeded(self, item: Item, then: impl FnOnce(Vec<Unneeded>) + 'static) {
+        #[cfg(feature = "hydrate")]
+        {
+            let url = format!(
+                "{}/unneeded/{}",
+                item.api(),
+                crate::language::language().code
+            );
+            self.ask(gloo_net::http::Request::get(&url).build(), then);
+        }
+        #[cfg(not(feature = "hydrate"))]
+        let _ = (item, then);
     }
 
     /// By the id of a module in the plan.
@@ -137,6 +150,18 @@ impl Progress {
         request: Result<gloo_net::http::Request, gloo_net::Error>,
         then: impl FnOnce() + 'static,
     ) {
+        self.ask(request, move |me| {
+            self.account.set_me(me);
+            then();
+        });
+    }
+
+    #[cfg(feature = "hydrate")]
+    fn ask<T: serde::de::DeserializeOwned>(
+        self,
+        request: Result<gloo_net::http::Request, gloo_net::Error>,
+        then: impl FnOnce(T) + 'static,
+    ) {
         self.failed.set(false);
         leptos::task::spawn_local(async move {
             let Ok(request) = request else {
@@ -144,10 +169,7 @@ impl Progress {
             };
             match request.send().await {
                 Ok(response) if response.ok() => match response.json().await {
-                    Ok(me) => {
-                        self.account.set_me(me);
-                        then();
-                    }
+                    Ok(answer) => then(answer),
                     Err(_) => self.failed.set(true),
                 },
                 // Logged out in the meantime

@@ -37,6 +37,14 @@ pub struct Selection {
     pub skip: Vec<String>,
 }
 
+/// A module that is only in the plan because of what the reader wants to leave.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Unneeded {
+    pub module: ModuleLink,
+    /// Ids of others in the same list that it builds on, directly or not.
+    pub needs: BTreeSet<String>,
+}
+
 /// What readers can enroll in. Courses only have their id.
 #[derive(Clone, Copy)]
 pub enum Item {
@@ -52,6 +60,15 @@ impl Item {
             Self::Module(module) => {
                 matches!(progress.state(module), State::Active | State::Enrolled)
             }
+        }
+    }
+
+    /// Where the server changes this part of the plan.
+    #[cfg(feature = "hydrate")]
+    pub fn api(self) -> String {
+        match self {
+            Self::Course(id) => format!("/api/plan/course/{id}"),
+            Self::Module(module) => format!("/api/plan/module/{}", module.id),
         }
     }
 
@@ -99,15 +116,122 @@ pub fn Enroll(
         if !shown.get() {
             ().into_any()
         } else if planned.get() {
-            let remove = move |_| progress.set_planned(item, None, || {});
-            view! { <button on:click=remove>{t("Unenroll")}</button> }.into_any()
+            view! { <Unenroll item /> }.into_any()
         } else if nothing_to_choose.get() {
-            let add = move |_| progress.set_planned(item, Some(Selection::default()), || {});
+            let add = move |_| progress.enroll(item, Selection::default(), || {});
             view! { <button on:click=add>{t("Enroll")}</button> }.into_any()
         } else {
             view! { <A href=item.url() attr:class="action second">{t("Enroll")}</A> }.into_any()
         }
     }
+}
+
+/// Removes something from the plan. If other modules are only there because of
+/// it, it asks first which of them to remove too.
+#[component]
+fn Unenroll(item: Item) -> impl IntoView {
+    let progress = expect_context::<Progress>();
+    let asked = RwSignal::new(None::<Vec<Unneeded>>);
+    let removed = RwSignal::new(BTreeSet::<String>::new());
+    let form = NodeRef::<leptos::html::Form>::new();
+    // The button that was pressed is gone, so the keyboard continues here.
+    Effect::new(move |_| {
+        if let Some(form) = form.get() {
+            let _ = form.focus();
+        }
+    });
+
+    let ask = move |_| {
+        progress.unneeded(item, move |all| {
+            let is_active = |u: &&Unneeded| progress.state(&u.module.outline) == State::Active;
+            // What the reader is learning now stays, unless they say otherwise.
+            let kept: BTreeSet<_> = untrack(|| {
+                let active = all.iter().filter(is_active);
+                active
+                    .flat_map(|u| u.needs.iter().chain([&u.module.outline.id]))
+                    .collect()
+            });
+            let ids = all.iter().map(|u| &u.module.outline.id);
+            let gone: BTreeSet<_> = ids.filter(|id| !kept.contains(id)).cloned().collect();
+            // Those that are finished or skipped aren't worth a question.
+            let open = all
+                .iter()
+                .filter(|u| untrack(|| !progress.settled(&u.module.outline)));
+            let open: Vec<_> = open.cloned().collect();
+            if open.is_empty() {
+                progress.unenroll(item, ids_of(&all));
+            } else {
+                // The reader may have left the page in the meantime.
+                removed.try_set(gone);
+                asked.try_set(Some(open));
+            }
+        });
+    };
+    // A module that stays keeps what it builds on, and one that goes takes along
+    // what builds on it.
+    let choose = move |chosen: &Unneeded, remove: bool| {
+        let id = &chosen.module.outline.id;
+        let all = asked.get_untracked().unwrap_or_default();
+        removed.update(|removed| {
+            if remove {
+                let built_on = all.iter().filter(|u| u.needs.contains(id));
+                removed.extend(built_on.map(|u| u.module.outline.id.clone()));
+                removed.insert(id.clone());
+            } else {
+                removed.retain(|r| r != id && !chosen.needs.contains(r));
+            }
+        });
+    };
+    let choice = move |unneeded: Unneeded| {
+        let ModuleLink { link, outline } = unneeded.module.clone();
+        let id = outline.id.clone();
+        let active =
+            move || (progress.state(&outline) == State::Active).then(|| State::Active.label());
+        view! {
+            <label>
+                <input
+                    type="checkbox"
+                    prop:checked=move || removed.with(|r| r.contains(&id))
+                    on:change=move |e| choose(&unneeded, event_target_checked(&e))
+                />
+                {link.title}
+                <span class="state">{active}</span>
+            </label>
+        }
+    };
+    move || {
+        match asked.get() {
+        None => view! { <button on:click=ask>{t("Unenroll")}</button> }.into_any(),
+        Some(open) => view! {
+            <form
+                class="leaving" tabindex="-1" node_ref=form
+                on:submit=move |e| {
+                    e.prevent_default();
+                    progress.unenroll(item, removed.get_untracked().into_iter().collect());
+                }
+            >
+                <fieldset>
+                    <legend>
+                        {match item {
+                            Item::Course(_) => t("These modules are only in your plan because of this course. Which ones do you want to remove too?"),
+                            Item::Module(_) => t("These modules are only in your plan because of this one. Which ones do you want to remove too?"),
+                        }}
+                    </legend>
+                    {open.into_iter().map(choice).collect_view()}
+                </fieldset>
+                <div class="note">{t("What you have finished stays finished.")}</div>
+                <button type="submit">{t("Unenroll")}</button>
+                <button type="button" class="quiet" on:click=move |_| asked.set(None)>{t("Cancel")}</button>
+            </form>
+        }
+        .into_any(),
+    }
+    }
+}
+
+fn ids_of(modules: &[Unneeded]) -> Vec<String> {
+    let ids = modules.iter().map(|u| u.module.outline.id.clone());
+    ids.collect()
 }
 
 /// Makes a module of the plan active, or pauses it. An active one can build on
@@ -252,7 +376,7 @@ pub fn EnrollView(page: &'static Page, this: &'static EnrollPage) -> impl IntoVi
     };
     let enroll = move |_| {
         let selection = untrack(|| choosing.selection());
-        progress.set_planned(item, Some(selection), move || {
+        progress.enroll(item, selection, move || {
             navigate.with_value(|n| n(&plan_page(), Default::default()));
         });
     };
