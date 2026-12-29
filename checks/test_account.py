@@ -3,6 +3,7 @@
 All checks of one run share a database, so each uses people of its own.
 """
 
+import json
 import re
 
 from playwright.sync_api import expect
@@ -161,3 +162,15 @@ def test_language_belongs_to_the_account(visit):
     ready(page)
     go(page, "/")
     assert page.evaluate("location.pathname") == "/en"
+
+
+def test_download_the_data(visit):
+    page = visit("/de/settings")
+    choose(page, "Weiter mit GitHub", "Ada Collects")
+    with page.expect_download() as download:
+        page.get_by_role("link", name="Deine Daten herunterladen").click()
+    assert download.value.suggested_filename == "prima-principia.json"
+    data = json.loads(download.value.path().read_text())
+    assert data["name"] == "Ada Collects"
+    assert [login["provider"] for login in data["login"]] == ["github"]
+    heading(page, "Einstellungen")

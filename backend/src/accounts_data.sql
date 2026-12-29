@@ -1,0 +1,42 @@
+-- Everything that we store about one reader, as JSON for them to download. Each
+-- table is a list with its own name. Only the hashes of sessions are left out,
+-- because they are of no use to anyone else.
+
+SELECT json_object(
+    'name', name,
+    'email', email,
+    'language', language,
+    'created_at', strftime('%Y-%m-%dT%H:%M:%SZ', created_at, 'unixepoch'),
+    'login', (
+        SELECT json_group_array(json_object(
+            'provider', provider,
+            'subject', subject,
+            'created_at', strftime('%Y-%m-%dT%H:%M:%SZ', created_at, 'unixepoch')
+        ))
+        FROM (SELECT * FROM login WHERE user = ?1 ORDER BY created_at)
+    ),
+    'session', (
+        SELECT json_group_array(json_object(
+            'created_at', strftime('%Y-%m-%dT%H:%M:%SZ', created_at, 'unixepoch'),
+            'valid_until', strftime('%Y-%m-%dT%H:%M:%SZ', valid_until, 'unixepoch')
+        ))
+        FROM (SELECT * FROM session WHERE user = ?1 ORDER BY created_at)
+    ),
+    'finished_lesson', (
+        SELECT json_group_array(json_object(
+            'module', module,
+            'lesson', lesson,
+            'at', strftime('%Y-%m-%dT%H:%M:%SZ', at, 'unixepoch')
+        ))
+        FROM (SELECT * FROM finished_lesson WHERE user = ?1 ORDER BY at)
+    ),
+    'known_module', (
+        SELECT json_group_array(json_object(
+            'module', module,
+            'at', strftime('%Y-%m-%dT%H:%M:%SZ', at, 'unixepoch')
+        ))
+        FROM (SELECT * FROM known_module WHERE user = ?1 ORDER BY at)
+    )
+)
+FROM user
+WHERE id = ?1

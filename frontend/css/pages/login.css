@@ -45,6 +45,16 @@
       overflow-wrap: anywhere;
     }
 
+    .data {
+      margin-top: var(--space-xl);
+      color: var(--text-soft);
+      font-family: var(--sans);
+
+      a {
+        color: var(--text);
+      }
+    }
+
     /* Deleting the account, which has to be opened first */
     details {
       max-width: 40rem;

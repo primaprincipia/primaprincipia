@@ -346,6 +346,10 @@ fn LoggedIn(
         </dl>
         <ul class="ways">{missing}</ul>
         <button on:click=move |_| account.log_out()>{t("Log out")}</button>
+        <p class="data">
+            <a href="/api/account/data" download="prima-principia.json" rel="external">{t("Download your data")}</a>
+            " "{t("Everything we store about you, as a JSON file.")}
+        </p>
         // Has to be opened first, so that nobody deletes it with one click.
         <details>
             <summary>{t("Delete your account")}</summary>

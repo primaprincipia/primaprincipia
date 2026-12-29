@@ -158,6 +158,14 @@ pub async fn set_language(connection: &Connection, user: i64, code: &str) -> Res
     Ok(())
 }
 
+/// Everything that we store about someone, as JSON.
+pub async fn data(connection: &Connection, user: i64) -> Result<Option<String>, Error> {
+    let mut rows = connection
+        .query(include_str!("accounts_data.sql"), [user])
+        .await?;
+    Ok(rows.next().await?.map(|row| row.get(0)).transpose()?)
+}
+
 /// Deletes the account and everything that belongs to it, because all other
 /// tables refer to it with `ON DELETE CASCADE`.
 pub async fn delete(connection: &Connection, user: i64) -> Result<(), Error> {
@@ -299,6 +307,68 @@ mod tests {
         assert_eq!(user(&db, "three").await.unwrap(), Some(ada));
     }
 
+    /// Tables with something about a reader, and what happens to it when the
+    /// account is deleted.
+    async fn personal(db: &Connection) -> Vec<(String, Option<String>)> {
+        let mut rows = db
+            .query(
+                "SELECT t.name, f.on_delete FROM sqlite_schema t
+                JOIN pragma_table_info(t.name) c ON c.name = 'user'
+                LEFT JOIN pragma_foreign_key_list(t.name) f ON f.\"from\" = 'user'
+                WHERE t.type = 'table'",
+                (),
+            )
+            .await
+            .unwrap();
+        let mut tables = Vec::new();
+        while let Some(row) = rows.next().await.unwrap() {
+            tables.push((row.get(0).unwrap(), row.get(1).unwrap()));
+        }
+        assert!(tables.len() >= 4);
+        tables
+    }
+
+    /// Also fails for tables and columns that are added later and are missing.
+    #[tokio::test]
+    async fn readers_get_all_their_data() {
+        let folder = TempDir::new().unwrap();
+        let db = open(&folder).await;
+        let ada = allowed(&db, &github("1", Some("ada@example.org")), None).await;
+        let other = allowed(&db, &github("2", None), None).await;
+        for user in [ada, other] {
+            start_session(&db, user, &format!("token {user}"))
+                .await
+                .unwrap();
+            for sql in [
+                "INSERT INTO finished_lesson VALUES (?1, 'cs-shell', 'pipes', 0)",
+                "INSERT INTO known_module VALUES (?1, 'cs-shell', 0)",
+            ] {
+                db.execute(sql, [user]).await.unwrap();
+            }
+        }
+        let data = data(&db, ada).await.unwrap().unwrap();
+        let data: serde_json::Value = serde_json::from_str(&data).unwrap();
+        assert_eq!(data["email"], "ada@example.org");
+        assert_eq!(data["finished_lesson"][0]["at"], "1970-01-01T00:00:00Z");
+
+        let mut tables = vec![("user".to_owned(), &data)];
+        for (table, _) in personal(&db).await {
+            // Nothing of the other reader.
+            assert_eq!(data[&table].as_array().map(Vec::len), Some(1), "{table}");
+            tables.push((table.clone(), &data[&table][0]));
+        }
+        for (table, entry) in tables {
+            let sql = "SELECT name FROM pragma_table_info(?1)";
+            let mut columns = db.query(sql, [table.as_str()]).await.unwrap();
+            while let Some(row) = columns.next().await.unwrap() {
+                let column: String = row.get(0).unwrap();
+                if !["id", "user", "token_hash"].contains(&column.as_str()) {
+                    assert!(entry.get(&column).is_some(), "{table}.{column}");
+                }
+            }
+        }
+    }
+
     /// Also fails for tables that are added later and forget about this.
     #[tokio::test]
     async fn nothing_is_left_of_a_deleted_account() {
@@ -318,23 +388,8 @@ mod tests {
         let again = allowed(&db, &github("1", None), None).await;
         assert!(again != ada && again != other);
 
-        let mut tables = db
-            .query(
-                "SELECT t.name, f.on_delete FROM sqlite_schema t
-                JOIN pragma_table_info(t.name) c ON c.name = 'user'
-                LEFT JOIN pragma_foreign_key_list(t.name) f ON f.\"from\" = 'user'
-                WHERE t.type = 'table'",
-                (),
-            )
-            .await
-            .unwrap();
-        let mut found = 0;
-        while let Some(row) = tables.next().await.unwrap() {
-            let (table, rule): (String, Option<String>) =
-                (row.get(0).unwrap(), row.get(1).unwrap());
+        for (table, rule) in personal(&db).await {
             assert_eq!(rule.as_deref(), Some("CASCADE"), "{table}");
-            found += 1;
         }
-        assert!(found >= 4);
     }
 }

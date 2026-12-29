@@ -11,7 +11,7 @@ use std::{fmt, sync::Arc, time::Duration};
 use axum::{
     Json, Router,
     extract::{Path, Query, State},
-    http::{HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
 };
@@ -146,6 +146,7 @@ impl Logins {
             TimeoutLayer::with_status_code(StatusCode::GATEWAY_TIMEOUT, Duration::from_secs(20));
         Router::new()
             .route("/api/account", get(account).delete(delete))
+            .route("/api/account/data", get(data))
             .route("/api/account/language/{code}", post(choose))
             .route("/api/login/{provider}", get(start))
             .route("/api/login/{provider}/callback", get(callback))
@@ -592,6 +593,35 @@ async fn choose(
     })
 }
 
+/// Everything that we store about the reader, as a file.
+async fn data(State(logins): State<Logins>, jar: CookieJar) -> Response {
+    let data = async {
+        match logins.reader(&jar).await? {
+            Some((connection, user)) => Ok::<_, Error>(accounts::data(&connection, user).await?),
+            None => Ok(None),
+        }
+    };
+    match data.await {
+        Ok(Some(data)) => {
+            let headers = [
+                (header::CONTENT_TYPE, "application/json"),
+                (
+                    header::CONTENT_DISPOSITION,
+                    "attachment; filename=\"prima-principia.json\"",
+                ),
+            ];
+            // With line breaks, for people who look at it.
+            let data: serde_json::Value = serde_json::from_str(&data).expect("JSON from SQL");
+            (headers, format!("{data:#}")).into_response()
+        }
+        Ok(None) => StatusCode::UNAUTHORIZED.into_response(),
+        Err(error) => {
+            tracing::error!("can't collect the data of an account: {error}");
+            StatusCode::SERVICE_UNAVAILABLE.into_response()
+        }
+    }
+}
+
 /// Deletes the account of the reader. Other sites can't ask for that, because
 /// browsers leave out the cookie then.
 async fn delete(State(logins): State<Logins>, jar: CookieJar) -> Response {
@@ -619,7 +649,7 @@ async fn delete(State(logins): State<Logins>, jar: CookieJar) -> Response {
 mod tests {
     use std::collections::HashMap;
 
-    use axum::{Form, body::Body, http::Request, http::header};
+    use axum::{Form, body::Body, http::Request};
     use serde_json::{Value, json};
     use tempfile::TempDir;
     use tokio::net::TcpListener;
@@ -844,6 +874,19 @@ mod tests {
         browser.log_in("github", "ada", "to=/de").await;
         browser.cookies.clear();
         assert_eq!(browser.log_in("github", "ada", "to=/en").await, "/de");
+    }
+
+    #[tokio::test]
+    async fn data_needs_an_account() {
+        let mut browser = Browser::new().await;
+        let path = "/api/account/data";
+        let status = browser.send("GET", path).await.status();
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        browser.log_in("github", "ada", "").await;
+        let response = browser.send("GET", path).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let disposition = response.headers()["content-disposition"].to_str().unwrap();
+        assert!(disposition.starts_with("attachment"));
     }
 
     #[tokio::test]

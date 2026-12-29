@@ -34,8 +34,9 @@ Three modules with lessons, and placeholders for others. Needs
   CDN and browsers may keep it. `database.rs` connects to the database, and
   lists the changes to its tables, which are in `migrations/`. Locally it is
   `target/database.sqlite`. `accounts.rs` has all queries about accounts, and
-  `login.rs` logs readers in with GitHub and Google, and deletes accounts. `progress.rs` stores what
-  they have finished.
+  `login.rs` logs readers in with GitHub and Google, and answers requests about
+  their account. `progress.rs` stores what they have finished.
+  `accounts_data.sql` collects everything about someone for the download.
 - `frontend/`: the pages, built both for the server and for the browser.
   `build.rs` checks the content and embeds it into the server. In `src/`:
   - `lib.rs`: the document, and which page belongs to which path.
@@ -146,8 +147,9 @@ out the structure.
   account can have several logins. If someone comes with a new login and the
   email address of an existing account, they have to log in the old way first,
   because an address alone should let nobody in.
-- Readers can delete their account themselves, and nothing of it is left. Every
-  table with something about them refers to `user` with `ON DELETE CASCADE`.
+- Readers can download everything we store about them, and delete their account
+  so that nothing of it is left. Every table with something about them has a
+  column `user` with `ON DELETE CASCADE`, and is part of the download.
 - Lessons can be read without JavaScript, with the figures within the text.
 - Progress is stored in the account, and nowhere else. Without one, lessons and
   quizzes work the same, but nothing is marked as done.
