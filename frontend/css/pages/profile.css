@@ -1,0 +1,44 @@
+/* The reader's profile, with short versions of the plan and other pages. */
+
+@layer pages {
+  .profile {
+    /* Leads to the page with all of it */
+    h2 a::after {
+      content: " ›" / "";
+      color: var(--text-soft);
+    }
+
+    h3 {
+      margin: var(--space-xl) 0 0;
+      font-size: var(--size-l);
+    }
+
+    .learning h3 {
+      margin: 0;
+    }
+
+    .numbers {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-l) var(--space-2xl);
+      margin: var(--space-xl) 0 0;
+
+      /* The number above what it counts */
+      div {
+        display: flex;
+        flex-direction: column-reverse;
+      }
+
+      dt {
+        color: var(--text-soft);
+        font-size: var(--size-s);
+      }
+
+      dd {
+        margin: 0;
+        font-size: var(--size-2xl);
+        font-weight: 600;
+      }
+    }
+  }
+}

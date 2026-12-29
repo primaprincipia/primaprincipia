@@ -17,6 +17,7 @@ mod pages;
 mod parse;
 mod pipeline;
 pub mod plan;
+mod profile;
 mod progress;
 mod quiz;
 mod vm;
@@ -75,7 +76,7 @@ pub fn App() -> impl IntoView {
                 <ParentRoute path=StaticSegment(language().code) view=Outlet>
                     <Route path=path!("") view=pages::AnyPage />
                     <Route path=path!("/login") view=account::LoginPage />
-                    <Route path=path!("/settings") view=account::SettingsPage />
+                    <Route path=path!("/profile/settings") view=account::SettingsPage />
                     <Route path=path!("/*rest") view=pages::AnyPage />
                 </ParentRoute>
             </Routes>

@@ -54,6 +54,7 @@ Three modules with lessons, and placeholders for others. Needs
   - `pages.rs`: loads pages and shows them: landing page, subjects, topics,
     courses and modules.
   - `progress.rs`: finished lessons, which belong to the account.
+  - `profile.rs`: the reader's profile.
   - `plan.rs`: the reader's plan, and the page to enroll in something.
 - `frontend/css/`: the styles, see below. `main.css` lists the files.
 - `frontend/assets/`: fonts, icons, and the logo in the header, which CSS
@@ -179,8 +180,11 @@ out the structure.
   `/en/<subject>/<topic>/<module>`,
   `/en/<subject>/<topic>/<module>/<lesson>` and
   `/en/<subject>/courses/<course>`. `/en/login`,
-  `/en/settings` and everything below `/en/profile` are about the account:
+  `/en/profile` and everything below it are about the account: `settings` and
   `plan` for now, later also `activity` and `schedule`.
+- The profile is where readers find everything that is theirs, and their name in
+  the header leads there. Each part is a short version of its own page, and its
+  heading leads to that.
 - `/en/module/<id>` and `/en/module/<id>/<lesson>` lead to the current path. Use
   them for links that have to last, such as in emails.
 - Downloads are at `/files/<id>/<file>`, without a language.

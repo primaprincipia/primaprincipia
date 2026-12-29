@@ -178,12 +178,15 @@ pub async fn delete(connection: &Connection, user: i64) -> Result<(), Error> {
 /// What the reader sees about their own account.
 pub async fn me(connection: &Connection, user: i64) -> Result<Option<Me>, Error> {
     let mut rows = connection
-        .query("SELECT name, email FROM user WHERE id = ?1", [user])
+        .query(
+            "SELECT name, email, created_at FROM user WHERE id = ?1",
+            [user],
+        )
         .await?;
     let Some(row) = rows.next().await? else {
         return Ok(None);
     };
-    let (name, email) = (row.get(0)?, row.get(1)?);
+    let (name, email, joined) = (row.get(0)?, row.get(1)?, row.get(2)?);
     let mut rows = connection
         .query(
             "SELECT DISTINCT provider FROM login WHERE user = ?1 ORDER BY provider",
@@ -200,6 +203,7 @@ pub async fn me(connection: &Connection, user: i64) -> Result<Option<Me>, Error>
         name,
         email,
         logins,
+        joined,
         progress,
         plan,
     }))

@@ -9,7 +9,7 @@ use leptos_router::{
 };
 
 use crate::{
-    account::{Account, AccountLink, PlanLink},
+    account::{Account, AccountLink},
     content::{
         Body, Course, CourseRow, Entry, Landing, Link, Loaded, Module, ModuleLink, ModuleRow,
         Outline, Page, Problem, Subject, Topic, load,
@@ -17,6 +17,7 @@ use crate::{
     language::{LanguageChoice, root, t, tf},
     lesson::LessonView,
     plan::{Activate, Enroll, EnrollView, Item, PlanView},
+    profile::ProfileView,
     progress::{Progress, State, Unsaved},
 };
 
@@ -65,7 +66,6 @@ pub fn Bar(
                 </ol>
             </nav>
             {children.map(|c| c())}
-            <PlanLink />
             <AccountLink />
             <LanguageChoice />
         </header>
@@ -143,6 +143,7 @@ fn PageView(page: &'static Page) -> impl IntoView {
         Body::Topic(topic) => view! { <TopicView page topic /> }.into_any(),
         Body::Course(course) => view! { <CourseView page course /> }.into_any(),
         Body::Module(module) => view! { <ModuleView page module /> }.into_any(),
+        Body::Profile(all) => view! { <ProfileView page all /> }.into_any(),
         Body::Plan(all) => view! { <PlanView page all /> }.into_any(),
         Body::Enroll(this) => view! { <EnrollView page this /> }.into_any(),
         Body::Lesson(this) => view! { <LessonView page this /> }.into_any(),
@@ -627,7 +628,7 @@ pub fn follow_pointer() {
             // These two are part of the code, and others aren't ours.
             let ours = to == root() || to.starts_with(&format!("{}/", root()));
             let code = |page| to.starts_with(&format!("{}/{page}", root()));
-            (ours && !code("login") && !code("settings")).then_some(to)
+            (ours && !code("login") && !code("profile/settings")).then_some(to)
         };
         Effect::new(move |_| {
             let load = move |event: &Event| {

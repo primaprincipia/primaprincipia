@@ -96,9 +96,13 @@ pub fn preferred(headers: &HeaderMap) -> &'static Language {
 }
 
 /// For `/en/module/cs-shell` or `/en/module/cs-shell/pipes`, where that is now.
+/// Also for `/en/settings`, which is part of the profile now.
 fn moved(path: &str) -> Option<String> {
     let mut parts = path.split('/').skip(1);
     let language = language::find(parts.next()?)?;
+    if parts.clone().eq(["settings"]) {
+        return Some(format!("/{}/profile/settings", language.code));
+    }
     parts.next().filter(|p| *p == "module")?;
     let (module, lesson) = (parts.next()?, parts.next());
     if parts.next().is_some() {
@@ -305,6 +309,7 @@ mod tests {
         for (from, to) in [
             ("/de/module/cs-shell", shell.to_owned()),
             ("/de/module/shell/pipes", format!("{shell}/pipes")),
+            ("/de/settings", "/de/profile/settings".to_owned()),
         ] {
             let response = get(from, &[]).await;
             assert!(response.status().is_redirection());

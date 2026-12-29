@@ -16,6 +16,13 @@ def account(page):
     return page.locator(".bar .account")
 
 
+def open_settings(page, name="Settings"):
+    """From any page, by way of the profile."""
+    account(page).get_by_role("link").click()
+    page.locator("main").get_by_role("link", name=name).click()
+    heading(page, name)
+
+
 def choose(page, provider, name):
     page.get_by_role("link", name=provider).click()
     agree(page, name)
@@ -33,9 +40,8 @@ def test_login_leads_back(visit):
     page.reload()
     ready(page)
 
-    account(page).get_by_role("link").click()
-    heading(page, "Einstellungen")
-    assert page.evaluate("location.pathname") == "/de/settings"
+    open_settings(page, "Einstellungen")
+    assert page.evaluate("location.pathname") == "/de/profile/settings"
     expect(page.locator("main")).to_contain_text("ada back@example.org")
     page.get_by_role("button", name="Abmelden").click()
     heading(page, "Anmelden")
@@ -60,14 +66,14 @@ def test_second_provider(visit):
     page.wait_for_url(re.compile("/google/authorize"))
     agree(page, "Ada Twice")
     assert page.evaluate("location.pathname") == "/en/mathematics"
-    account(page).get_by_role("link", name="Ada Twice").click()
+    open_settings(page)
     expect(page.locator("main")).to_contain_text("GitHub, Google")
 
 
 def test_connect_from_the_account(visit):
     page = visit("/en/login")
     choose(page, "Continue with Google", "Ada Adds")
-    account(page).get_by_role("link", name="Ada Adds").click()
+    open_settings(page)
     page.get_by_role("link", name="Connect GitHub").click()
     page.get_by_role("button", name="Cancel").click()
     heading(page, "Settings")
@@ -94,7 +100,9 @@ def test_long_names_fit(visit):
     expect(account(page)).to_contain_text("Ada Augusta")
     assert too_wide(page) <= 0
     account(page).get_by_role("link").click()
-    heading(page, "Settings")
+    heading(page, "Ada Augusta King Countess of Lovelace")
+    assert too_wide(page) <= 0
+    open_settings(page)
     page.get_by_text("Delete your account").click()
     assert too_wide(page) <= 0
 
@@ -105,19 +113,21 @@ def test_login_page_of_someone_logged_in(visit):
     page.goto("/en/login")
     ready(page)
     expect(page.locator("main")).to_contain_text("You are logged in as Ada Again.")
-    page.get_by_role("link", name="Go to your settings").click()
-    heading(page, "Settings")
+    page.get_by_role("link", name="Go to your profile").click()
+    heading(page, "Ada Again")
 
 
 def test_settings_need_a_login(visit):
+    # The former address
     page = visit("/en/settings")
+    assert page.evaluate("location.pathname") == "/en/profile/settings"
     heading(page, "Log in")
     choose(page, "Continue with GitHub", "Ada Settles")
     heading(page, "Settings")
 
 
 def test_delete_the_account(visit):
-    page = visit("/en/settings", problems=("Failed to load resource", "503"))
+    page = visit("/en/profile/settings", problems=("Failed to load resource", "503"))
     choose(page, "Continue with GitHub", "Ada Leaves")
     button = page.get_by_role("button", name="Delete for good")
     expect(button).to_be_hidden()
@@ -165,7 +175,7 @@ def test_language_belongs_to_the_account(visit):
 
 
 def test_download_the_data(visit):
-    page = visit("/de/settings")
+    page = visit("/de/profile/settings")
     choose(page, "Weiter mit GitHub", "Ada Collects")
     with page.expect_download() as download:
         page.get_by_role("link", name="Deine Daten herunterladen").click()

@@ -448,6 +448,11 @@ pub async fn all(connection: &Connection, user: i64) -> Result<Plan, database::E
     Ok(Plan {
         courses: courses.into_iter().collect(),
         modules: modules.iter().filter_map(|(id, _)| current(id)).collect(),
+        picked: modules
+            .iter()
+            .filter(|(_, explicit)| *explicit)
+            .filter_map(|(id, _)| current(id))
+            .collect(),
         active,
     })
 }
@@ -640,6 +645,7 @@ mod tests {
         drop(rows);
         assert_eq!(since, 5);
         assert_eq!(active(1).await, "cs-shell");
+        assert!(all(&db, 1).await.unwrap().picked.contains("cs-shell"));
         assert_eq!(active(2).await, "");
 
         set_active(&db, 1, shell, false).await.unwrap();

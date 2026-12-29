@@ -11,7 +11,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     account::{Account, login_page},
-    content::{Choice, EnrollPage, Link, ModuleLink, ModuleRow, Outline, Page, PlanPage},
+    content::{
+        Choice, CourseRow, EnrollPage, Link, ModuleLink, ModuleRow, Outline, Page, PlanPage,
+    },
     language::{root, t, tf},
     pages::{Action, Bar, Courses, Mark, Rows, how_far},
     progress::{Progress, State, Unsaved},
@@ -24,6 +26,8 @@ pub struct Plan {
     pub courses: BTreeSet<String>,
     /// Including those that a course or another module needs.
     pub modules: BTreeSet<String>,
+    /// Those of them that the reader picked.
+    pub picked: BTreeSet<String>,
     /// Those of them that the reader is learning now.
     pub active: BTreeSet<String>,
 }
@@ -570,25 +574,35 @@ pub fn PlanView(page: &'static Page, all: &'static PlanPage) -> impl IntoView {
     }
 }
 
-#[component]
-fn Planned(all: &'static PlanPage, plan: Plan) -> impl IntoView {
-    let progress = expect_context::<Progress>();
-    let enrolled = || {
-        let courses = all.courses.iter();
-        courses.filter(|(c, _)| plan.courses.contains(&c.id))
-    };
-    let courses: Vec<_> = enrolled().map(|(c, _)| c).collect();
-    // As the courses recommend it, and then the others.
-    let order: Vec<_> = enrolled().flat_map(|(_, order)| order).collect();
-    let mut modules: Vec<_> = all
-        .modules
-        .iter()
+type Rowed<T, U> = Vec<&'static (T, Vec<U>)>;
+
+/// The courses and modules of a plan. Modules are in the order that the courses
+/// recommend, and then the others.
+pub fn in_plan(
+    all: &'static PlanPage,
+    plan: &Plan,
+) -> (Rowed<CourseRow, String>, Rowed<ModuleRow, Link>) {
+    let courses = all.courses.iter();
+    let courses: Vec<_> = courses
+        .filter(|(c, _)| plan.courses.contains(&c.id))
+        .collect();
+    let order: Vec<_> = courses.iter().flat_map(|(_, order)| order).collect();
+    let modules = all.modules.iter();
+    let mut modules: Vec<_> = modules
         .filter(|(r, _)| plan.modules.contains(&r.module.outline.id))
         .collect();
     modules.sort_by_key(|(r, _)| {
         let place = order.iter().position(|id| **id == r.module.outline.id);
         place.unwrap_or(order.len())
     });
+    (courses, modules)
+}
+
+#[component]
+fn Planned(all: &'static PlanPage, plan: Plan) -> impl IntoView {
+    let progress = expect_context::<Progress>();
+    let (courses, modules) = in_plan(all, &plan);
+    let courses: Vec<_> = courses.into_iter().map(|(c, _)| c).collect();
     let modules = StoredValue::new(modules);
     let rows = move |state| {
         let modules = modules.get_value().into_iter();
@@ -645,7 +659,7 @@ fn Planned(all: &'static PlanPage, plan: Plan) -> impl IntoView {
 
 /// An active module with its next lesson.
 #[component]
-fn Learning(row: &'static ModuleRow, lessons: &'static [Link]) -> impl IntoView {
+pub fn Learning(row: &'static ModuleRow, lessons: &'static [Link]) -> impl IntoView {
     let progress = expect_context::<Progress>();
     let ModuleLink { link, outline } = &row.module;
     let next = move || {

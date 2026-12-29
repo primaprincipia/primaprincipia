@@ -350,7 +350,7 @@ async fn callback(
     let started = jar.get(STARTED).and_then(|c| Started::read(c.value()));
     let to = started.as_ref().map_or("/", |s| &s.to).to_owned();
     let connect = started.as_ref().is_some_and(|s| s.connect);
-    let page = if connect { "settings" } else { "login" };
+    let page = if connect { "profile/settings" } else { "login" };
     let session = jar.get(SESSION).map(|c| c.value().to_owned());
     let chosen = jar
         .get(language::COOKIE)
@@ -1011,7 +1011,10 @@ mod tests {
         let page = browser
             .log_in("github", "expired", "connect=1&to=/de")
             .await;
-        assert!(page.contains("/de/settings?problem=failed"), "{page}");
+        assert!(
+            page.contains("/de/profile/settings?problem=failed"),
+            "{page}"
+        );
         let response = browser.send("GET", "/api/login/nope").await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }

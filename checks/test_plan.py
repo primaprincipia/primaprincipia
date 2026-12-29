@@ -24,6 +24,13 @@ def enroll(page):
     heading(page, "Your plan")
 
 
+def open_plan(page):
+    """From any page, by way of the profile."""
+    page.locator(".bar .account a").click()
+    page.get_by_role("heading", name="Enrolled").get_by_role("link").click()
+    heading(page, "Your plan")
+
+
 def planned(page, title="Modules"):
     """Titles of the modules below a heading of the plan."""
     rows = page.locator(f"h2:text-is('{title}') + .rows")
@@ -47,7 +54,7 @@ def test_enrolling_needs_an_account(visit):
     page = visit(PLAN)
     heading(page, "Your plan")
     page.locator("main").get_by_role("link", name="Log in").wait_for()
-    expect(page.locator(".bar .plan")).to_have_count(0)
+    expect(page.locator(".bar .account")).to_have_text("Log in")
 
     # Everyone can see what a course consists of.
     go(page, COURSE)
@@ -98,7 +105,7 @@ def test_enroll_in_a_course(visit):
     expect(question).to_have_count(0)
     leave(unenroll(page))
     page.get_by_role("link", name="Enroll").wait_for()
-    page.locator(".bar .plan a").click()
+    open_plan(page)
     # The reader picked the second one, so it stays, and so does what it needs.
     expect(planned(page)).to_have_text(["Python basics", "Unit testing"])
 
@@ -134,7 +141,7 @@ def test_skip_a_module(visit):
     row(page, "Python basics").click()
     page.get_by_role("button", name="Don't skip this module").click()
     expect(page.get_by_role("button", name="Unenroll")).to_be_visible()
-    page.locator(".bar .plan a").click()
+    open_plan(page)
     expect(planned(page)).to_have_text(["Python basics", "The shell", "C basics"])
 
 
@@ -190,7 +197,7 @@ def test_active_modules(visit):
     offer.get_by_role("button", name="Make that active too").click()
     expect(offer).to_have_count(0)
 
-    page.locator(".bar .plan a").click()
+    open_plan(page)
     titles = page.locator(".learning h3")
     expect(titles).to_have_text(["Pointers", "Virtual memory"])
     expect(planned(page).get_by_text("Pointers", exact=True)).to_have_count(0)
@@ -209,7 +216,7 @@ def test_active_modules(visit):
     go(page, module_path("cs-virtual-memory"))
     leave(unenroll(page))
     expect(pause).to_have_count(0)
-    page.locator(".bar .plan a").click()
+    open_plan(page)
     expect(page.locator(".learning")).to_have_count(0)
 
 
@@ -265,7 +272,7 @@ def test_finishing_a_lesson_activates_nothing(visit):
     # The next lesson is the other one.
     row(page, "The shell").click()
     page.get_by_role("button", name="Make active").click()
-    page.locator(".bar .plan a").click()
+    open_plan(page)
     shell = learning(page, "The shell")
     expect(shell).to_contain_text("1 of 5 lessons")
     expect(shell.locator(".action")).not_to_have_attribute("href", re.compile("/pipes$"))
@@ -298,9 +305,7 @@ def test_on_a_phone(visit):
     go(page, COURSE)
     unenroll(page)
     assert too_wide(page) <= 0
-    page.locator(".bar .account a").click()
-    page.locator("main").get_by_role("link", name="Your plan").click()
-    heading(page, "Your plan")
+    open_plan(page)
     expect(learning(page, "The shell")).to_be_visible()
     assert too_wide(page) <= 0
 

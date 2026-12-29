@@ -3,18 +3,19 @@
 
 @layer pages {
   .learning {
-    max-width: 52rem;
     margin: var(--space-l) 0 0;
     padding: 0;
     border-bottom: var(--border);
     list-style: none;
 
     li {
+      position: relative;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: var(--space-s) var(--space-l);
-      padding: var(--space-l) 0;
+      /* Lines up with the rows of other lists */
+      padding: var(--space-l) var(--space-m);
       border-top: var(--border);
     }
 
@@ -27,7 +28,15 @@
       flex: 1 1 14rem;
     }
 
-    .action {
+    /* The whole row leads to the module, except for the buttons */
+    h3 a::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+    }
+
+    .action, button {
+      position: relative;
       margin: 0;
     }
   }

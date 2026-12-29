@@ -19,7 +19,8 @@ use crate::{
     content::Link,
     language::{root, t, tf},
     pages::Bar,
-    plan::{Plan, plan_page},
+    plan::Plan,
+    profile::profile_page,
 };
 
 /// Answer to `/api/account`.
@@ -39,7 +40,11 @@ pub struct Me {
     pub logins: Vec<String>,
     /// Keys of finished lessons, and ids of modules that the reader skips.
     pub progress: BTreeSet<String>,
-    /// During a deployment, the previous server may answer, which has none.
+    /// In seconds since 1970. During a deployment, the previous server may
+    /// answer, which doesn't have this.
+    #[serde(default)]
+    pub joined: i64,
+    /// The same goes for this.
     #[serde(default)]
     pub plan: Plan,
 }
@@ -95,12 +100,17 @@ impl Account {
         })
     }
 
-    /// Something about the plan of the reader, if they are logged in.
-    pub fn plan<T>(self, look: impl Fn(&Plan) -> T) -> Option<T> {
+    /// Something about the reader, if they are logged in.
+    pub fn me<T>(self, look: impl Fn(&Me) -> T) -> Option<T> {
         self.0.with(|status| {
             let me = status.as_ref().and_then(|s| s.me.as_ref());
-            me.map(|me| look(&me.plan))
+            me.map(look)
         })
+    }
+
+    /// Something about their plan, if they are logged in.
+    pub fn plan<T>(self, look: impl Fn(&Plan) -> T) -> Option<T> {
+        self.me(|me| look(&me.plan))
     }
 
     #[cfg(feature = "hydrate")]
@@ -187,8 +197,8 @@ fn connect(provider: &str, to: &str) -> String {
 }
 
 /// Path of the settings.
-fn settings() -> String {
-    format!("{}/settings", root())
+pub fn settings() -> String {
+    format!("{}/profile/settings", root())
 }
 
 /// Path of the login page, which then leads back to `to`.
@@ -196,19 +206,8 @@ pub fn login_page(to: &str) -> String {
     format!("{}/login?to={}", root(), Url::escape(to))
 }
 
-/// In the header, for readers with an account.
-#[component]
-pub fn PlanLink() -> impl IntoView {
-    let account: Account = expect_context();
-    let logged_in = Memo::new(move |_| account.is_logged_in());
-    move || {
-        logged_in.get().then(|| {
-            view! { <span class="plan"><A href=plan_page()>{t("Your plan")}</A></span> }
-        })
-    }
-}
-
-/// In the header: a link to log in, or the name of the reader.
+/// In the header: a link to log in, or the name of the reader, which leads to
+/// their profile.
 #[component]
 pub fn AccountLink() -> impl IntoView {
     let Account(status) = expect_context();
@@ -217,7 +216,7 @@ pub fn AccountLink() -> impl IntoView {
     move || {
         let status = status.get().filter(|s| !s.providers.is_empty())?;
         let (url, label) = match status.me {
-            Some(me) => (settings(), me.name),
+            Some(me) => (profile_page(), me.name),
             None if path.get() == page => (page.clone(), t("Log in").to_owned()),
             None => (login_page(&path.get()), t("Log in").to_owned()),
         };
@@ -253,9 +252,23 @@ fn query() -> RwSignal<ParamsMap> {
 
 /// A page about the account, which only the browser can fill in.
 #[component]
-fn Page(title: &'static str, children: Children) -> impl IntoView {
+fn Page(
+    title: &'static str,
+    /// Whether it is below the profile.
+    #[prop(optional)]
+    in_profile: bool,
+    children: Children,
+) -> impl IntoView {
+    let link = |title: &str, url| Link {
+        title: title.to_owned(),
+        url,
+    };
+    let mut crumbs = vec![link(title, String::new())];
+    if in_profile {
+        crumbs.insert(0, link(t("Your profile"), profile_page()));
+    }
     view! {
-        <Bar crumbs=vec![Link { title: title.to_owned(), url: String::new() }] />
+        <Bar crumbs />
         <main class="sheet login">
             {children()}
             <noscript><p>{t("Logging in needs JavaScript.")}</p></noscript>
@@ -276,7 +289,7 @@ pub fn LoginPage() -> impl IntoView {
                 <h1>{t("Log in")}</h1>
                 <Problem query />
                 <p>{tf("You are logged in as {}.", &[&me.name])}</p>
-                <p><A href=settings()>{t("Go to your settings")}</A></p>
+                <p><A href=profile_page()>{t("Go to your profile")}</A></p>
             }
             .into_any(),
             None => view! { <LoggedOut query to providers=status.providers /> }.into_any(),
@@ -311,7 +324,7 @@ pub fn SettingsPage() -> impl IntoView {
             }
         })
     };
-    view! { <Page title=t("Settings")>{body}</Page> }
+    view! { <Page title=t("Settings") in_profile=true>{body}</Page> }
 }
 
 #[component]
@@ -379,8 +392,6 @@ fn LoggedIn(
         </dl>
         <ul class="ways">{missing}</ul>
         <button on:click=move |_| account.log_out()>{t("Log out")}</button>
-        // Phones have no space for this in the header.
-        <p><A href=plan_page()>{t("Your plan")}</A></p>
         <p class="data">
             <a href="/api/account/data" download="prima-principia.json" rel="external">{t("Download your data")}</a>
             " "{t("Everything we store about you, as a JSON file.")}

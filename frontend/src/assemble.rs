@@ -12,6 +12,7 @@ use crate::{
     language::{language, root, t},
     parse::{self, markdown},
     plan::{Unneeded, enroll_in, plan_page},
+    profile::profile_page,
 };
 
 /// The catalog in each language, read and checked by the build script.
@@ -53,7 +54,10 @@ fn all() -> BTreeMap<String, Page> {
         let path = crumbs.last().expect("the page itself").url.clone();
         pages.push(Page { path, crumbs, body });
     };
-    add(vec![link(t("Your plan"), &plan_page())], Body::Plan(plan()));
+    let profile = link(t("Your profile"), &profile_page());
+    add(vec![profile.clone()], Body::Profile(plan()));
+    let crumbs = vec![profile, link(t("Your plan"), &plan_page())];
+    add(crumbs, Body::Plan(plan()));
     for s in &catalog.subjects {
         let home = link(&s.title, &s.url);
         add(vec![home.clone()], Body::Subject(subject(s)));
