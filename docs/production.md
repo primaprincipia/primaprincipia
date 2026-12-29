@@ -72,7 +72,7 @@ There are no backups yet.
 ## Logging in
 
 Anyone can create an account, even though the site is a prototype. It still
-needs backups, a privacy policy, and a way to delete an account.
+needs backups and a privacy policy.
 
 Without a database, or without the settings of at least one provider, no page
 offers to log in:

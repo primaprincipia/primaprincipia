@@ -131,6 +131,15 @@ pub async fn user(connection: &Connection, token: &str) -> Result<Option<i64>, E
     id(rows).await
 }
 
+/// Deletes the account and everything that belongs to it, because all other
+/// tables refer to it with `ON DELETE CASCADE`.
+pub async fn delete(connection: &Connection, user: i64) -> Result<(), Error> {
+    connection
+        .execute("DELETE FROM user WHERE id = ?1", [user])
+        .await?;
+    Ok(())
+}
+
 /// What the reader sees about their own account.
 pub async fn me(connection: &Connection, user: i64) -> Result<Option<Me>, Error> {
     let mut rows = connection
@@ -261,7 +270,44 @@ mod tests {
         .unwrap();
         assert_eq!(user(&db, "two").await.unwrap(), None);
         assert_eq!(user(&db, "three").await.unwrap(), Some(ada));
-        db.execute("DELETE FROM user", ()).await.unwrap();
-        assert_eq!(user(&db, "three").await.unwrap(), None);
+    }
+
+    /// Also fails for tables that are added later and forget about this.
+    #[tokio::test]
+    async fn nothing_is_left_of_a_deleted_account() {
+        let folder = TempDir::new().unwrap();
+        let db = open(&folder).await;
+        let ada = allowed(&db, &github("1", None), None).await;
+        let other = allowed(&db, &github("2", None), None).await;
+        for (user, token) in [(ada, "one"), (ada, "two"), (other, "three")] {
+            start_session(&db, user, token).await.unwrap();
+        }
+        delete(&db, ada).await.unwrap();
+        assert_eq!(user(&db, "one").await.unwrap(), None);
+        assert_eq!(user(&db, "two").await.unwrap(), None);
+        assert_eq!(user(&db, "three").await.unwrap(), Some(other));
+        assert_eq!(me(&db, ada).await.unwrap(), None);
+        // Whoever comes back starts with a new account.
+        let again = allowed(&db, &github("1", None), None).await;
+        assert!(again != ada && again != other);
+
+        let mut tables = db
+            .query(
+                "SELECT t.name, f.on_delete FROM sqlite_schema t
+                JOIN pragma_table_info(t.name) c ON c.name = 'user'
+                LEFT JOIN pragma_foreign_key_list(t.name) f ON f.\"from\" = 'user'
+                WHERE t.type = 'table'",
+                (),
+            )
+            .await
+            .unwrap();
+        let mut found = 0;
+        while let Some(row) = tables.next().await.unwrap() {
+            let (table, rule): (String, Option<String>) =
+                (row.get(0).unwrap(), row.get(1).unwrap());
+            assert_eq!(rule.as_deref(), Some("CASCADE"), "{table}");
+            found += 1;
+        }
+        assert!(found >= 4);
     }
 }

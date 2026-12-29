@@ -73,7 +73,8 @@ pub fn App() -> impl IntoView {
             <Routes fallback=pages::NotFound>
                 <ParentRoute path=StaticSegment(language().code) view=Outlet>
                     <Route path=path!("") view=pages::AnyPage />
-                    <Route path=path!("/login") view=account::AccountPage />
+                    <Route path=path!("/login") view=account::LoginPage />
+                    <Route path=path!("/settings") view=account::SettingsPage />
                     <Route path=path!("/*rest") view=pages::AnyPage />
                 </ParentRoute>
             </Routes>

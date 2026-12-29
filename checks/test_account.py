@@ -33,7 +33,8 @@ def test_login_leads_back(visit):
     ready(page)
 
     account(page).get_by_role("link").click()
-    heading(page, "Dein Konto")
+    heading(page, "Einstellungen")
+    assert page.evaluate("location.pathname") == "/de/settings"
     expect(page.locator("main")).to_contain_text("ada back@example.org")
     page.get_by_role("button", name="Abmelden").click()
     heading(page, "Anmelden")
@@ -66,8 +67,12 @@ def test_connect_from_the_account(visit):
     page = visit("/en/login")
     choose(page, "Continue with Google", "Ada Adds")
     account(page).get_by_role("link", name="Ada Adds").click()
+    page.get_by_role("link", name="Connect GitHub").click()
+    page.get_by_role("button", name="Cancel").click()
+    heading(page, "Settings")
+    expect(page.get_by_role("alert")).to_have_text("You cancelled the login.")
     choose(page, "Connect GitHub", "Someone Else")
-    heading(page, "Your account")
+    heading(page, "Settings")
     expect(page.locator("main")).to_contain_text("GitHub, Google")
     expect(account(page)).to_have_text("Ada Adds")
 
@@ -88,5 +93,50 @@ def test_long_names_fit(visit):
     expect(account(page)).to_contain_text("Ada Augusta")
     assert too_wide(page) <= 0
     account(page).get_by_role("link").click()
-    heading(page, "Your account")
+    heading(page, "Settings")
+    page.get_by_text("Delete your account").click()
     assert too_wide(page) <= 0
+
+
+def test_login_page_of_someone_logged_in(visit):
+    page = visit("/en/login")
+    choose(page, "Continue with GitHub", "Ada Again")
+    page.goto("/en/login")
+    ready(page)
+    expect(page.locator("main")).to_contain_text("You are logged in as Ada Again.")
+    page.get_by_role("link", name="Go to your settings").click()
+    heading(page, "Settings")
+
+
+def test_settings_need_a_login(visit):
+    page = visit("/en/settings")
+    heading(page, "Log in")
+    choose(page, "Continue with GitHub", "Ada Settles")
+    heading(page, "Settings")
+
+
+def test_delete_the_account(visit):
+    page = visit("/en/settings", problems=("Failed to load resource", "503"))
+    choose(page, "Continue with GitHub", "Ada Leaves")
+    button = page.get_by_role("button", name="Delete for good")
+    expect(button).to_be_hidden()
+    page.get_by_text("Delete your account").click()
+
+    # If that fails, the page says so, and the account is still there.
+    page.route(
+        "**/api/account",
+        lambda route: route.fulfill(status=503)
+        if route.request.method == "DELETE"
+        else route.fallback(),
+    )
+    button.click()
+    expect(page.get_by_role("alert")).to_contain_text("couldn't be deleted")
+    expect(account(page)).to_have_text("Ada Leaves")
+    page.unroute("**/api/account")
+
+    button.click()
+    heading(page, "Your account is deleted")
+    expect(account(page)).to_have_text("Log in")
+    page.reload()
+    ready(page)
+    heading(page, "Log in")

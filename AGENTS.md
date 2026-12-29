@@ -34,12 +34,12 @@ Three modules with lessons, and placeholders for others. Needs
   CDN and browsers may keep it. `database.rs` connects to the database, and
   lists the changes to its tables, which are in `migrations/`. Locally it is
   `target/database.sqlite`. `accounts.rs` has all queries about accounts, and
-  `login.rs` logs readers in with GitHub and Google. `progress.rs` stores what
+  `login.rs` logs readers in with GitHub and Google, and deletes accounts. `progress.rs` stores what
   they have finished.
 - `frontend/`: the pages, built both for the server and for the browser.
   `build.rs` checks the content and embeds it into the server. In `src/`:
   - `lib.rs`: the document, and which page belongs to which path.
-  - `account.rs`: who is logged in, and the login page.
+  - `account.rs`: who is logged in, the login page and the settings.
   - `language.rs`: the language of the page. Use `t("…")` for texts in the code.
   - `content.rs`: what each page shows, and how the browser loads that.
   - `assemble.rs`: puts together what each page shows, only on the server.
@@ -145,14 +145,16 @@ out the structure.
   account can have several logins. If someone comes with a new login and the
   email address of an existing account, they have to log in the old way first,
   because an address alone should let nobody in.
+- Readers can delete their account themselves, and nothing of it is left. Every
+  table with something about them refers to `user` with `ON DELETE CASCADE`.
 - Lessons can be read without JavaScript, with the figures within the text.
 - Progress is stored in the account, and nowhere else. Without one, lessons and
   quizzes work the same, but nothing is marked as done.
 - URLs follow the folders: `/en/<subject>`, `/en/<subject>/<topic>`,
   `/en/<subject>/<topic>/<module>`,
   `/en/<subject>/<topic>/<module>/<lesson>` and
-  `/en/<subject>/courses/<course>`. `/en/login`, `/en/profile` and
-  `/en/settings` are meant for accounts.
+  `/en/<subject>/courses/<course>`. `/en/login`, `/en/settings`
+  and later `/en/profile` are about the account.
 - `/en/module/<id>` and `/en/module/<id>/<lesson>` lead to the current path. Use
   them for links that have to last, such as in emails.
 - Downloads are at `/files/<id>/<file>`, without a language.

@@ -70,7 +70,7 @@ pub fn Bar(
     }
 }
 
-/// Everything except the login page: whatever the server has at this path.
+/// Everything except the login page and the settings: whatever the server has at this path.
 #[component]
 pub fn AnyPage() -> impl IntoView {
     let params = use_params_map();
@@ -600,10 +600,10 @@ pub fn follow_pointer() {
             let to = link
                 .get_attribute("href")
                 .or_else(|| link.get_attribute("data-href"))?;
-            // The login page is part of the code, and others aren't ours.
+            // These two are part of the code, and others aren't ours.
             let ours = to == root() || to.starts_with(&format!("{}/", root()));
-            let page = ours && !to.starts_with(&format!("{}/login", root()));
-            page.then_some(to)
+            let code = |page| to.starts_with(&format!("{}/{page}", root()));
+            (ours && !code("login") && !code("settings")).then_some(to)
         };
         Effect::new(move |_| {
             let load = move |event: &Event| {

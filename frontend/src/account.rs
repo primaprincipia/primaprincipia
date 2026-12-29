@@ -1,4 +1,4 @@
-//! Whether the reader is logged in, and the page to do that.
+//! Whether the reader is logged in, the page to do that, and their settings.
 //!
 //! Pages are the same for everyone, so the browser asks the server once a page
 //! is there. Until then, and if the server can't be reached, the header shows
@@ -6,7 +6,7 @@
 
 use std::collections::BTreeSet;
 
-use leptos::{either::Either, prelude::*};
+use leptos::prelude::*;
 use leptos_router::{
     components::A,
     hooks::{use_location, use_query_map},
@@ -114,6 +114,35 @@ impl Account {
             self.load();
         });
     }
+
+    fn delete(self, deletion: RwSignal<Deletion>) {
+        deletion.set(Deletion::Running);
+        #[cfg(feature = "hydrate")]
+        leptos::task::spawn_local(async move {
+            let request = gloo_net::http::Request::delete("/api/account");
+            match request.send().await {
+                Ok(response) if response.ok() => {
+                    deletion.set(Deletion::Done);
+                    self.load();
+                }
+                // Logged out in the meantime
+                Ok(response) if response.status() == 401 => {
+                    deletion.set(Deletion::No);
+                    self.load();
+                }
+                _ => deletion.set(Deletion::Failed),
+            }
+        });
+    }
+}
+
+/// Whether the reader has deleted their account.
+#[derive(Clone, Copy, PartialEq)]
+enum Deletion {
+    No,
+    Running,
+    Failed,
+    Done,
 }
 
 /// Path that starts logging in, and then leads back to `to`.
@@ -124,6 +153,11 @@ fn start(provider: &str, to: &str) -> String {
 /// The same, but adds the login to the account that one is logged in to.
 fn connect(provider: &str, to: &str) -> String {
     format!("/api/login/{provider}?connect=1&to={}", Url::escape(to))
+}
+
+/// Path of the settings.
+fn settings() -> String {
+    format!("{}/settings", root())
 }
 
 /// Path of the login page, which then leads back to `to`.
@@ -140,7 +174,7 @@ pub fn AccountLink() -> impl IntoView {
     move || {
         let status = status.get().filter(|s| !s.providers.is_empty())?;
         let (url, label) = match status.me {
-            Some(me) => (page.clone(), me.name),
+            Some(me) => (settings(), me.name),
             None if path.get() == page => (page.clone(), t("Log in").to_owned()),
             None => (login_page(&path.get()), t("Log in").to_owned()),
         };
@@ -165,51 +199,91 @@ fn problem(query: &ParamsMap) -> Option<String> {
     })
 }
 
-/// Logging in, or the account of someone who is.
-#[component]
-pub fn AccountPage() -> impl IntoView {
-    let account: Account = expect_context();
-    // Only read in the browser, since the CDN may keep one page for all of them.
+/// The query of the address. Only read in the browser, since the CDN may keep
+/// one page for all of them.
+fn query() -> RwSignal<ParamsMap> {
     let query = RwSignal::new(ParamsMap::new());
     let current = use_query_map();
     Effect::new(move |_| query.set(current.get()));
+    query
+}
 
-    let body = move || {
-        let status = account.0.get()?;
-        let query = query.get();
-        let problem =
-            problem(&query).map(|text| view! { <p class="problem" role="alert">{text}</p> });
-        let to = query.get("to").unwrap_or_else(root);
-        Some(match status.me {
-            Some(me) => {
-                Either::Left(view! { <LoggedIn account me providers=status.providers problem /> })
-            }
-            None => {
-                Either::Right(view! { <LoggedOut query to providers=status.providers problem /> })
-            }
-        })
-    };
+/// A page about the account, which only the browser can fill in.
+#[component]
+fn Page(title: &'static str, children: Children) -> impl IntoView {
     view! {
-        <Bar crumbs=vec![Link { title: t("Account").to_owned(), url: String::new() }] />
+        <Bar crumbs=vec![Link { title: title.to_owned(), url: String::new() }] />
         <main class="sheet login">
-            {body}
+            {children()}
             <noscript><p>{t("Logging in needs JavaScript.")}</p></noscript>
         </main>
     }
 }
 
 #[component]
-fn LoggedOut(
-    query: ParamsMap,
-    to: String,
-    providers: Vec<String>,
-    problem: impl IntoView,
-) -> impl IntoView {
+pub fn LoginPage() -> impl IntoView {
+    let account: Account = expect_context();
+    let query = query();
+    let body = move || {
+        let status = account.0.get()?;
+        let query = query.get();
+        let to = query.get("to").unwrap_or_else(root);
+        Some(match status.me {
+            Some(me) => view! {
+                <h1>{t("Log in")}</h1>
+                <Problem query />
+                <p>{tf("You are logged in as {}.", &[&me.name])}</p>
+                <p><A href=settings()>{t("Go to your settings")}</A></p>
+            }
+            .into_any(),
+            None => view! { <LoggedOut query to providers=status.providers /> }.into_any(),
+        })
+    };
+    view! { <Page title=t("Log in")>{body}</Page> }
+}
+
+#[component]
+pub fn SettingsPage() -> impl IntoView {
+    let account: Account = expect_context();
+    let query = query();
+    let deletion = RwSignal::new(Deletion::No);
+    // Changes only once, so that nothing else redraws the page.
+    let deleted = Memo::new(move |_| deletion.get() == Deletion::Done);
+    let body = move || {
+        if deleted.get() {
+            let gone = view! {
+                <h1>{t("Your account is deleted")}</h1>
+                <p role="status">{t("We have deleted your account and everything that belonged to it. All lessons still work without one.")}</p>
+            };
+            return Some(gone.into_any());
+        }
+        let status = account.0.get()?;
+        let query = query.get();
+        let providers = status.providers;
+        Some(match status.me {
+            Some(me) => view! { <LoggedIn account deletion me providers query /> }.into_any(),
+            None => {
+                let to = query.get("to").unwrap_or_else(settings);
+                view! { <LoggedOut query to providers /> }.into_any()
+            }
+        })
+    };
+    view! { <Page title=t("Settings")>{body}</Page> }
+}
+
+#[component]
+fn Problem(query: ParamsMap) -> impl IntoView {
+    problem(&query).map(|text| view! { <p class="problem" role="alert">{text}</p> })
+}
+
+#[component]
+fn LoggedOut(query: ParamsMap, to: String, providers: Vec<String>) -> impl IntoView {
     if providers.is_empty() {
-        return Either::Left(view! {
+        return view! {
             <h1>{t("Log in")}</h1>
             <p>{t("Logging in isn't possible at the moment.")}</p>
-        });
+        }
+        .into_any();
     }
     // Someone who has to connect a login first gets only that one way.
     let first = query
@@ -220,9 +294,9 @@ fn LoggedOut(
         Some((with, provider)) => vec![(start(&with, &connect(&provider, &to)), name(&with))],
         None => providers.iter().map(|p| (start(p, &to), name(p))).collect(),
     };
-    Either::Right(view! {
+    view! {
         <h1>{t("Log in")}</h1>
-        {problem}
+        <Problem query />
         <p>{t("All lessons work without an account. With one, we save what you have finished, and you see it on all your devices.")}</p>
         <ul class="ways">
             {ways.into_iter().map(|(url, name)| view! {
@@ -231,28 +305,30 @@ fn LoggedOut(
             }).collect_view()}
         </ul>
         <p class="remark">{t("We store your name, your email address, which of these you use, and what you have finished. Nothing is posted in your name.")}</p>
-    })
+    }
+    .into_any()
 }
 
 #[component]
 fn LoggedIn(
     account: Account,
+    deletion: RwSignal<Deletion>,
     me: Me,
     providers: Vec<String>,
-    problem: impl IntoView,
+    query: ParamsMap,
 ) -> impl IntoView {
-    let here = format!("{}/login", root());
     let missing = providers
         .into_iter()
         .filter(|p| !me.logins.contains(p))
         .map(|p| view! {
-            <li><a href=connect(&p, &here) rel="external">{tf("Connect {}", &[&name(&p)])}</a></li>
+            <li><a href=connect(&p, &settings()) rel="external">{tf("Connect {}", &[&name(&p)])}</a></li>
         })
         .collect_view();
     let logins: Vec<_> = me.logins.iter().map(|l| name(l)).collect();
     view! {
-        <h1>{t("Your account")}</h1>
-        {problem}
+        <h1>{t("Settings")}</h1>
+        <Problem query />
+        <h2>{t("Your account")}</h2>
         <dl>
             <dt>{t("Name")}</dt><dd>{me.name}</dd>
             {me.email.map(|email| view! { <dt>{t("Email address")}</dt><dd>{email}</dd> })}
@@ -260,5 +336,19 @@ fn LoggedIn(
         </dl>
         <ul class="ways">{missing}</ul>
         <button on:click=move |_| account.log_out()>{t("Log out")}</button>
+        // Has to be opened first, so that nobody deletes it with one click.
+        <details>
+            <summary>{t("Delete your account")}</summary>
+            <p>{t("This deletes your name, your email address, your logins and everything you have finished. It can't be undone.")}</p>
+            <button
+                disabled=move || deletion.get() == Deletion::Running
+                on:click=move |_| account.delete(deletion)
+            >
+                {t("Delete for good")}
+            </button>
+            {move || (deletion.get() == Deletion::Failed).then(|| view! {
+                <p class="problem" role="alert">{t("Your account couldn't be deleted. Please try again.")}</p>
+            })}
+        </details>
     }
 }

@@ -1,4 +1,4 @@
-/* Logging in, and the account of someone who is. */
+/* Logging in, and the settings of someone who is. */
 
 @layer pages {
   .login {
@@ -25,6 +25,10 @@
       font-size: var(--size-s);
     }
 
+    h2 {
+      margin-top: var(--space-xl);
+    }
+
     dl {
       display: grid;
       grid-template-columns: max-content 1fr;
@@ -39,6 +43,23 @@
     dd {
       margin: 0;
       overflow-wrap: anywhere;
+    }
+
+    /* Deleting the account, which has to be opened first */
+    details {
+      max-width: 40rem;
+      margin-top: var(--space-2xl);
+      padding-top: var(--space-xl);
+      border-top: var(--border);
+
+      p {
+        margin: var(--space-l) 0;
+      }
+    }
+
+    summary {
+      width: fit-content;
+      cursor: pointer;
     }
   }
 }

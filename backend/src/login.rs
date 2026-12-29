@@ -1,4 +1,4 @@
-//! Logging in with GitHub or Google (OAuth), and out again.
+//! Logging in with GitHub or Google (OAuth), out again, and deleting the account.
 //!
 //! `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` switch on GitHub, and the same
 //! for `GOOGLE_…`. Without them, or without a database, the site doesn't offer
@@ -140,7 +140,7 @@ impl Logins {
         let timeout =
             TimeoutLayer::with_status_code(StatusCode::GATEWAY_TIMEOUT, Duration::from_secs(20));
         Router::new()
-            .route("/api/account", get(account))
+            .route("/api/account", get(account).delete(delete))
             .route("/api/login/{provider}", get(start))
             .route("/api/login/{provider}/callback", get(callback))
             .route("/api/logout", post(logout))
@@ -327,8 +327,8 @@ struct Callback {
     error: Option<String>,
 }
 
-/// Where the provider leads back to. Logs the reader in, or explains on the
-/// login page why not.
+/// Where the provider leads back to. Logs the reader in, or explains why not on
+/// the page where they started: the login page, or the settings to connect.
 async fn callback(
     State(logins): State<Logins>,
     Path(provider): Path<String>,
@@ -341,6 +341,8 @@ async fn callback(
     };
     let started = jar.get(STARTED).and_then(|c| Started::read(c.value()));
     let to = started.as_ref().map_or("/", |s| &s.to).to_owned();
+    let connect = started.as_ref().is_some_and(|s| s.connect);
+    let page = if connect { "settings" } else { "login" };
     let session = jar.get(SESSION).map(|c| c.value().to_owned());
     let jar = jar.remove(Cookie::build(STARTED).path(STARTED_PATH));
 
@@ -360,7 +362,7 @@ async fn callback(
         }
     };
     let language = reading(&to, &headers);
-    let page = format!("{}/{language}/login", logins.0.site);
+    let page = format!("{}/{language}/{page}", logins.0.site);
     let more = [("provider", provider.id.to_owned()), ("to", to)];
     let url = Url::parse_with_params(&page, problem.into_iter().chain(more));
     (jar, Redirect::to(url.expect("a valid address").as_str())).into_response()
@@ -528,6 +530,29 @@ async fn logout(State(logins): State<Logins>, jar: CookieJar) -> Response {
     }
     let jar = jar.remove(Cookie::build(SESSION).path("/"));
     (jar, StatusCode::NO_CONTENT).into_response()
+}
+
+/// Deletes the account of the reader. Other sites can't ask for that, because
+/// browsers leave out the cookie then.
+async fn delete(State(logins): State<Logins>, jar: CookieJar) -> Response {
+    let deleted = async {
+        let Some((connection, user)) = logins.reader(&jar).await? else {
+            return Ok(false);
+        };
+        accounts::delete(&connection, user).await?;
+        Ok::<_, Error>(true)
+    };
+    match deleted.await {
+        Ok(true) => {
+            let jar = jar.remove(Cookie::build(SESSION).path("/"));
+            (jar, StatusCode::NO_CONTENT).into_response()
+        }
+        Ok(false) => StatusCode::UNAUTHORIZED.into_response(),
+        Err(error) => {
+            tracing::error!("can't delete an account: {error}");
+            StatusCode::SERVICE_UNAVAILABLE.into_response()
+        }
+    }
 }
 
 #[cfg(test)]
@@ -725,6 +750,27 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn readers_can_delete_their_account() {
+        let mut browser = Browser::new().await;
+        let status = browser.send("DELETE", "/api/account").await.status();
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        browser.log_in("github", "ada", "").await;
+        browser.send("PUT", "/api/progress/cs-shell/pipes").await;
+        // Also ends the session on another device.
+        let elsewhere = browser.cookies.clone();
+        browser.cookies.clear();
+        browser.log_in("github", "ada", "").await;
+        let status = browser.send("DELETE", "/api/account").await.status();
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        assert!(browser.cookies.is_empty());
+        browser.cookies = elsewhere;
+        assert_eq!(browser.name().await, None);
+
+        browser.log_in("github", "ada", "").await;
+        assert!(browser.status().await.me.unwrap().progress.is_empty());
+    }
+
+    #[tokio::test]
     async fn progress_needs_an_account() {
         let mut browser = Browser::new().await;
         let pipes = "/api/progress/cs-shell/pipes";
@@ -777,6 +823,11 @@ mod tests {
         let path = format!("/api/login/google/callback?error=access_denied&state={state}");
         let page = location(&browser.send("GET", &path).await);
         assert!(page.contains("/de/login?problem=cancelled"), "{page}");
+        // Those who connect a login come from the settings.
+        let page = browser
+            .log_in("github", "expired", "connect=1&to=/de")
+            .await;
+        assert!(page.contains("/de/settings?problem=failed"), "{page}");
         let response = browser.send("GET", "/api/login/nope").await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }
