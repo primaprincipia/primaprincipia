@@ -509,7 +509,6 @@ dependencies = [
  "indexmap",
  "serde",
  "serde-saphyr",
- "serde_json",
 ]
 
 [[package]]
@@ -888,6 +887,7 @@ dependencies = [
  "leptos_meta",
  "leptos_router",
  "pulldown-cmark",
+ "send_wrapper",
  "serde",
  "serde_json",
  "wasm-bindgen",

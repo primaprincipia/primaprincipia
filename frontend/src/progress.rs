@@ -3,14 +3,10 @@
 //! It belongs to their account, so without one nothing is marked as done. This
 //! is the only place that knows how it gets there.
 
-use common::catalog::{Entry, Module};
+use common::catalog::{Entry, Module, Written};
 use leptos::prelude::*;
 
-use crate::{
-    account::Account,
-    content::{Lesson, catalog, written},
-    language::t,
-};
+use crate::{account::Account, content::catalog, language::t};
 
 /// The account has keys of finished lessons (`module/lesson`), and of whole
 /// modules that the reader says they already know (`module`).
@@ -61,16 +57,16 @@ impl Progress {
         let _ = (key, done);
     }
 
-    pub fn set_lesson(self, lesson: &Lesson, done: bool) {
-        self.set(lesson.key(), done);
+    pub fn set_lesson(self, lesson: &Written, done: bool) {
+        self.set(lesson.key.clone(), done);
     }
 
     pub fn set_known(self, module: &Module, known: bool) {
         self.set(module.id.clone(), known);
     }
 
-    pub fn lesson(self, lesson: &Lesson) -> bool {
-        self.account.has(&lesson.key())
+    pub fn lesson(self, lesson: &Written) -> bool {
+        self.account.has(&lesson.key)
     }
 
     pub fn known(self, module: &Module) -> bool {
@@ -84,7 +80,7 @@ impl Progress {
                 .lessons
                 .iter()
                 .any(|l| matches!(l, Entry::Planned(_)))
-                && written(module).all(|l| self.lesson(l))
+                && module.written().all(|l| self.lesson(l))
     }
 
     /// Titles of the modules this one directly builds on that aren't finished.

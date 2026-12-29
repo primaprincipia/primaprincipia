@@ -2,7 +2,7 @@
 
 use any_spawner::Executor;
 use axum::{
-    Router,
+    Json, Router,
     extract::{Path, Request},
     http::{HeaderMap, HeaderValue, StatusCode, header, request::Parts},
     middleware::{self, Next},
@@ -13,7 +13,7 @@ use frontend::{
     DOWNLOADS,
     content::permalink,
     language::{self, COOKIE, Language, Requested},
-    shell,
+    parse, shell,
 };
 use leptos::{nonce::Nonce, prelude::*};
 use leptos_axum::render_app_async_with_context;
@@ -31,7 +31,8 @@ const FOREVER: &str = "public, max-age=31536000, immutable";
 /// Fonts, icons and downloads.
 const FILE: &str = "public, max-age=86400";
 /// Browsers ask again soon, and the CDN (`s-maxage`) answers most of the time.
-/// It can be much longer once deployments clear the CDN.
+/// It can be much longer once deployments clear the CDN. Lessons change with the
+/// pages that show them.
 const PAGE: &str = "public, max-age=60, s-maxage=3600";
 /// Missing pages may appear with the next deployment.
 const MISSING: &str = "public, max-age=60";
@@ -62,6 +63,7 @@ pub fn router(options: LeptosOptions, logins: Logins) -> Router {
         .route("/", get(start))
         .route("/api/health", get(|| async { "ok" }))
         .route("/api/version", get(version))
+        .route("/content/{language}/{module}/{lesson}", get(lesson))
         .route("/files/{module}/{file}", get(download))
         .merge(logins.routes())
         // Everything else is a file, a page, or missing.
@@ -118,6 +120,16 @@ pub fn in_original<T>(look: impl FnOnce() -> T) -> T {
     in_language(language::of(""), look)
 }
 
+/// A lesson for readers who come from another page. Only depends on the path, so
+/// that the CDN can keep it.
+async fn lesson(Path((language, module, lesson)): Path<(String, String, String)>) -> Response {
+    let find = |language| in_language(language, || parse::lesson(&format!("{module}/{lesson}")));
+    match language::find(&language).and_then(find) {
+        Some(lesson) => Json(lesson).into_response(),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
 async fn download(Path((module, file)): Path<(String, String)>) -> Response {
     let name = format!("{module}/{file}");
     match DOWNLOADS.iter().find(|(n, _)| *n == name) {
@@ -147,6 +159,7 @@ async fn cache(request: Request, next: Next) -> Response {
         p if p.starts_with("/api/") => NEVER,
         _ if response.status().is_client_error() => MISSING,
         p if p.starts_with("/pkg/") => FOREVER,
+        p if p.starts_with("/content/") => PAGE,
         _ if is_page || response.status().is_redirection() => PAGE,
         _ => FILE,
     };
@@ -225,6 +238,23 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn lessons_can_be_kept() {
+        let one = get("/content/de/cs-shell/pipes", &[]).await;
+        assert_eq!(header(&one, "content-type"), "application/json");
+        assert_eq!(header(&one, "cache-control"), PAGE);
+        assert_eq!(header(&one, "cdn-tag"), "changing");
+        let one = text(one).await;
+        assert!(one.contains("\"language\":\"de\"") && one.contains("Programme"));
+        // The CDN ignores these, so they can't matter.
+        let other = get(
+            "/content/de/cs-shell/pipes?language=en",
+            &[("cookie", "language=en"), ("accept-language", "en")],
+        )
+        .await;
+        assert_eq!(one, text(other).await);
+    }
+
+    #[tokio::test]
     async fn search_engines_list_nothing() {
         for path in ["/", "/en", "/en/nope", "/files/cs-shell/server.log"] {
             let response = get(path, &[]).await;
@@ -268,6 +298,8 @@ mod tests {
             "/en/nope",
             "/en/module/nope",
             "/en/module/cs-shell/pipes/nope",
+            "/content/en/cs-shell/nope",
+            "/content/xx/cs-shell/pipes",
             "/files/cs-shell/nope",
             "/files/cs-shell/..%2Fmodule.md",
             "/pkg/nope.js",

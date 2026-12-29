@@ -75,7 +75,7 @@ fn ids(module: &str, lesson: Option<&str>) -> Option<Vec<String>> {
     in_original(|| {
         let module = content::catalog().resolve(module)?;
         if let Some(lesson) = lesson {
-            content::lesson(&module.id, lesson)?;
+            module.lesson(lesson)?;
         }
         let former = module.formerly.iter().cloned();
         Some(std::iter::once(module.id.clone()).chain(former).collect())

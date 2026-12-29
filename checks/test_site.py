@@ -111,6 +111,59 @@ def test_link_between_lessons(visit):
     assert page.evaluate("window.kept"), "the app was reloaded"
 
 
+def test_loading_a_lesson(visit):
+    """Only the title is there at first, and going back needs no loading."""
+    page = visit(lesson_path("cs-virtual-memory/tlb"))
+    waiting = []
+    page.route("**/content/**", waiting.append)
+    scroll_to(page, 2)
+    # WebKit takes a moment to remember the place.
+    page.wait_for_timeout(500)
+    # A click by the mouse would scroll to the link first.
+    page.get_by_role("link", name="Page tables with several levels").first.evaluate(
+        "link => link.click()"
+    )
+    heading(page, "Page tables in practice")
+    expect(page.get_by_text("Loading…")).to_be_visible()
+    expect(page.locator("article section")).to_have_count(0)
+    waiting[0].continue_()
+    expect(page.locator("article section")).not_to_have_count(0)
+    expect(page.get_by_text("Loading…")).to_have_count(0)
+    heading(page, "Page tables in practice")
+
+    page.go_back()
+    heading(page, "The TLB")
+    page.wait_for_function(f"{ACTIVE} === 2")
+    page.go_forward()
+    heading(page, "Page tables in practice")
+    expect(page.locator("article section")).not_to_have_count(0)
+    assert [route.request.url.split("/content/")[1] for route in waiting] == [
+        "en/cs-virtual-memory/page-tables"
+    ]
+
+
+def test_lesson_that_cannot_be_loaded(visit):
+    page = visit(module_path("cs-shell"), problems=("503",))
+    page.route("**/content/**", lambda route: route.fulfill(status=503))
+    page.locator(".lessons a").first.click()
+    expect(page.get_by_role("alert")).to_contain_text("couldn't be loaded")
+    page.get_by_role("link", name="Try again").click()
+    expect(page.locator("article section")).not_to_have_count(0)
+    heading(page, "Connecting programs")
+
+
+def test_lessons_stay_on_the_server(visit):
+    """Or else every reader would download all of them."""
+    page = visit("/en")
+    url = page.evaluate(
+        """performance.getEntriesByType('resource')
+            .map(entry => entry.name).find(name => name.endsWith('.wasm'))"""
+    )
+    code = page.request.get(url).body()
+    assert b"Connecting programs" in code, "titles are in the catalog"
+    assert b"save space but cost time" not in code
+
+
 @pytest.mark.parametrize(
     "link, to",
     [

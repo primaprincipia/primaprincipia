@@ -2,7 +2,7 @@
 
 use std::{collections::BTreeMap, env, fs, path::Path, process::exit};
 
-use common::catalog::{self, Content};
+use common::catalog;
 
 fn collect(dir: &Path, root: &Path, out: &mut Vec<(String, String)>) {
     for path in fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()) {
@@ -73,19 +73,15 @@ fn main() {
         let parts: Vec<_> = path.split('/').collect();
         matches!(parts[..], [_, "topics", _, _, file] if !file.starts_with("module."))
     });
-    let content = Content {
-        catalogs,
-        lessons: lessons
-            .map(|(path, text)| {
-                let lesson = catalog::lesson(path, text).expect("checked above");
-                ((*path).to_owned(), lesson)
-            })
-            .collect(),
-    };
+    let lessons: BTreeMap<_, _> = lessons
+        .map(|(path, text)| (*path, catalog::lesson(path, text).expect("checked above")))
+        .collect();
     let out = env::var("OUT_DIR").unwrap();
     let out = Path::new(&out);
-    let json = serde_json::to_string(&content).unwrap();
-    fs::write(out.join("content.json"), json).unwrap();
+    let catalogs = serde_json::to_string(&catalogs).unwrap();
+    fs::write(out.join("catalogs.json"), catalogs).unwrap();
+    let lessons = serde_json::to_string(&lessons).unwrap();
+    fs::write(out.join("lessons.json"), lessons).unwrap();
 
     // Downloads are named after the id of their module, so that links to them
     // stay the same when it moves.

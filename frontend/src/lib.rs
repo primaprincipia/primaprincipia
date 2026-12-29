@@ -11,6 +11,8 @@ pub mod language;
 mod lesson;
 mod machine;
 mod pages;
+#[cfg(feature = "ssr")]
+pub mod parse;
 mod pipeline;
 mod progress;
 mod quiz;

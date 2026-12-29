@@ -11,7 +11,7 @@ use leptos_router::{
 
 use crate::{
     account::{Account, AccountLink},
-    content::{catalog, lesson, markdown, written},
+    content::{catalog, markdown},
     language::{LanguageChoice, root, t, tf},
     progress::{Progress, Unsaved},
 };
@@ -299,7 +299,7 @@ fn CourseView(course: &'static Course) -> impl IntoView {
     let started = move || {
         required.with_value(|r| {
             r.iter()
-                .any(|m| progress.module(m) || written(m).any(|l| progress.lesson(l)))
+                .any(|m| progress.module(m) || m.written().any(|l| progress.lesson(l)))
         })
     };
     // Only worth pointing out if there is anything besides the goals.
@@ -379,7 +379,7 @@ fn Mark(
 fn status(module: &'static Module) -> impl Fn() -> String {
     let progress = expect_context::<Progress>();
     move || {
-        let finished = written(module).filter(|l| progress.lesson(l)).count();
+        let finished = module.written().filter(|l| progress.lesson(l)).count();
         let missing = progress.missing(module);
         if progress.module(module) {
             t("Done").to_owned()
@@ -387,7 +387,7 @@ fn status(module: &'static Module) -> impl Fn() -> String {
             tf("{} of {} lessons", &[&finished, &module.lessons.len()])
         } else if !missing.is_empty() {
             tf("After {}", &[&missing.join(", ")])
-        } else if written(module).next().is_none() {
+        } else if module.written().next().is_none() {
             t("Planned").to_owned()
         } else {
             t("Ready to start").to_owned()
@@ -448,8 +448,8 @@ fn ModuleView(module: &'static Module) -> impl IntoView {
     let progress = expect_context::<Progress>();
     let account = expect_context::<Account>();
     let id = module.id.as_str();
-    let next = move || written(module).find(|l| !progress.lesson(l));
-    let started = move || written(module).any(|l| progress.lesson(l));
+    let next = move || module.written().find(|l| !progress.lesson(l));
+    let started = move || module.written().any(|l| progress.lesson(l));
     let courses: Vec<_> = catalog()
         .courses
         .iter()
@@ -463,20 +463,17 @@ fn ModuleView(module: &'static Module) -> impl IntoView {
                 <h1>{module.title.as_str()}</h1>
                 <Description text=&module.about />
                 <p class="state">{status(module)}</p>
-                {move || next().map(|l| view! { <Action url=l.url() title=l.title.as_str() started=started() /> })}
+                {move || next().map(|l| view! { <Action url=l.url.clone() title=l.title.as_str() started=started() /> })}
 
                 <h2>{t("Lessons")}</h2>
                 <ol class="lessons">
                     {module.lessons.iter().map(|entry| match entry {
-                        Entry::Written(l) => {
-                            let l = lesson(id, l).expect("checked by the build");
-                            Either::Left(view! {
-                                <li>
-                                    <A href=l.url()>{l.title.as_str()}</A>
-                                    <span class="state">{move || if progress.lesson(l) { format!("✓ {}", t("Done")) } else { String::new() }}</span>
-                                </li>
-                            })
-                        }
+                        Entry::Written(l) => Either::Left(view! {
+                            <li>
+                                <A href=l.url.as_str()>{l.title.as_str()}</A>
+                                <span class="state">{move || if progress.lesson(l) { format!("✓ {}", t("Done")) } else { String::new() }}</span>
+                            </li>
+                        }),
                         Entry::Planned(title) => Either::Right(view! {
                             <li class="soft">{title.as_str()}<span class="state">{t("Planned")}</span></li>
                         }),

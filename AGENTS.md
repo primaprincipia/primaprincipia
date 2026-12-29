@@ -40,8 +40,10 @@ Three modules with lessons, and placeholders for others. Needs
   - `lib.rs`: the document, and which page belongs to which path.
   - `account.rs`: who is logged in, and the login page.
   - `language.rs`: the language of the page. Use `t("…")` for texts in the code.
-  - `content.rs`: reads lessons. The syntax for figures and quizzes is described
-    at the top.
+  - `content.rs`: the catalog, what a lesson consists of, and how the browser
+    loads one.
+  - `parse.rs`: reads lessons, only on the server. The syntax for figures and
+    quizzes is described at the top.
   - `lesson.rs`: lesson page. Figures sit beside the text, or within it on small
     screens.
   - `figures/`: code, tables, terminals and interactive drawings.
@@ -128,6 +130,11 @@ out the structure.
 - So that the CDN can keep them, pages are the same for everyone. Anything that
   depends on the reader, such as progress, is added in the browser. Only `/`
   differs, and is never kept.
+- Lessons stay on the server, and browsers load one when it is opened. Otherwise
+  every reader would download all of them. The first page comes with its lesson.
+- What a request is about goes into the path, never the query string, because
+  the CDN ignores that. This rules out Leptos server functions for anything that
+  the CDN should keep.
 - The database is Bunny Database, which speaks libSQL, and a file everywhere
   else. We write plain SQL, without an ORM. Lessons work without the database.
 - Accounts belong to us, and GitHub and Google only say who someone is. An

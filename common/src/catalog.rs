@@ -39,10 +39,10 @@
 //! understanding, and says in what way.
 //!
 //! The frontend's build script reads all of this, refuses to build broken
-//! content, and embeds the result as [`Content`]. Browsers never see any YAML,
-//! as a parser for it would add a lot to what they download.
+//! content, and embeds the result as JSON. Browsers never see any YAML, as a
+//! parser for it would add a lot to what they download.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -56,15 +56,6 @@ pub const TRANSLATIONS: &[&str] = &["de"];
 /// Paths that a subject can't have, since the site uses them for other things.
 /// They come after the language.
 const RESERVED: &[&str] = &["login", "module", "profile", "settings"];
-
-/// What the build script embeds into the site.
-#[derive(Serialize, Deserialize)]
-pub struct Content {
-    /// The catalog in each language.
-    pub catalogs: BTreeMap<String, Catalog>,
-    /// Lessons and their translations, by path.
-    pub lessons: BTreeMap<String, Lesson>,
-}
 
 /// The file of a lesson. The frontend reads its body.
 #[derive(Serialize, Deserialize)]
@@ -141,16 +132,23 @@ pub struct Module {
     pub lessons: Vec<Entry>,
 }
 
-/// `pipes`, or `planned: Connecting programs`.
-#[derive(Clone, PartialEq, Serialize, Deserialize)]
-#[serde(expecting = "a lesson is either the name of its file, or “planned:” and a title")]
+#[derive(Clone, Serialize, Deserialize)]
 pub enum Entry {
+    Written(Written),
     /// Title of a lesson that doesn't exist yet.
-    #[serde(rename = "planned")]
     Planned(String),
-    /// Id of a lesson file in the module's folder.
-    #[serde(untagged)]
-    Written(String),
+}
+
+/// What there is to know about a lesson without reading it.
+#[derive(Clone, Default, Serialize, Deserialize)]
+pub struct Written {
+    /// Name of its file in the module's folder.
+    pub id: String,
+    /// Identifies it across the site, such as `cs-shell/pipes`. Saved progress
+    /// uses it.
+    pub key: String,
+    pub url: String,
+    pub title: String,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -207,7 +205,9 @@ pub fn read(files: &[(&str, &str)]) -> (Catalog, Problems) {
     for (path, parts, text) in &originals {
         let result = match parts[..] {
             [_, "topics", _, _, "module"] => Ok(()),
-            [_, "topics", _, _, _] => lesson(path, text).map(drop),
+            [s, "topics", t, folder, id] => {
+                lesson(path, text).map(|l| catalog.set_title([s, t, folder, id], l.settings.title))
+            }
             [id, "subject"] => subject(id, text).map(|s| catalog.subjects.push(s)),
             [s, "topics", id, "topic"] => {
                 topic(s, id, text, &catalog.modules).map(|t| topics.push((s, t)))
@@ -314,7 +314,17 @@ struct ModuleSettings {
     #[serde(default)]
     formerly: Vec<String>,
     #[serde(default)]
-    lessons: Vec<Entry>,
+    lessons: Vec<EntrySettings>,
+}
+
+/// `pipes`, or `planned: Connecting programs`.
+#[derive(Deserialize)]
+#[serde(expecting = "a lesson is either the name of its file, or “planned:” and a title")]
+enum EntrySettings {
+    #[serde(rename = "planned")]
+    Planned(String),
+    #[serde(untagged)]
+    Written(String),
 }
 
 #[derive(Deserialize)]
@@ -418,8 +428,19 @@ fn module([subject, topic, folder]: [&str; 3], source: &str) -> Result<Module, S
     if !is_name(&settings.id) {
         return Err(format!("the id is “{}”, but {NAMES}", settings.id));
     }
+    let id = settings.id;
+    let lessons = settings.lessons.into_iter().map(|entry| match entry {
+        EntrySettings::Planned(title) => Entry::Planned(title),
+        // The title is filled in once the lesson has been read.
+        EntrySettings::Written(lesson) => Entry::Written(Written {
+            key: format!("{id}/{lesson}"),
+            id: lesson,
+            ..Written::default()
+        }),
+    });
     Ok(Module {
-        id: settings.id,
+        lessons: lessons.collect(),
+        id,
         subject: subject.to_owned(),
         topic: topic.to_owned(),
         folder: folder.to_owned(),
@@ -429,7 +450,6 @@ fn module([subject, topic, folder]: [&str; 3], source: &str) -> Result<Module, S
         needs: settings.needs,
         helps: settings.helps.into_iter().collect(),
         formerly: settings.formerly,
-        lessons: settings.lessons,
     })
 }
 
@@ -532,9 +552,29 @@ impl Catalog {
         }
         for m in &mut self.modules {
             m.url = format!("/{language}/{}/{}/{}", m.subject, m.topic, m.folder);
+            for l in &mut m.lessons {
+                if let Entry::Written(l) = l {
+                    l.url = format!("{}/{}", m.url, l.id);
+                }
+            }
         }
         for c in &mut self.courses {
             c.url = format!("/{language}/{}/courses/{}", c.subject, c.id);
+        }
+    }
+
+    /// Lessons that no module lists are reported later.
+    fn set_title(&mut self, [subject, topic, folder, id]: [&str; 4], title: String) {
+        let module = self
+            .modules
+            .iter_mut()
+            .find(|m| m.is_at(subject, topic, folder));
+        for entry in module.into_iter().flat_map(|m| &mut m.lessons) {
+            if let Entry::Written(l) = entry
+                && l.id == id
+            {
+                l.title.clone_from(&title);
+            }
         }
     }
 
@@ -554,7 +594,10 @@ impl Catalog {
                     .iter_mut()
                     .find(|m| m.is_at(s, t, folder))
                     .map(|m| m.translate(text)),
-                [_, "topics", _, _, _] => Some(lesson(path, text).map(drop)),
+                [s, "topics", t, folder, id] => Some(
+                    lesson(path, text)
+                        .map(|l| self.set_title([s, t, folder, id], l.settings.title)),
+                ),
                 [id, "subject"] => self
                     .subjects
                     .iter_mut()
@@ -716,13 +759,10 @@ impl Catalog {
                 }
                 Some(_) => {}
             }
-            for l in &m.lessons {
-                if let Entry::Written(id) = l
-                    && !files
-                        .iter()
-                        .any(|(p, _)| *p == format!("{}/{id}.md", m.dir()))
-                {
-                    errors.push(format!("{at}: there is no lesson “{id}”"));
+            for l in m.written() {
+                let path = format!("{}/{}.md", m.dir(), l.id);
+                if !files.iter().any(|(p, _)| *p == path) {
+                    errors.push(format!("{at}: there is no lesson “{}”", l.id));
                 }
             }
         }
@@ -806,7 +846,7 @@ impl Catalog {
                 }
             } else if let [s, "topics", t, folder, file] = path.split('/').collect::<Vec<_>>()[..] {
                 let id = file.trim_end_matches(".md");
-                let listed = |m: &Module| m.lessons.contains(&Entry::Written(id.to_owned()));
+                let listed = |m: &Module| m.lesson(id).is_some();
                 if id != "module" && !self.at(s, t, folder).is_some_and(listed) {
                     errors.push(format!("{path}: isn't listed in the module's module.md"));
                 }
@@ -818,7 +858,7 @@ impl Catalog {
             {
                 let written = link.split_once('/').is_some_and(|(module, lesson)| {
                     self.find(module)
-                        .is_some_and(|m| m.lessons.contains(&Entry::Written(lesson.to_owned())))
+                        .is_some_and(|m| m.lesson(lesson).is_some())
                 });
                 if !written {
                     errors.push(format!("{path}: links to “{link}”, which doesn't exist"));
@@ -841,6 +881,18 @@ impl Module {
     /// Its folder within `content`.
     pub fn dir(&self) -> String {
         format!("{}/topics/{}/{}", self.subject, self.topic, self.folder)
+    }
+
+    /// The lessons that can be read, in order.
+    pub fn written(&self) -> impl Iterator<Item = &Written> {
+        self.lessons.iter().filter_map(|l| match l {
+            Entry::Written(l) => Some(l),
+            Entry::Planned(_) => None,
+        })
+    }
+
+    pub fn lesson(&self, id: &str) -> Option<&Written> {
+        self.written().find(|l| l.id == id)
     }
 
     fn is_at(&self, subject: &str, topic: &str, folder: &str) -> bool {
@@ -937,7 +989,7 @@ mod tests {
         let m = module(["s", "t", "m"], source).unwrap();
         assert_eq!((m.id.as_str(), m.dir().as_str()), ("s-m", "s/topics/t/m"));
         assert_eq!(m.needs, ["a", "b"]);
-        assert!(m.lessons == [Entry::Planned("Fetch, decode".into())]);
+        assert!(matches!(&m.lessons[..], [Entry::Planned(t)] if t == "Fetch, decode"));
         assert_eq!(m.about.summary, "One two.");
         assert_eq!(m.about.full, "One\ntwo.\n\nThree.");
     }
@@ -1144,14 +1196,6 @@ mod tests {
         assert!(lesson("s/topics/t/a/one.de.md", german).is_err());
     }
 
-    /// What the build script embeds is what the site reads.
-    #[test]
-    fn survives_embedding() {
-        let entries = vec![Entry::Written("one".into()), Entry::Planned("Two".into())];
-        let json = serde_json::to_string(&entries).unwrap();
-        assert!(serde_json::from_str::<Vec<Entry>>(&json).unwrap() == entries);
-    }
-
     #[test]
     fn finds_broken_courses() {
         error(&[("a", "")], &[WITH_COURSE, COURSE_B], "no module “b”");
@@ -1260,6 +1304,7 @@ mod tests {
                 "s/topics/t/m/module.de.md",
                 "---\ntitle: D\nhelps:\n  x: warum\nplanned:\n  - Zwei\n---\nDeutsch",
             ),
+            ("s/topics/t/m/one.de.md", "---\ntitle: Eins\n---\n"),
         ];
         let (mut catalog, _) = read(&files);
         assert!(catalog.translate(&files, "de").is_empty());
@@ -1272,7 +1317,14 @@ mod tests {
             ),
             ("D", "Deutsch", "warum")
         );
-        assert!(m.lessons == [Entry::Written("one".into()), Entry::Planned("Zwei".into())]);
+        let [Entry::Written(one), Entry::Planned(two)] = &m.lessons[..] else {
+            panic!("one written and one planned lesson")
+        };
+        assert_eq!((one.title.as_str(), two.as_str()), ("Eins", "Zwei"));
+        assert_eq!(
+            (one.key.as_str(), one.url.as_str()),
+            ("m/one", "/de/s/t/m/one")
+        );
         let bad = [
             files[0],
             (

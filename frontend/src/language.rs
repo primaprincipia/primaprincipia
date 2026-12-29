@@ -9,11 +9,14 @@
 //! own. That choice is stored in a cookie for now, and later belongs in the
 //! reader's profile.
 
-use std::{fmt::Display, sync::OnceLock};
+use std::fmt::Display;
+#[cfg(feature = "ssr")]
+use std::sync::OnceLock;
 
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
+#[cfg(feature = "ssr")]
 use crate::content::Lesson;
 
 /// Cookie with the language that the reader chose.
@@ -25,6 +28,7 @@ pub struct Language {
     /// Lines of `English = translation`, for everything outside the lessons.
     texts: &'static str,
     /// The lessons in this language, read when they are first needed.
+    #[cfg(feature = "ssr")]
     pub lessons: OnceLock<Vec<Lesson>>,
 }
 
@@ -34,6 +38,7 @@ impl Language {
             code,
             name,
             texts,
+            #[cfg(feature = "ssr")]
             lessons: OnceLock::new(),
         }
     }
