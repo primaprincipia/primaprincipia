@@ -5,7 +5,7 @@
 
 use leptos::prelude::*;
 
-use crate::{account::Account, content::Outline, language::t};
+use crate::{account::Account, content::Outline, language::t, plan::Item};
 
 /// The account has keys of finished lessons (`module/lesson`), and of whole
 /// modules that the reader says they already know (`module`).
@@ -54,6 +54,34 @@ impl Progress {
     /// By the id of a module.
     pub fn set_known(self, module: &str, known: bool) {
         self.set(module.to_owned(), known);
+    }
+
+    /// Adds something to the plan of the reader, or removes it.
+    pub fn set_planned(self, item: Item, planned: bool) {
+        self.failed.set(false);
+        #[cfg(feature = "hydrate")]
+        leptos::task::spawn_local(async move {
+            let url = match item {
+                Item::Course(id) => format!("/api/plan/course/{id}"),
+                Item::Module(id) => format!("/api/plan/module/{id}"),
+            };
+            let request = if planned {
+                gloo_net::http::Request::put(&url)
+            } else {
+                gloo_net::http::Request::delete(&url)
+            };
+            match request.send().await {
+                Ok(response) if response.ok() => match response.json().await {
+                    Ok(plan) => self.account.set_plan(plan),
+                    Err(_) => self.failed.set(true),
+                },
+                // Logged out in the meantime
+                Ok(response) if response.status() == 401 => self.account.load(),
+                _ => self.failed.set(true),
+            }
+        });
+        #[cfg(not(feature = "hydrate"))]
+        let _ = (item, planned);
     }
 
     pub fn lesson(self, key: &str) -> bool {

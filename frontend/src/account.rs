@@ -19,6 +19,7 @@ use crate::{
     content::Link,
     language::{root, t, tf},
     pages::Bar,
+    plan::{Plan, plan_page},
 };
 
 /// Answer to `/api/account`.
@@ -38,6 +39,9 @@ pub struct Me {
     pub logins: Vec<String>,
     /// Keys of finished lessons, and ids of modules that the reader knows.
     pub progress: BTreeSet<String>,
+    /// During a deployment, the previous server may answer, which has none.
+    #[serde(default)]
+    pub plan: Plan,
 }
 
 /// Name of a provider, which is the same in every language.
@@ -89,6 +93,23 @@ impl Account {
             let me = status.as_ref().and_then(|s| s.me.as_ref());
             me.is_some_and(|me| me.progress.contains(key))
         })
+    }
+
+    /// Something about the plan of the reader, if they are logged in.
+    pub fn plan<T>(self, look: impl Fn(&Plan) -> T) -> Option<T> {
+        self.0.with(|status| {
+            let me = status.as_ref().and_then(|s| s.me.as_ref());
+            me.map(|me| look(&me.plan))
+        })
+    }
+
+    #[cfg(feature = "hydrate")]
+    pub fn set_plan(self, plan: Plan) {
+        self.0.update(|status| {
+            if let Some(me) = status.as_mut().and_then(|s| s.me.as_mut()) {
+                me.plan = plan;
+            }
+        });
     }
 
     /// Shows what the server has saved.
@@ -173,6 +194,18 @@ fn settings() -> String {
 /// Path of the login page, which then leads back to `to`.
 pub fn login_page(to: &str) -> String {
     format!("{}/login?to={}", root(), Url::escape(to))
+}
+
+/// In the header, for readers with an account.
+#[component]
+pub fn PlanLink() -> impl IntoView {
+    let account: Account = expect_context();
+    let logged_in = Memo::new(move |_| account.is_logged_in());
+    move || {
+        logged_in.get().then(|| {
+            view! { <span class="plan"><A href=plan_page()>{t("Your plan")}</A></span> }
+        })
+    }
 }
 
 /// In the header: a link to log in, or the name of the reader.
@@ -346,6 +379,8 @@ fn LoggedIn(
         </dl>
         <ul class="ways">{missing}</ul>
         <button on:click=move |_| account.log_out()>{t("Log out")}</button>
+        // Phones have no space for this in the header.
+        <p><A href=plan_page()>{t("Your plan")}</A></p>
         <p class="data">
             <a href="/api/account/data" download="prima-principia.json" rel="external">{t("Download your data")}</a>
             " "{t("Everything we store about you, as a JSON file.")}

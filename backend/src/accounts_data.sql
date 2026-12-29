@@ -36,6 +36,21 @@ SELECT json_object(
             'at', strftime('%Y-%m-%dT%H:%M:%SZ', at, 'unixepoch')
         ))
         FROM (SELECT * FROM known_module WHERE user = ?1 ORDER BY at)
+    ),
+    'course_signup', (
+        SELECT json_group_array(json_object(
+            'course', course,
+            'at', strftime('%Y-%m-%dT%H:%M:%SZ', at, 'unixepoch')
+        ))
+        FROM (SELECT * FROM course_signup WHERE user = ?1 ORDER BY at)
+    ),
+    'module_signup', (
+        SELECT json_group_array(json_object(
+            'module', module,
+            'at', strftime('%Y-%m-%dT%H:%M:%SZ', at, 'unixepoch'),
+            'explicit', explicit
+        ))
+        FROM (SELECT * FROM module_signup WHERE user = ?1 ORDER BY at)
     )
 )
 FROM user

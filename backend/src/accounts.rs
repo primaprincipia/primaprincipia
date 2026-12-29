@@ -5,7 +5,7 @@ use frontend::account::Me;
 use libsql::{Connection, Rows, TransactionBehavior, params};
 use sha2::{Digest, Sha256};
 
-use crate::{database::Error, progress};
+use crate::{database::Error, plan, progress};
 
 /// How long someone stays logged in.
 pub const SESSION_SECONDS: i64 = 90 * 24 * 60 * 60;
@@ -195,11 +195,13 @@ pub async fn me(connection: &Connection, user: i64) -> Result<Option<Me>, Error>
         logins.push(row.get(0)?);
     }
     let progress = progress::all(connection, user).await?;
+    let plan = plan::all(connection, user).await?;
     Ok(Some(Me {
         name,
         email,
         logins,
         progress,
+        plan,
     }))
 }
 
@@ -342,6 +344,8 @@ mod tests {
             for sql in [
                 "INSERT INTO finished_lesson VALUES (?1, 'cs-shell', 'pipes', 0)",
                 "INSERT INTO known_module VALUES (?1, 'cs-shell', 0)",
+                "INSERT INTO course_signup VALUES (?1, 'programming', 0)",
+                "INSERT INTO module_signup VALUES (?1, 'cs-shell', 0, 1)",
             ] {
                 db.execute(sql, [user]).await.unwrap();
             }

@@ -9,6 +9,7 @@
 mod accounts;
 mod database;
 mod login;
+mod plan;
 mod progress;
 mod site;
 

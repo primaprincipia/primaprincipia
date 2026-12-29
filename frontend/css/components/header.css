@@ -143,6 +143,32 @@
       }
     }
 
+    .plan {
+      flex: none;
+      margin-left: auto;
+
+      /* The settings link to it too. */
+      @media (max-width: 599px) {
+        display: none;
+      }
+
+      /* Where the buttons for figures are shown */
+      @media (min-width: 960px) {
+        .layout + & {
+          margin-left: 0;
+        }
+      }
+
+      a {
+        color: var(--text-soft);
+        text-decoration: none;
+
+        &:hover {
+          text-decoration: underline;
+        }
+      }
+    }
+
     /* A link to log in, or the name of the reader */
     .account {
       flex: 0 1 auto;
@@ -155,8 +181,16 @@
         max-width: 5.5em;
       }
 
-      .layout + & {
-        margin-left: 0;
+      @media (min-width: 960px) {
+        .layout + & {
+          margin-left: 0;
+        }
+      }
+
+      @media (min-width: 600px) {
+        .plan + & {
+          margin-left: 0;
+        }
       }
 
       a {

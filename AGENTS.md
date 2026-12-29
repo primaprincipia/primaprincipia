@@ -35,7 +35,8 @@ Three modules with lessons, and placeholders for others. Needs
   lists the changes to its tables, which are in `migrations/`. Locally it is
   `target/database.sqlite`. `accounts.rs` has all queries about accounts, and
   `login.rs` logs readers in with GitHub and Google, and answers requests about
-  their account. `progress.rs` stores what they have finished.
+  their account. `progress.rs` stores what they have finished, and
+  `plan.rs` what they have signed up for.
   `accounts_data.sql` collects everything about someone for the download.
 - `frontend/`: the pages, built both for the server and for the browser.
   `build.rs` checks the content and embeds it into the server. In `src/`:
@@ -53,6 +54,7 @@ Three modules with lessons, and placeholders for others. Needs
   - `pages.rs`: loads pages and shows them: landing page, subjects, topics,
     courses and modules.
   - `progress.rs`: finished lessons, which belong to the account.
+  - `plan.rs`: the reader's plan, and the button that adds something to it.
 - `frontend/css/`: the styles, see below. `main.css` lists the files.
 - `frontend/assets/`: fonts, icons, and the logo in the header, which CSS
   colours.
@@ -153,10 +155,13 @@ out the structure.
 - Lessons can be read without JavaScript, with the figures within the text.
 - Progress is stored in the account, and nowhere else. Without one, lessons and
   quizzes work the same, but nothing is marked as done.
+- Signing up for a course or a module puts it into the reader's plan, with what
+  it needs. `/en/plan` lists every module, the same for everyone, and the browser
+  only shows those in the plan.
 - URLs follow the folders: `/en/<subject>`, `/en/<subject>/<topic>`,
   `/en/<subject>/<topic>/<module>`,
   `/en/<subject>/<topic>/<module>/<lesson>` and
-  `/en/<subject>/courses/<course>`. `/en/login`, `/en/settings`
+  `/en/<subject>/courses/<course>`. `/en/login`, `/en/plan`, `/en/settings`
   and later `/en/profile` are about the account.
 - `/en/module/<id>` and `/en/module/<id>/<lesson>` lead to the current path. Use
   them for links that have to last, such as in emails.

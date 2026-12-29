@@ -61,6 +61,16 @@
       }
     }
 
+    /* Adding something to the plan */
+    .signup {
+      margin: var(--space-l) 0 0;
+      font-family: var(--sans);
+
+      &:empty {
+        display: none;
+      }
+    }
+
     /* What a subject, topic, course or module is about */
     .lead {
       font-size: var(--size-xl);

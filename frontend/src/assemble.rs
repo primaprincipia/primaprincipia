@@ -7,10 +7,11 @@ use common::catalog::{self, Catalog};
 use crate::{
     content::{
         Body, Course, CourseRow, Entry, Landing, LessonPage, Link, Module, ModuleLink, ModuleRow,
-        Outline, Page, Subject, SubjectCard, Topic, TopicSection,
+        Outline, Page, PlanPage, Subject, SubjectCard, Topic, TopicSection,
     },
-    language::{language, root},
+    language::{language, root, t},
     parse::{self, markdown},
+    plan::plan_page,
 };
 
 /// The catalog in each language, read and checked by the build script.
@@ -52,6 +53,7 @@ fn all() -> BTreeMap<String, Page> {
         let path = crumbs.last().expect("the page itself").url.clone();
         pages.push(Page { path, crumbs, body });
     };
+    add(vec![link(t("Your plan"), &plan_page())], Body::Plan(plan()));
     for s in &catalog.subjects {
         let home = link(&s.title, &s.url);
         add(vec![home.clone()], Body::Subject(subject(s)));
@@ -141,10 +143,26 @@ fn courses(subject: &catalog::Subject) -> impl Iterator<Item = &'static catalog:
 fn course_row(course: &catalog::Course, subject: Option<&catalog::Subject>) -> CourseRow {
     let plan = catalog().plan(course);
     CourseRow {
+        id: course.id.clone(),
         link: link(&course.title, &course.url),
         summary: course.about.summary.clone(),
         subject: subject.map(|s| s.title.clone()),
         modules: plan.required.into_iter().map(outline).collect(),
+    }
+}
+
+fn plan() -> PlanPage {
+    let subjects = &catalog().subjects;
+    let courses = subjects
+        .iter()
+        .flat_map(|s| courses(s).map(move |c| course_row(c, Some(s))));
+    PlanPage {
+        courses: courses.collect(),
+        modules: catalog()
+            .in_order()
+            .into_iter()
+            .map(|m| module_row(m, "", &[]))
+            .collect(),
     }
 }
 
@@ -199,6 +217,7 @@ fn course(course: &catalog::Course) -> Course {
             .collect()
     };
     Course {
+        id: course.id.clone(),
         about: markdown(&course.about.full),
         required: rows(plan.required),
         optional: rows(plan.optional),

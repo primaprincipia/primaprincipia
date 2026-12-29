@@ -9,6 +9,7 @@ any_spawner = { version = "0.3", features = ["tokio"] }
 axum = "0.8"
 axum-extra = { version = "0.12", features = ["cookie"] }
 base64 = "0.22"
+common.workspace = true
 frontend = { workspace = true, features = ["ssr"] }
 getrandom = "0.4"
 leptos = { workspace = true, features = ["ssr"] }

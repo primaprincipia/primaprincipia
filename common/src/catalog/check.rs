@@ -10,7 +10,7 @@ use super::{
 
 /// Paths that a subject can't have, since the site uses them for other things.
 /// They come after the language.
-const RESERVED: &[&str] = &["login", "module", "profile", "settings"];
+const RESERVED: &[&str] = &["login", "module", "plan", "profile", "settings"];
 
 type Files<'a> = [(&'a str, &'a str)];
 

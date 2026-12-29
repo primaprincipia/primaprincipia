@@ -9,13 +9,14 @@ use leptos_router::{
 };
 
 use crate::{
-    account::{Account, AccountLink},
+    account::{Account, AccountLink, PlanLink},
     content::{
         Body, Course, CourseRow, Entry, Landing, Link, Loaded, Module, ModuleLink, ModuleRow,
         Outline, Page, Problem, Subject, Topic, load,
     },
     language::{LanguageChoice, root, t, tf},
     lesson::LessonView,
+    plan::{Item, PlanView, SignUp},
     progress::{Progress, Unsaved},
 };
 
@@ -64,6 +65,7 @@ pub fn Bar(
                 </ol>
             </nav>
             {children.map(|c| c())}
+            <PlanLink />
             <AccountLink />
             <LanguageChoice />
         </header>
@@ -141,6 +143,7 @@ fn PageView(page: &'static Page) -> impl IntoView {
         Body::Topic(topic) => view! { <TopicView page topic /> }.into_any(),
         Body::Course(course) => view! { <CourseView page course /> }.into_any(),
         Body::Module(module) => view! { <ModuleView page module /> }.into_any(),
+        Body::Plan(all) => view! { <PlanView page all /> }.into_any(),
         Body::Lesson(this) => view! { <LessonView page this /> }.into_any(),
     }
 }
@@ -209,7 +212,7 @@ fn LandingView(landing: &'static Landing) -> impl IntoView {
                 }).collect_view()}
             </div>
             <h2 class="more">{t("Featured courses")}</h2>
-            <Courses courses=&landing.featured />
+            <Courses courses=landing.featured.iter().collect() />
         </main>
         <footer class="closing">
             <div>
@@ -232,7 +235,7 @@ fn SubjectView(page: &'static Page, subject: &'static Subject) -> impl IntoView 
             {subject.topics.is_empty().then(|| view! { <p class="state">{t("Planned")}</p> })}
             {(!subject.courses.is_empty()).then(|| view! {
                 <h2>{t("Courses")}</h2>
-                <Courses courses=&subject.courses />
+                <Courses courses=subject.courses.iter().collect() />
                 <h2 class="more">{t("All topics")}</h2>
             })}
             {subject.topics.iter().map(|t| view! {
@@ -259,17 +262,17 @@ fn TopicView(page: &'static Page, topic: &'static Topic) -> impl IntoView {
         <Bar crumbs=page.crumbs.clone() />
         <main class="sheet">
             <div class="intro"><h1>{page.title()}</h1> <div class="lead" inner_html=topic.about.as_str()></div></div>
-            <Rows rows=&topic.modules />
+            <Rows rows=topic.modules.iter().collect() />
         </main>
     }
 }
 
 /// Courses as a list.
 #[component]
-fn Courses(courses: &'static [CourseRow]) -> impl IntoView {
+pub fn Courses(courses: Vec<&'static CourseRow>) -> impl IntoView {
     view! {
         <div class="rows">
-            {courses.iter().map(|c| view! {
+            {courses.into_iter().map(|c| view! {
                 <A href=c.link.url.as_str() attr:class="row">
                     <span>
                         <b>{c.link.title.as_str()}</b>
@@ -307,15 +310,16 @@ fn CourseView(page: &'static Page, course: &'static Course) -> impl IntoView {
                     Some(m) => Either::Left(view! { <Action link=&m.link started=started() /> }),
                     None => Either::Right(view! { <p><b>{t("You have completed this course.")}</b></p> }),
                 }}
+                <p class="signup"><SignUp item=Item::Course(&course.id) /> " " <Unsaved /></p>
             </div>
             <h2>{t("Modules")}</h2>
             {added.then(|| view! {
                 <p class="soft">{t("The highlighted modules are what this course is about. The others prepare you for them, so skip any that you know.")}</p>
             })}
-            <Rows rows=&course.required numbered=true highlighted=added />
+            <Rows rows=course.required.iter().collect() numbered=true highlighted=added />
             {(!course.optional.is_empty()).then(|| view! {
                 <h2 class="more">{t("Optional")}</h2>
-                <Rows rows=&course.optional />
+                <Rows rows=course.optional.iter().collect() />
             })}
         </main>
     }
@@ -323,7 +327,7 @@ fn CourseView(page: &'static Page, course: &'static Course) -> impl IntoView {
 
 /// The link to what comes next.
 #[component]
-fn Action(link: &'static Link, started: bool) -> impl IntoView {
+pub fn Action(link: &'static Link, started: bool) -> impl IntoView {
     let label = if started {
         tf("Continue: {}", &[&link.title])
     } else {
@@ -392,8 +396,8 @@ fn status(module: &'static Outline, needs: &'static [ModuleLink]) -> impl Fn() -
 
 /// Modules as a list.
 #[component]
-fn Rows(
-    rows: &'static [ModuleRow],
+pub fn Rows(
+    rows: Vec<&'static ModuleRow>,
     #[prop(optional)] numbered: bool,
     /// Make the goals of a course stand out.
     #[prop(optional)]
@@ -401,7 +405,7 @@ fn Rows(
 ) -> impl IntoView {
     view! {
         <div class="rows">
-            {rows.iter().enumerate().map(|(i, row)| {
+            {rows.into_iter().enumerate().map(|(i, row)| {
                 let ModuleLink { link, outline } = &row.module;
                 view! {
                     <A href=link.url.as_str() attr:class=if highlighted && row.goal { "row goal" } else { "row" }>
@@ -441,6 +445,7 @@ fn ModuleView(page: &'static Page, module: &'static Module) -> impl IntoView {
                 <div class="lead" inner_html=module.about.as_str()></div>
                 <p class="state">{status(outline, &module.needs)}</p>
                 {move || next().map(|link| view! { <Action link started=started() /> })}
+                <p class="signup"><SignUp item=Item::Module(id) /></p>
 
                 <h2>{t("Lessons")}</h2>
                 <ol class="lessons">

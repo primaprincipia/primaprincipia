@@ -216,6 +216,23 @@ impl Catalog {
     /// Work out what a course consists of. Modules come right before the first
     /// one that needs them, and otherwise in the order in which they are listed.
     pub fn plan(&self, course: &Course) -> Plan<'_> {
+        let required = self.with_needs(&course.goals, &[]);
+        let optional = self.with_needs(&course.optional, &required);
+        Plan { required, optional }
+    }
+
+    /// All modules, each after those that it needs, and otherwise in the order
+    /// of the subjects and topics.
+    pub fn in_order(&self) -> Vec<&Module> {
+        self.with_needs(self.subjects.iter().flat_map(Subject::modules), &[])
+    }
+
+    /// These modules and everything they need, without those in `done`.
+    fn with_needs<'a, 'b>(
+        &'a self,
+        ids: impl IntoIterator<Item = &'b String>,
+        done: &[&'a Module],
+    ) -> Vec<&'a Module> {
         fn add<'a>(catalog: &'a Catalog, id: &str, done: &[&'a Module], out: &mut Vec<&'a Module>) {
             let module = catalog.module(id);
             if done.iter().chain(out.iter()).any(|m| m.id == id) {
@@ -226,14 +243,11 @@ impl Catalog {
             }
             out.push(module);
         }
-        let (mut required, mut optional) = (Vec::new(), Vec::new());
-        for id in &course.goals {
-            add(self, id, &[], &mut required);
+        let mut out = Vec::new();
+        for id in ids {
+            add(self, id, done, &mut out);
         }
-        for id in &course.optional {
-            add(self, id, &required, &mut optional);
-        }
-        Plan { required, optional }
+        out
     }
 }
 
@@ -257,6 +271,16 @@ impl Module {
             Entry::Written(l) => Some(l),
             Entry::Planned(_) => None,
         })
+    }
+
+    /// Whether someone knows it, or has finished all lessons. `done` has ids of
+    /// modules and keys of lessons.
+    pub fn is_done(&self, done: &BTreeSet<String>) -> bool {
+        let finished = |entry: &Entry| match entry {
+            Entry::Written(lesson) => done.contains(&lesson.key),
+            Entry::Planned(_) => false,
+        };
+        done.contains(&self.id) || self.lessons.iter().all(finished)
     }
 
     pub fn lesson(&self, id: &str) -> Option<&Written> {

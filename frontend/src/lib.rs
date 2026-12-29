@@ -16,6 +16,7 @@ mod pages;
 #[cfg(feature = "ssr")]
 mod parse;
 mod pipeline;
+pub mod plan;
 mod progress;
 mod quiz;
 mod vm;

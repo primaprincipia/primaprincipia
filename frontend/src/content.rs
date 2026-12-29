@@ -113,6 +113,7 @@ pub enum Body {
     Course(Course),
     Module(Module),
     Lesson(LessonPage),
+    Plan(PlanPage),
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -151,6 +152,7 @@ pub struct ModuleRow {
 
 #[derive(Serialize, Deserialize)]
 pub struct CourseRow {
+    pub id: String,
     pub link: Link,
     pub summary: String,
     /// Where it comes from, if the page doesn't say so.
@@ -194,8 +196,17 @@ pub struct Topic {
     pub modules: Vec<ModuleRow>,
 }
 
+/// Everything that can be in a plan. The browser picks what the reader has.
+#[derive(Serialize, Deserialize)]
+pub struct PlanPage {
+    pub courses: Vec<CourseRow>,
+    /// Each after those that it needs.
+    pub modules: Vec<ModuleRow>,
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct Course {
+    pub id: String,
     pub about: String,
     pub required: Vec<ModuleRow>,
     pub optional: Vec<ModuleRow>,

@@ -29,7 +29,7 @@ use tower_http::timeout::TimeoutLayer;
 use crate::{
     accounts::{self, Entry, Identity},
     database::{self, Database},
-    progress,
+    plan, progress,
     site::preferred,
 };
 
@@ -152,6 +152,7 @@ impl Logins {
             .route("/api/login/{provider}/callback", get(callback))
             .route("/api/logout", post(logout))
             .merge(progress::routes())
+            .merge(plan::routes())
             .layer(timeout)
             .with_state(self)
     }
@@ -929,6 +930,24 @@ mod tests {
         browser.send("DELETE", "/api/progress/cs-shell").await;
         let me = browser.status().await.me.unwrap();
         assert_eq!(Vec::from_iter(me.progress), ["cs-shell/pipes"]);
+    }
+
+    #[tokio::test]
+    async fn plans_need_an_account() {
+        let mut browser = Browser::new().await;
+        let shell = "/api/plan/module/cs-shell";
+        let status = browser.send("PUT", shell).await.status();
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        browser.log_in("github", "ada", "").await;
+        assert_eq!(browser.send("PUT", shell).await.status(), StatusCode::OK);
+        let plan = browser.status().await.me.unwrap().plan;
+        assert!(plan.modules.contains("cs-shell") && plan.courses.is_empty());
+        browser.send("DELETE", shell).await;
+        assert!(browser.status().await.me.unwrap().plan.modules.is_empty());
+        for path in ["/api/plan/module/nope", "/api/plan/course/nope"] {
+            let status = browser.send("PUT", path).await.status();
+            assert_eq!(status, StatusCode::NOT_FOUND);
+        }
     }
 
     #[tokio::test]
