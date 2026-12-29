@@ -1,6 +1,6 @@
 ---
 title: Vom Transistor zum Programm
-original: b7279c84
+original: "891cbe31"
 ---
 
 Baue einen Computer aus seinen kleinsten Teilen auf.

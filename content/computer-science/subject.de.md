@@ -1,6 +1,6 @@
 ---
 title: Informatik
-original: 5875812a
+original: "5875812a"
 ---
 
 Wie Computer funktionieren, von deinem ersten Programm bis hinunter zur

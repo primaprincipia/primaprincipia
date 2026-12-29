@@ -7,7 +7,7 @@ modules:
   - cs-compiling
 optional:
   - ee-microcontrollers
-featured: yes
+featured: true
 ---
 
 Build up a computer from its smallest parts.

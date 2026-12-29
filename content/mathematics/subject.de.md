@@ -1,6 +1,6 @@
 ---
 title: Mathematik
-original: e7d3810f
+original: "e7d3810f"
 ---
 
 Die Ideen, auf denen die anderen Fächer aufbauen. Logik, um über Programme

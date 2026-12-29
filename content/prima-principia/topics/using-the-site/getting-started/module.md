@@ -1,7 +1,7 @@
 ---
 id: pp-getting-started
 title: Getting started
-formerly: getting-started
+formerly: [getting-started]
 lessons:
   - how-lessons-work
   - planned: Finding your way

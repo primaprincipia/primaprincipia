@@ -1,10 +1,10 @@
 ---
 id: cs-linking
 title: Dynamic linking
-needs: cs-compiling, cs-virtual-memory
+needs: [cs-compiling, cs-virtual-memory]
 helps:
   cs-assembly: what the code that jumps into a shared library looks like
-formerly: linking
+formerly: [linking]
 lessons:
   - planned: Shared libraries
   - planned: Relocations and the GOT

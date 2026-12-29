@@ -1,10 +1,10 @@
 ---
 id: cs-gpu
 title: Programming the GPU
-needs: cs-rasterisation, cs-c
+needs: [cs-rasterisation, cs-c]
 helps:
   cs-processor: what a GPU gives up to be so fast
-formerly: gpu
+formerly: [gpu]
 lessons:
   - planned: Shaders
   - planned: Thinking in parallel

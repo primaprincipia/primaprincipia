@@ -1,6 +1,6 @@
 ---
 title: Elektrotechnik
-original: f97ca1e9
+original: "f97ca1e9"
 ---
 
 Vom einzelnen Draht bis zu Schaltungen, die rechnen. Sieh dir an, wie ein

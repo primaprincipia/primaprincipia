@@ -1,7 +1,7 @@
 ---
 id: cs-shell
 title: The shell
-formerly: shell
+formerly: [shell]
 lessons:
   - planned: Talking to the computer
   - planned: Finding your way around

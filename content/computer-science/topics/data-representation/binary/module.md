@@ -1,7 +1,7 @@
 ---
 id: cs-binary
 title: Binary and hexadecimal
-formerly: binary
+formerly: [binary]
 lessons:
   - planned: Bits and bytes
   - planned: Hexadecimal

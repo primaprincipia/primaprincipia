@@ -1,8 +1,8 @@
 ---
 id: math-integrals
 title: Integrals
-needs: math-derivatives
-formerly: integrals
+needs: [math-derivatives]
+formerly: [integrals]
 lessons:
   - planned: Areas and sums
   - planned: The fundamental theorem

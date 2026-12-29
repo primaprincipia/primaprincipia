@@ -1,7 +1,7 @@
 ---
 id: math-modular-arithmetic
 title: Modular arithmetic
-formerly: modular-arithmetic
+formerly: [modular-arithmetic]
 lessons:
   - planned: Counting in circles
   - planned: Remainders and inverses

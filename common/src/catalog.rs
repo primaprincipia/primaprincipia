@@ -11,13 +11,15 @@
 //!     files/                          downloads for lessons
 //! ```
 //!
-//! Each file has settings at the top and a description as its body. Lists only
-//! show the first paragraph of it, as plain text.
+//! Each file has settings at the top, in YAML, and a description as its body.
+//! Lists only show the first paragraph of it, as plain text. The structs called
+//! `…Settings` say which settings there are.
 //!
 //! Any of these can have a translation next to it, such as `module.de.md`. It
 //! only has texts: a title, a description, `planned:` with the titles of planned
 //! lessons, and `helps:`. `original:` is the version that was translated. When
-//! the original changes, the build warns about it, and names the new version.
+//! the original changes, the build warns about it, and names the new version. It
+//! belongs in quotes, because YAML would take `4356e333` for a number.
 //!
 //! Three things are separate, so that each can change without the others. The
 //! `id:` of a module is for the machine: dependencies, courses, links and saved
@@ -36,10 +38,14 @@
 //! ideas without explaining them. Another `helps` if it only leads to a deeper
 //! understanding, and says in what way.
 //!
-//! The frontend's build script uses this too, and refuses to build broken
-//! content.
+//! The frontend's build script reads all of this, refuses to build broken
+//! content, and embeds the result as [`Content`]. Browsers never see any YAML,
+//! as a parser for it would add a lot to what they download.
 
 use std::collections::{BTreeMap, BTreeSet};
+
+use indexmap::IndexMap;
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
 /// Language of everything without a translation.
 pub const ORIGINAL: &str = "en";
@@ -51,7 +57,38 @@ pub const TRANSLATIONS: &[&str] = &["de"];
 /// They come after the language.
 const RESERVED: &[&str] = &["login", "module", "profile", "settings"];
 
-#[derive(Default)]
+/// What the build script embeds into the site.
+#[derive(Serialize, Deserialize)]
+pub struct Content {
+    /// The catalog in each language.
+    pub catalogs: BTreeMap<String, Catalog>,
+    /// Lessons and their translations, by path.
+    pub lessons: BTreeMap<String, Lesson>,
+}
+
+/// The file of a lesson. The frontend reads its body.
+#[derive(Serialize, Deserialize)]
+pub struct Lesson {
+    pub settings: LessonSettings,
+    pub body: String,
+}
+
+/// A translation has a title and `original:`, and can have `changes:`. It takes
+/// everything else from the original.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LessonSettings {
+    pub title: String,
+    pub original: Option<String>,
+    pub license: Option<String>,
+    pub license_url: Option<String>,
+    /// The work this is adapted from, and what we changed.
+    pub source: Option<String>,
+    pub source_url: Option<String>,
+    pub changes: Option<String>,
+}
+
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Catalog {
     pub subjects: Vec<Subject>,
     pub modules: Vec<Module>,
@@ -59,13 +96,13 @@ pub struct Catalog {
 }
 
 /// A description: its first paragraph for lists, and all of it as Markdown.
-#[derive(Default)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Text {
     pub summary: String,
     pub full: String,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Subject {
     pub id: String,
     /// Path of its page, starting with the language. The others have one too.
@@ -76,7 +113,7 @@ pub struct Subject {
     pub topics: Vec<Topic>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Topic {
     /// Unique within its subject.
     pub id: String,
@@ -87,7 +124,7 @@ pub struct Topic {
     pub modules: Vec<String>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Module {
     pub id: String,
     /// Where it belongs: the ids of its subject and topic, and its folder.
@@ -104,14 +141,19 @@ pub struct Module {
     pub lessons: Vec<Entry>,
 }
 
-#[derive(PartialEq)]
+/// `pipes`, or `planned: Connecting programs`.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(expecting = "a lesson is either the name of its file, or “planned:” and a title")]
 pub enum Entry {
-    /// Id of a lesson file in the module's folder.
-    Written(String),
     /// Title of a lesson that doesn't exist yet.
+    #[serde(rename = "planned")]
     Planned(String),
+    /// Id of a lesson file in the module's folder.
+    #[serde(untagged)]
+    Written(String),
 }
 
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Course {
     /// Unique across all subjects.
     pub id: String,
@@ -121,7 +163,7 @@ pub struct Course {
     pub about: Text,
     pub goals: Vec<String>,
     pub optional: Vec<String>,
-    /// Whether the landing page shows it: `featured: yes`.
+    /// Whether the landing page shows it.
     pub featured: bool,
 }
 
@@ -164,7 +206,8 @@ pub fn read(files: &[(&str, &str)]) -> (Catalog, Problems) {
     let mut topics = Vec::new();
     for (path, parts, text) in &originals {
         let result = match parts[..] {
-            [_, "topics", _, _, _] => Ok(()),
+            [_, "topics", _, _, "module"] => Ok(()),
+            [_, "topics", _, _, _] => lesson(path, text).map(drop),
             [id, "subject"] => subject(id, text).map(|s| catalog.subjects.push(s)),
             [s, "topics", id, "topic"] => {
                 topic(s, id, text, &catalog.modules).map(|t| topics.push((s, t)))
@@ -229,211 +272,235 @@ fn version(text: &str) -> String {
     format!("{hash:08x}")
 }
 
-/// Settings at the top of a file, and the description below.
-struct Source<'a> {
-    fields: BTreeMap<&'a str, Field<'a>>,
-    body: &'a str,
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SubjectSettings {
+    title: String,
+    #[serde(default)]
+    courses: Vec<String>,
+    #[serde(default)]
+    topics: Vec<String>,
 }
 
-/// `key: value`, or a key followed by indented items.
-#[derive(Default)]
-struct Field<'a> {
-    value: Option<&'a str>,
-    items: Vec<&'a str>,
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TopicSettings {
+    title: String,
+    #[serde(default)]
+    modules: Vec<Listed>,
 }
 
-impl<'a> Source<'a> {
-    fn new(text: &'a str) -> Result<Self, String> {
-        let rest = text.strip_prefix("---\n").ok_or("should start with ---")?;
-        let (head, body) = rest.split_once("\n---\n").ok_or("has no closing ---")?;
-        let mut fields: BTreeMap<&str, Field> = BTreeMap::new();
-        let mut last = "";
-        for line in head.lines() {
-            if let Some(item) = line.strip_prefix("  ") {
-                let item = item.trim();
-                let field = fields.get_mut(last).ok_or("starts with an indented line")?;
-                field.items.push(item.strip_prefix("- ").unwrap_or(item));
-            } else {
-                let (key, value) = line
-                    .split_once(':')
-                    .ok_or(format!("cannot read “{line}”"))?;
-                let value = Some(value.trim()).filter(|v| !v.is_empty());
-                if fields
-                    .insert(
-                        key,
-                        Field {
-                            value,
-                            items: Vec::new(),
-                        },
-                    )
-                    .is_some()
-                {
-                    return Err(format!("has “{key}” twice"));
-                }
-                last = key;
-            }
+/// A module in the list of a topic.
+#[derive(Deserialize)]
+#[serde(expecting = "a module is either the name of its folder, or “also:” and an id")]
+enum Listed {
+    /// Id of a module from another topic.
+    #[serde(rename = "also")]
+    Also(String),
+    /// Folder within this topic.
+    #[serde(untagged)]
+    Here(String),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ModuleSettings {
+    id: String,
+    title: String,
+    #[serde(default)]
+    needs: Vec<String>,
+    #[serde(default)]
+    helps: IndexMap<String, String>,
+    #[serde(default)]
+    formerly: Vec<String>,
+    #[serde(default)]
+    lessons: Vec<Entry>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CourseSettings {
+    title: String,
+    modules: Vec<String>,
+    #[serde(default)]
+    optional: Vec<String>,
+    #[serde(default)]
+    featured: bool,
+}
+
+/// Translation of a subject, topic or course.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TranslatedSettings {
+    title: String,
+    #[serde(rename = "original")]
+    _original: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TranslatedModuleSettings {
+    title: String,
+    #[serde(rename = "original")]
+    _original: Option<String>,
+    #[serde(default)]
+    helps: IndexMap<String, String>,
+    /// Titles of the planned lessons, in the same order.
+    #[serde(default)]
+    planned: Vec<String>,
+}
+
+/// Read the settings at the top of a file, and return the body below as it is.
+fn split<T: DeserializeOwned>(text: &str) -> Result<(T, &str), String> {
+    if !text.starts_with("---\n") {
+        return Err("should start with ---".to_owned());
+    }
+    let end = text[3..].find("\n---\n").ok_or("has no closing ---")? + 4;
+    // Includes the first ---, so that errors name the right line.
+    let settings = serde_saphyr::from_str(&text[..end])
+        .map_err(|e| e.without_snippet().to_string().replace('\n', " "))?;
+    Ok((settings, &text[end + 4..]))
+}
+
+/// Read the settings, and the description below.
+fn describe<T: DeserializeOwned>(text: &str) -> Result<(T, Text), String> {
+    let (settings, body) = split(text)?;
+    let full = body.trim();
+    let first = full.split("\n\n").next().unwrap_or_default();
+    if first.is_empty() {
+        return Err("has no description".to_owned());
+    }
+    let about = Text {
+        summary: first.replace('\n', " "),
+        full: full.to_owned(),
+    };
+    Ok((settings, about))
+}
+
+/// Read the file of a lesson, or a translation of one.
+pub fn lesson(path: &str, text: &str) -> Result<Lesson, String> {
+    let (settings, body): (LessonSettings, _) = split(text)?;
+    let s = &settings;
+    if translation(path).is_some() {
+        if s.license.is_some()
+            || s.license_url.is_some()
+            || s.source.is_some()
+            || s.source_url.is_some()
+        {
+            return Err("takes its licence and source from the original".to_owned());
         }
-        Ok(Self {
-            fields,
-            body: body.trim(),
-        })
-    }
-
-    fn title(&mut self) -> Result<String, String> {
-        let title = self.fields.remove("title").and_then(|f| f.value);
-        title.map(str::to_owned).ok_or("has no title".to_owned())
-    }
-
-    /// A setting that is either `yes` or left out.
-    fn yes(&mut self, key: &str) -> Result<bool, String> {
-        match self.fields.remove(key).map(|f| f.value) {
-            None => Ok(false),
-            Some(Some("yes")) => Ok(true),
-            Some(_) => Err(format!("“{key}” can only be “yes”, or left out")),
+    } else {
+        if s.license.is_none() || s.license_url.is_none() {
+            return Err("needs “license” and “license_url”".to_owned());
+        }
+        if s.source.is_some() != s.source_url.is_some() || s.source.is_some() != s.changes.is_some()
+        {
+            return Err("needs all of “source”, “source_url” and “changes”, or none".to_owned());
         }
     }
+    Ok(Lesson {
+        settings,
+        body: body.to_owned(),
+    })
+}
 
-    /// Indented items, or a short list on one line, separated by commas.
-    fn list(&mut self, key: &str) -> Vec<String> {
-        let field = self.fields.remove(key).unwrap_or_default();
-        let inline = field.value.into_iter().flat_map(|v| v.split(','));
-        inline
-            .chain(field.items)
-            .map(|v| v.trim().to_owned())
-            .collect()
+/// The version that a translation was made from.
+fn translated_version(text: &str) -> Option<String> {
+    #[derive(Deserialize)]
+    struct Settings {
+        original: Option<String>,
     }
-
-    fn helps(&mut self) -> Result<Vec<(String, String)>, String> {
-        let items = self.fields.remove("helps").unwrap_or_default().items;
-        let split = |line: &str| {
-            let (id, why) = line
-                .split_once(": ")
-                .ok_or(format!("should say how “{line}” helps"))?;
-            Ok((id.to_owned(), why.to_owned()))
-        };
-        items.into_iter().map(split).collect()
-    }
-
-    /// The description, once all settings have been taken out.
-    fn finish(self) -> Result<Text, String> {
-        if let Some(key) = self.fields.keys().next() {
-            return Err(format!("has an unknown setting “{key}”"));
-        }
-        let first = self.body.split("\n\n").next().unwrap_or_default();
-        if first.is_empty() {
-            return Err("has no description".to_owned());
-        }
-        Ok(Text {
-            summary: first.replace('\n', " "),
-            full: self.body.to_owned(),
-        })
-    }
+    split::<Settings>(text).ok()?.0.original
 }
 
 fn module([subject, topic, folder]: [&str; 3], source: &str) -> Result<Module, String> {
-    let mut source = Source::new(source)?;
-    let id = source.fields.remove("id").and_then(|f| f.value);
-    let id = id.ok_or("has no id")?;
-    if !is_name(id) {
-        return Err(format!("the id is “{id}”, but {NAMES}"));
+    let (settings, about): (ModuleSettings, _) = describe(source)?;
+    if !is_name(&settings.id) {
+        return Err(format!("the id is “{}”, but {NAMES}", settings.id));
     }
-    let lessons = source
-        .list("lessons")
-        .into_iter()
-        .map(|l| match l.strip_prefix("planned: ") {
-            Some(title) => Entry::Planned(title.to_owned()),
-            None => Entry::Written(l),
-        });
     Ok(Module {
-        id: id.to_owned(),
+        id: settings.id,
         subject: subject.to_owned(),
         topic: topic.to_owned(),
         folder: folder.to_owned(),
         url: String::new(),
-        lessons: lessons.collect(),
-        title: source.title()?,
-        needs: source.list("needs"),
-        helps: source.helps()?,
-        formerly: source.list("formerly"),
-        about: source.finish()?,
+        title: settings.title,
+        about,
+        needs: settings.needs,
+        helps: settings.helps.into_iter().collect(),
+        formerly: settings.formerly,
+        lessons: settings.lessons,
     })
 }
 
 fn subject(id: &str, source: &str) -> Result<Subject, String> {
-    let mut source = Source::new(source)?;
+    let (settings, about): (SubjectSettings, _) = describe(source)?;
     // Filled in once all topics have been read.
-    let topics = source.list("topics").into_iter().map(|id| Topic {
+    let topics = settings.topics.into_iter().map(|id| Topic {
         id,
         ..Topic::default()
     });
     Ok(Subject {
         id: id.to_owned(),
         url: String::new(),
+        title: settings.title,
+        about,
+        courses: settings.courses,
         topics: topics.collect(),
-        title: source.title()?,
-        courses: source.list("courses"),
-        about: source.finish()?,
     })
 }
 
 fn topic(subject: &str, id: &str, source: &str, known: &[Module]) -> Result<Topic, String> {
-    let mut source = Source::new(source)?;
-    let modules = source.list("modules").into_iter().map(|name| {
-        if let Some(id) = name.strip_prefix("also: ") {
-            return Ok(id.to_owned());
-        }
-        known
+    let (settings, about): (TopicSettings, _) = describe(source)?;
+    let modules = settings.modules.into_iter().map(|listed| match listed {
+        Listed::Also(id) => Ok(id),
+        Listed::Here(name) => known
             .iter()
             .find(|m| m.is_at(subject, id, &name))
             .map(|m| m.id.clone())
             .ok_or(format!(
                 "there is no folder “{name}” with a module, use “also:” for those of other topics"
-            ))
+            )),
     });
     Ok(Topic {
         id: id.to_owned(),
         url: String::new(),
+        title: settings.title,
+        about,
         modules: modules.collect::<Result<_, _>>()?,
-        title: source.title()?,
-        about: source.finish()?,
     })
 }
 
 fn course(subject: &str, id: &str, source: &str) -> Result<Course, String> {
-    let mut source = Source::new(source)?;
+    let (settings, about): (CourseSettings, _) = describe(source)?;
     Ok(Course {
         id: id.to_owned(),
         url: String::new(),
         subject: subject.to_owned(),
-        title: source.title()?,
-        goals: source.list("modules"),
-        optional: source.list("optional"),
-        featured: source.yes("featured")?,
-        about: source.finish()?,
+        title: settings.title,
+        about,
+        goals: settings.modules,
+        optional: settings.optional,
+        featured: settings.featured,
     })
 }
 
 /// Read a translated title and description.
-fn retitle(title: &mut String, about: &mut Text, mut source: Source) -> Result<(), String> {
-    source.fields.remove("original");
-    *title = source.title()?;
-    *about = source.finish()?;
+fn retitle(title: &mut String, about: &mut Text, source: &str) -> Result<(), String> {
+    let (settings, text): (TranslatedSettings, _) = describe(source)?;
+    *title = settings.title;
+    *about = text;
     Ok(())
 }
 
 impl Module {
     fn translate(&mut self, source: &str) -> Result<(), String> {
-        let mut source = Source::new(source)?;
-        let helps = source.helps()?;
-        if !helps
-            .iter()
-            .map(|h| &h.0)
-            .eq(self.helps.iter().map(|h| &h.0))
-        {
+        let (settings, about): (TranslatedModuleSettings, _) = describe(source)?;
+        if !settings.helps.keys().eq(self.helps.iter().map(|h| &h.0)) {
             return Err("should have the same “helps” as the original".to_owned());
         }
-        self.helps = helps;
-        let titles = source.list("planned");
+        self.helps = settings.helps.into_iter().collect();
+        let titles = settings.planned;
         let mut planned: Vec<_> = self
             .lessons
             .iter_mut()
@@ -449,7 +516,9 @@ impl Module {
         for (entry, title) in planned.iter_mut().zip(titles) {
             **entry = Entry::Planned(title);
         }
-        retitle(&mut self.title, &mut self.about, source)
+        self.title = settings.title;
+        self.about = about;
+        Ok(())
     }
 }
 
@@ -478,42 +547,33 @@ impl Catalog {
                 continue;
             };
             let parts: Vec<_> = stem.split('/').collect();
-            let result = Source::new(text).and_then(|source| {
-                match parts[..] {
-                    [s, "topics", t, folder, "module"] => {
-                        let at = |m: &&mut Module| m.is_at(s, t, folder);
-                        if let Some(m) = self.modules.iter_mut().find(at) {
-                            return m.translate(text);
-                        }
-                    }
-                    [id, "subject"] => {
-                        if let Some(s) = self.subjects.iter_mut().find(|s| s.id == id) {
-                            return retitle(&mut s.title, &mut s.about, source);
-                        }
-                    }
-                    [s, "topics", id, "topic"] => {
-                        let subject = self.subjects.iter_mut().find(|o| o.id == s);
-                        if let Some(t) =
-                            subject.and_then(|s| s.topics.iter_mut().find(|t| t.id == id))
-                        {
-                            return retitle(&mut t.title, &mut t.about, source);
-                        }
-                    }
-                    [s, "courses", id] => {
-                        if let Some(c) = self
-                            .courses
-                            .iter_mut()
-                            .find(|c| c.id == id && c.subject == s)
-                        {
-                            return retitle(&mut c.title, &mut c.about, source);
-                        }
-                    }
-                    // Lessons are read elsewhere.
-                    _ => {}
-                }
-                Ok(())
-            });
-            if let Err(e) = result {
+            // If there is no original, `read` has complained already.
+            let result = match parts[..] {
+                [s, "topics", t, folder, "module"] => self
+                    .modules
+                    .iter_mut()
+                    .find(|m| m.is_at(s, t, folder))
+                    .map(|m| m.translate(text)),
+                [_, "topics", _, _, _] => Some(lesson(path, text).map(drop)),
+                [id, "subject"] => self
+                    .subjects
+                    .iter_mut()
+                    .find(|s| s.id == id)
+                    .map(|s| retitle(&mut s.title, &mut s.about, text)),
+                [s, "topics", id, "topic"] => self
+                    .subjects
+                    .iter_mut()
+                    .find(|o| o.id == s)
+                    .and_then(|s| s.topics.iter_mut().find(|t| t.id == id))
+                    .map(|t| retitle(&mut t.title, &mut t.about, text)),
+                [s, "courses", id] => self
+                    .courses
+                    .iter_mut()
+                    .find(|c| c.id == id && c.subject == s)
+                    .map(|c| retitle(&mut c.title, &mut c.about, text)),
+                _ => None,
+            };
+            if let Some(Err(e)) = result {
                 errors.push(format!("{path}: {e}"));
             }
         }
@@ -737,9 +797,9 @@ impl Catalog {
                     None => errors.push(format!("{path}: there is no {original} to translate")),
                     Some((_, original)) => {
                         let now = version(original);
-                        if !text.lines().any(|l| l == format!("original: {now}")) {
+                        if translated_version(text).as_ref() != Some(&now) {
                             warnings.push(format!(
-                                "{path}: the original has changed. Update the translation, then set “original: {now}”"
+                                "{path}: the original has changed. Update the translation, then set `original: \"{now}\"`"
                             ));
                         }
                     }
@@ -835,11 +895,16 @@ mod tests {
         assert!(errors.iter().any(|e| e.contains(expected)), "{errors:?}");
     }
 
+    /// A lesson with this text.
+    fn lesson_file(text: &str) -> String {
+        format!("---\ntitle: L\nlicense: X\nlicense_url: https://x\n---\n{text}")
+    }
+
     const WITH_COURSE: (&str, &str) = (
         "s/subject.md",
         "---\ntitle: S\ncourses:\n  - k\ntopics:\n  - t\n---\nText",
     );
-    const COURSE_B: (&str, &str) = ("s/courses/k.md", "---\ntitle: K\nmodules: b\n---\nText");
+    const COURSE_B: (&str, &str) = ("s/courses/k.md", "---\ntitle: K\nmodules: [b]\n---\nText");
 
     #[test]
     fn accepts_good_content() {
@@ -848,12 +913,12 @@ mod tests {
                 ("a", ""),
                 (
                     "b",
-                    "needs: a\nhelps:\n  c: for fun\nlessons:\n  - one\n  - planned: Two, three\n",
+                    "needs: [a]\nhelps:\n  c: for fun\nlessons:\n  - one\n  - planned: Two, three\n",
                 ),
                 ("c", "helps:\n  b: too\n"),
             ],
             &[
-                ("s/topics/t/b/one.md", "[x](lesson:b/one)"),
+                ("s/topics/t/b/one.md", &lesson_file("[x](lesson:b/one)")),
                 WITH_COURSE,
                 COURSE_B,
             ],
@@ -868,7 +933,7 @@ mod tests {
 
     #[test]
     fn reads_lists_and_descriptions() {
-        let source = "---\nid: s-m\ntitle: T\nneeds: a, b\nlessons:\n  - planned: Fetch, decode\n---\n\nOne\ntwo.\n\nThree.\n";
+        let source = "---\nid: s-m\ntitle: T\nneeds: [a, b]\nlessons:\n  - planned: Fetch, decode\n---\n\nOne\ntwo.\n\nThree.\n";
         let m = module(["s", "t", "m"], source).unwrap();
         assert_eq!((m.id.as_str(), m.dir().as_str()), ("s-m", "s/topics/t/m"));
         assert_eq!(m.needs, ["a", "b"]);
@@ -879,20 +944,20 @@ mod tests {
 
     #[test]
     fn finds_broken_dependencies() {
-        error(&[("a", "needs: x\n")], &[], "no module “x”");
+        error(&[("a", "needs: [x]\n")], &[], "no module “x”");
         error(&[("a", "helps:\n  x: why\n")], &[], "no module “x”");
-        error(&[("a", "helps:\n  a\n")], &[], "should say how");
+        error(&[("a", "helps:\n  a\n")], &[], "line 5, column 3");
         error(
             &[
-                ("a", "needs: b\n"),
-                ("b", "needs: c\n"),
-                ("c", "needs: a\n"),
+                ("a", "needs: [b]\n"),
+                ("b", "needs: [c]\n"),
+                ("c", "needs: [a]\n"),
             ],
             &[],
             "needs itself",
         );
         error(
-            &[("a", ""), ("b", "needs: a\nhelps:\n  a: why\n")],
+            &[("a", ""), ("b", "needs: [a]\nhelps:\n  a: why\n")],
             &[],
             "twice",
         );
@@ -900,17 +965,17 @@ mod tests {
 
     #[test]
     fn finds_broken_structure() {
-        let topic = "---\ntitle: T\nmodules: a\n---\nText";
+        let topic = "---\ntitle: T\nmodules: [a]\n---\nText";
         error(
-            &[("a", ""), ("b", "formerly: a\n")],
+            &[("a", ""), ("b", "formerly: [a]\n")],
             &[],
             "former id “a” is in use",
         );
-        error(&[("a", "nedes: b\n")], &[], "unknown setting “nedes”");
-        error(&[("a", "lessons: gone\n")], &[], "no lesson “gone”");
+        error(&[("a", "nedes: b\n")], &[], "unknown field `nedes`");
+        error(&[("a", "lessons: [gone]\n")], &[], "no lesson “gone”");
         error(
             &[("a", "")],
-            &[("s/topics/t/a/stray.md", "")],
+            &[("s/topics/t/a/stray.md", &lesson_file(""))],
             "isn't listed in the module",
         );
         error(
@@ -925,27 +990,27 @@ mod tests {
         );
         error(
             &[("a", "")],
-            &[("s/topics/u/topic.md", &topic.replace(": a", ":"))],
+            &[("s/topics/u/topic.md", &topic.replace("[a]", "[]"))],
             "u/topic.md: isn't listed in subject.md",
         );
         error(
             &[("a", "")],
-            &[("s/topics/t/topic.md", &topic.replace(": a", ": a, x"))],
+            &[("s/topics/t/topic.md", &topic.replace("[a]", "[a, x]"))],
             "there is no folder “x”",
         );
         error(
             &[("a", "")],
-            &[("s/subject.md", "---\ntitle: S\ntopics: t, u\n---\nText")],
+            &[("s/subject.md", "---\ntitle: S\ntopics: [t, u]\n---\nText")],
             "no topic “u”",
         );
         error(
             &[("a", "")],
-            &[("s/topics/t/topic.md", &topic.replace(": a", ": a, also: x"))],
+            &[("s/topics/t/topic.md", &topic.replace("[a]", "[a, also: x]"))],
             "lists “x”, which doesn't exist",
         );
         error(
             &[("a", "")],
-            &[("s/topics/t/topic.md", &topic.replace(": a", ": a, also: a"))],
+            &[("s/topics/t/topic.md", &topic.replace("[a]", "[a, also: a]"))],
             "“a” is in several topics",
         );
         error(&[("a", "")], &[("s.md", "")], "doesn't belong here");
@@ -957,7 +1022,7 @@ mod tests {
         error(
             &[("a", "")],
             &[("s/topics/t/a/module.md", "---\ntitle: T\n---\nText")],
-            "has no id",
+            "missing field `id`",
         );
         error(
             &[("a", "")],
@@ -985,11 +1050,14 @@ mod tests {
             &[("profile/subject.md", subject)],
             "uses the path “profile” itself",
         );
-        let topic = "---\ntitle: T\nmodules:\n---\nText";
+        let topic = "---\ntitle: T\nmodules: []\n---\nText";
         error(
             &[("a", "")],
             &[
-                ("z/subject.md", "---\ntitle: Z\ntopics: courses\n---\nText"),
+                (
+                    "z/subject.md",
+                    "---\ntitle: Z\ntopics: [courses]\n---\nText",
+                ),
                 ("z/topics/courses/topic.md", topic),
             ],
             "“courses” can't be a topic",
@@ -1000,10 +1068,10 @@ mod tests {
     #[test]
     fn folders_and_ids_are_separate() {
         let files = [
-            ("s/subject.md", "---\ntitle: S\ntopics: t, u\n---\nText"),
+            ("s/subject.md", "---\ntitle: S\ntopics: [t, u]\n---\nText"),
             (
                 "s/topics/t/topic.md",
-                "---\ntitle: T\nmodules: m\n---\nText",
+                "---\ntitle: T\nmodules: [m]\n---\nText",
             ),
             (
                 "s/topics/u/topic.md",
@@ -1015,7 +1083,7 @@ mod tests {
             ),
             (
                 "s/topics/u/m/module.md",
-                "---\nid: two\ntitle: 2\nneeds: one\n---\nText",
+                "---\nid: two\ntitle: 2\nneeds: [one]\n---\nText",
             ),
         ];
         let (mut catalog, problems) = read(&files);
@@ -1031,16 +1099,16 @@ mod tests {
     #[test]
     fn finds_broken_links() {
         error(
-            &[("a", "lessons: one\n")],
-            &[("s/topics/t/a/one.md", "[x](lesson:a/two)")],
+            &[("a", "lessons: [one]\n")],
+            &[("s/topics/t/a/one.md", &lesson_file("[x](lesson:a/two)"))],
             "links to “a/two”",
         );
         error(
-            &[("a", "lessons: one\n")],
-            &[("s/topics/t/a/one.md", "[x](module:b)")],
+            &[("a", "lessons: [one]\n")],
+            &[("s/topics/t/a/one.md", &lesson_file("[x](module:b)"))],
             "links to “b”",
         );
-        let topic = "---\ntitle: T\nmodules: a\n---\n[x](module:b)";
+        let topic = "---\ntitle: T\nmodules: [a]\n---\n[x](module:b)";
         error(
             &[("a", "")],
             &[("s/topics/t/topic.md", topic)],
@@ -1049,27 +1117,63 @@ mod tests {
     }
 
     #[test]
+    fn finds_broken_settings() {
+        error(&[("a", "title: U\n")], &[], "duplicate mapping key: title");
+        error(&[("a", "needs: a, b\n")], &[], "line 4, column 8");
+        error(
+            &[("a", "lessons:\n  - planed: One\n")],
+            &[],
+            "a lesson is either",
+        );
+    }
+
+    #[test]
+    fn finds_broken_lessons() {
+        let bad = |settings: &str, expected: &str| {
+            let text = format!("---\ntitle: L\n{settings}---\n");
+            let file = ("s/topics/t/a/one.md", text.as_str());
+            error(&[("a", "lessons: [one]\n")], &[file], expected);
+        };
+        bad("", "needs “license”");
+        bad("licence: X\n", "unknown field `licence`");
+        bad(
+            "license: X\nlicense_url: https://x\nsource: Y\n",
+            "needs all of “source”",
+        );
+        let german = "---\ntitle: L\nlicense: X\n---\n";
+        assert!(lesson("s/topics/t/a/one.de.md", german).is_err());
+    }
+
+    /// What the build script embeds is what the site reads.
+    #[test]
+    fn survives_embedding() {
+        let entries = vec![Entry::Written("one".into()), Entry::Planned("Two".into())];
+        let json = serde_json::to_string(&entries).unwrap();
+        assert!(serde_json::from_str::<Vec<Entry>>(&json).unwrap() == entries);
+    }
+
+    #[test]
     fn finds_broken_courses() {
         error(&[("a", "")], &[WITH_COURSE, COURSE_B], "no module “b”");
         error(&[("b", "")], &[COURSE_B], "isn't listed in subject.md");
         error(&[("b", "")], &[WITH_COURSE], "no course “k”");
         let p = problems(
-            &[("a", ""), ("b", "needs: a\n")],
+            &[("a", ""), ("b", "needs: [a]\n")],
             &[
                 WITH_COURSE,
                 (
                     COURSE_B.0,
-                    "---\ntitle: K\nmodules: b\noptional: a\n---\nText",
+                    "---\ntitle: K\nmodules: [b]\noptional: [a]\n---\nText",
                 ),
             ],
         );
         assert!(p.errors.is_empty(), "{:?}", p.errors);
         assert!(p.warnings[0].contains("“a” can't be optional"));
-        let featured = "---\ntitle: K\nmodules: b\nfeatured: no\n---\nText";
+        let featured = "---\ntitle: K\nmodules: [b]\nfeatured: maybe\n---\nText";
         error(
             &[("b", "")],
             &[WITH_COURSE, (COURSE_B.0, featured)],
-            "“featured” can only be “yes”",
+            "line 4, column 11",
         );
     }
 
@@ -1078,14 +1182,14 @@ mod tests {
         let module = |id: &str, needs: &str| format!("---\nid: {id}\ntitle: T\n{needs}---\nText");
         let files = [
             ("s/topics/t/a/module.md", module("a", "")),
-            ("s/topics/t/b/module.md", module("b", "needs: a\n")),
+            ("s/topics/t/b/module.md", module("b", "needs: [a]\n")),
             ("s/topics/t/c/module.md", module("c", "")),
-            ("s/topics/t/d/module.md", module("d", "needs: b, c\n")),
-            ("s/topics/t/e/module.md", module("e", "needs: a, x\n")),
+            ("s/topics/t/d/module.md", module("d", "needs: [b, c]\n")),
+            ("s/topics/t/e/module.md", module("e", "needs: [a, x]\n")),
             ("s/topics/t/x/module.md", module("x", "")),
             (
                 "s/courses/k.md",
-                "---\ntitle: K\nmodules: d\noptional: e\n---\nText".to_owned(),
+                "---\ntitle: K\nmodules: [d]\noptional: [e]\n---\nText".to_owned(),
             ),
         ];
         let files: Vec<_> = files.iter().map(|(p, t)| (*p, t.as_str())).collect();
@@ -1099,7 +1203,7 @@ mod tests {
     #[test]
     fn warns_about_redundant_dependencies() {
         let p = problems(
-            &[("a", ""), ("b", "needs: a\n"), ("c", "needs: a, b\n")],
+            &[("a", ""), ("b", "needs: [a]\n"), ("c", "needs: [a, b]\n")],
             &[],
         );
         assert!(p.errors.is_empty());
@@ -1110,8 +1214,12 @@ mod tests {
     #[test]
     fn checks_translations() {
         let a = "---\nid: a\ntitle: T\n---\nText";
-        let german =
-            |head: &str| format!("---\ntitle: D\noriginal: {}\n{head}---\nText", version(a));
+        let german = |head: &str| {
+            format!(
+                "---\ntitle: D\noriginal: \"{}\"\n{head}---\nText",
+                version(a)
+            )
+        };
         error(
             &[("a", "")],
             &[("s/topics/t/a/module.xx.md", &german(""))],
@@ -1177,7 +1285,7 @@ mod tests {
 
     #[test]
     fn former_ids_still_resolve() {
-        let source = "---\nid: processor\ntitle: T\nformerly: cpu\n---\nText";
+        let source = "---\nid: processor\ntitle: T\nformerly: [cpu]\n---\nText";
         let (catalog, _) = read(&[("s/topics/t/processor/module.md", source)]);
         assert_eq!(catalog.resolve("cpu").unwrap().id, "processor");
     }

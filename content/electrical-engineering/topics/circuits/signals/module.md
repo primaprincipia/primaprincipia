@@ -1,10 +1,10 @@
 ---
 id: ee-signals
 title: Signals and filters
-needs: ee-circuits
+needs: [ee-circuits]
 helps:
   math-fourier: how to see which frequencies a signal contains
-formerly: signals
+formerly: [signals]
 lessons:
   - planned: Signals over time
   - planned: Filters

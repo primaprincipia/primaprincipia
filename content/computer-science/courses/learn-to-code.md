@@ -7,7 +7,7 @@ modules:
 optional:
   - cs-version-control
   - cs-unit-testing
-featured: yes
+featured: true
 ---
 
 Your first programs in Python and C, and the tools around them.

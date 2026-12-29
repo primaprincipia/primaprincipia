@@ -11,7 +11,6 @@
 
 use std::{fmt::Display, sync::OnceLock};
 
-use common::catalog::Catalog;
 use leptos::prelude::*;
 use wasm_bindgen::JsCast;
 
@@ -25,8 +24,7 @@ pub struct Language {
     name: &'static str,
     /// Lines of `English = translation`, for everything outside the lessons.
     texts: &'static str,
-    /// The content in this language, read when it is first needed.
-    pub catalog: OnceLock<Catalog>,
+    /// The lessons in this language, read when they are first needed.
     pub lessons: OnceLock<Vec<Lesson>>,
 }
 
@@ -36,7 +34,6 @@ impl Language {
             code,
             name,
             texts,
-            catalog: OnceLock::new(),
             lessons: OnceLock::new(),
         }
     }

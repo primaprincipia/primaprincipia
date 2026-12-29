@@ -17,24 +17,27 @@
 //! questions in the same order. Anything it leaves out is taken from the
 //! original: usually all code, terminals and widgets, and the licence.
 //!
+//! The build script has read the settings at the top of all files already, see
+//! `catalog.rs`.
+//!
 //! In practical lessons, quotes (`> `) are what the reader should do.
 
-use common::catalog::{self, Catalog, Entry, Module};
+use std::sync::LazyLock;
+
+use common::catalog::{self, Catalog, Content, Entry, Module};
 use pulldown_cmark::{Options, Parser, html};
 
 use crate::language::language;
 
-/// All files in `content`, as (path, text). The build script has checked them.
-static FILES: &[(&str, &str)] = include!(concat!(env!("OUT_DIR"), "/content.rs"));
+/// Everything in `content`, read and checked by the build script.
+static CONTENT: LazyLock<Content> = LazyLock::new(|| {
+    let json = include_str!(concat!(env!("OUT_DIR"), "/content.json"));
+    serde_json::from_str(json).expect("written by the build script")
+});
 
 /// The catalog in the language of the page.
 pub fn catalog() -> &'static Catalog {
-    let language = language();
-    language.catalog.get_or_init(|| {
-        let (mut catalog, _) = catalog::read(FILES);
-        catalog.translate(FILES, language.code);
-        catalog
-    })
+    &CONTENT.catalogs[language().code]
 }
 
 /// All written lessons in the language of the page.
@@ -52,19 +55,13 @@ fn lessons() -> &'static [Lesson] {
 }
 
 fn translated(module: &'static Module, id: &'static str, language: &'static str) -> Lesson {
-    let file = |name: String| {
-        let path = format!("{}/{name}.md", module.dir());
-        FILES
-            .iter()
-            .find(|(p, _)| *p == path)
-            .map(|(_, text)| *text)
-    };
-    let source = file(id.to_owned()).expect("checked by the build");
-    let original = parse(&module.id, id, source, None);
+    let file = |name: String| CONTENT.lessons.get(&format!("{}/{name}.md", module.dir()));
+    let lesson = file(id.to_owned()).expect("checked by the build");
+    let original = parse(&module.id, id, lesson, None);
     match file(format!("{id}.{language}")) {
-        Some(source) => Lesson {
+        Some(lesson) => Lesson {
             language,
-            ..parse(&module.id, id, source, Some(&original))
+            ..parse(&module.id, id, lesson, Some(&original))
         },
         None => original,
     }
@@ -365,17 +362,11 @@ fn question(body: &str, passages: &[(Passage, String)]) -> Question {
 fn parse(
     module: &'static str,
     id: &'static str,
-    source: &str,
+    lesson: &catalog::Lesson,
     original: Option<&Lesson>,
 ) -> Lesson {
-    let (_, rest) = source.split_once("---\n").expect("front matter");
-    let (meta, body) = rest.split_once("\n---\n").expect("front matter end");
-    let meta = |key: &str| {
-        meta.lines()
-            .filter_map(|l| l.split_once(": "))
-            .find(|(k, _)| *k == key)
-            .map(|(_, v)| v.to_owned())
-    };
+    let catalog::Lesson { settings, body } = lesson;
+    let settings = settings.clone();
 
     let mut figures: Vec<Figure> = Vec::new();
     let mut passages: Vec<(Passage, String)> = Vec::new();
@@ -412,20 +403,22 @@ fn parse(
         module,
         id,
         language: "en",
-        title: meta("title").expect("title"),
-        license: meta("license")
+        title: settings.title,
+        license: settings
+            .license
             .or(original.map(|o| o.license.clone()))
             .expect("license"),
-        license_url: meta("license_url")
+        license_url: settings
+            .license_url
             .or(original.map(|o| o.license_url.clone()))
             .expect("license_url"),
         source: match original.and_then(|o| o.source.clone()) {
-            Some((name, url, changes)) => Some((name, url, meta("changes").unwrap_or(changes))),
-            None => meta("source").map(|name| {
+            Some((name, url, changes)) => Some((name, url, settings.changes.unwrap_or(changes))),
+            None => settings.source.map(|name| {
                 (
                     name,
-                    meta("source_url").expect("source_url"),
-                    meta("changes").expect("changes"),
+                    settings.source_url.expect("source_url"),
+                    settings.changes.expect("changes"),
                 )
             }),
         },

@@ -1,8 +1,8 @@
 //! Checks the content and embeds it, so that adding to it involves no Rust.
 
-use std::{env, fs, path::Path, process::exit};
+use std::{collections::BTreeMap, env, fs, path::Path, process::exit};
 
-use common::catalog;
+use common::catalog::{self, Content};
 
 fn collect(dir: &Path, root: &Path, out: &mut Vec<(String, String)>) {
     for path in fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()) {
@@ -35,12 +35,14 @@ fn main() {
         .iter()
         .map(|(p, t)| (p.as_str(), t.as_str()))
         .collect();
-    let (mut catalog, mut problems) = catalog::read(&borrowed);
+    let (catalog, mut problems) = catalog::read(&borrowed);
+    let mut catalogs = BTreeMap::from([(catalog::ORIGINAL.to_owned(), catalog.clone())]);
     if problems.errors.is_empty() {
         for language in catalog::TRANSLATIONS {
-            problems
-                .errors
-                .extend(catalog.translate(&borrowed, language));
+            let mut translated = catalog.clone();
+            let errors = translated.translate(&borrowed, language);
+            problems.errors.extend(errors);
+            catalogs.insert((*language).to_owned(), translated);
         }
     }
     for (path, text) in &borrowed {
@@ -67,13 +69,23 @@ fn main() {
         exit(1);
     }
 
-    let entries: String = files
-        .iter()
-        .map(|(name, _)| format!("({name:?}, include_str!({:?})),\n", root.join(name)))
-        .collect();
+    let lessons = borrowed.iter().filter(|(path, _)| {
+        let parts: Vec<_> = path.split('/').collect();
+        matches!(parts[..], [_, "topics", _, _, file] if !file.starts_with("module."))
+    });
+    let content = Content {
+        catalogs,
+        lessons: lessons
+            .map(|(path, text)| {
+                let lesson = catalog::lesson(path, text).expect("checked above");
+                ((*path).to_owned(), lesson)
+            })
+            .collect(),
+    };
     let out = env::var("OUT_DIR").unwrap();
     let out = Path::new(&out);
-    fs::write(out.join("content.rs"), format!("&[\n{entries}]")).unwrap();
+    let json = serde_json::to_string(&content).unwrap();
+    fs::write(out.join("content.json"), json).unwrap();
 
     // Downloads are named after the id of their module, so that links to them
     // stay the same when it moves.

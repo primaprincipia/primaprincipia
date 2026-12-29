@@ -1,7 +1,7 @@
 ---
 id: math-derivatives
 title: Derivatives
-formerly: derivatives
+formerly: [derivatives]
 lessons:
   - planned: Slopes and limits
   - planned: Rules for derivatives

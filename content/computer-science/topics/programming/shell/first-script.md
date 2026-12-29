@@ -1,5 +1,5 @@
 ---
-title: Practical: a first script
+title: "Practical: a first script"
 license: CC BY-SA 4.0
 license_url: https://creativecommons.org/licenses/by-sa/4.0/
 ---

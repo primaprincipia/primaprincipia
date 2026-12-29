@@ -1,6 +1,6 @@
 ---
 title: Die Shell
-original: c386b5dd
+original: "0fe92ecb"
 planned:
   - Mit dem Computer sprechen
   - Sich zurechtfinden

@@ -1,7 +1,7 @@
 ---
 id: math-graphs
 title: Graphs
-formerly: graphs
+formerly: [graphs]
 lessons:
   - planned: Vertices and edges
   - planned: Paths and trees

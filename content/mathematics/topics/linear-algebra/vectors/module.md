@@ -1,7 +1,7 @@
 ---
 id: math-vectors
 title: Vectors
-formerly: vectors
+formerly: [vectors]
 lessons:
   - planned: Arrows and coordinates
   - planned: Length and angle

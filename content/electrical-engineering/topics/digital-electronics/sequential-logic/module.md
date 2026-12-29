@@ -1,8 +1,8 @@
 ---
 id: ee-sequential-logic
 title: Circuits that remember
-needs: ee-logic-gates
-formerly: sequential-logic
+needs: [ee-logic-gates]
+formerly: [sequential-logic]
 lessons:
   - planned: Latches and flip-flops
   - planned: Clocks and registers

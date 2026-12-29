@@ -8,7 +8,7 @@ modules:
 optional:
   - cs-caches
   - cs-linking
-featured: yes
+featured: true
 ---
 
 From a line of C down to the processor, and what the operating system does in between.

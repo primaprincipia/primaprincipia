@@ -1,6 +1,6 @@
 ---
 title: Linguistik
-original: 4356e333
+original: "4356e333"
 ---
 
 Wie Sprache funktioniert, vom einzelnen Laut bis zur Bedeutung. Zerlege Wörter
