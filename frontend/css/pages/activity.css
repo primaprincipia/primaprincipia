@@ -1,0 +1,99 @@
+/* What the reader has done: a map of the last year, and a list below it. */
+
+@layer pages {
+  .heatmap {
+    margin-top: var(--space-l);
+
+    /* Scrolls on small screens. The reversed row makes it start at the end,
+       where today is. */
+    .year {
+      display: flex;
+      flex-direction: row-reverse;
+      overflow-x: auto;
+      /* For the outline of the squares */
+      padding: 3px;
+
+      & > div {
+        flex: 1 0 auto;
+      }
+    }
+
+    .months, .days {
+      display: grid;
+      grid-template-columns: repeat(53, minmax(12px, 1fr));
+      gap: 3px;
+    }
+
+    .months {
+      height: 22px;
+      color: var(--text-soft);
+      font-size: var(--size-xs);
+      white-space: nowrap;
+    }
+
+    .days {
+      grid-template-rows: repeat(7, auto);
+    }
+
+    i, button {
+      min-height: 0;
+      aspect-ratio: 1;
+      padding: 0;
+      background: var(--panel);
+      border: 0;
+      border-radius: 2px;
+    }
+
+    /* From a small square to a full one, so that it doesn't depend on colour */
+    button {
+      background: linear-gradient(var(--accent), var(--accent)) center / var(--size) var(--size)
+        no-repeat var(--accent-fill);
+
+      &[data-level="1"] { --size: 35%; }
+      &[data-level="2"] { --size: 55%; }
+      &[data-level="3"] { --size: 75%; }
+      &[data-level="4"] { --size: 100%; }
+
+      &:hover, &[aria-pressed="true"] {
+        outline: 2px solid var(--text);
+      }
+    }
+
+    p {
+      margin: var(--space-s) 0 0;
+    }
+  }
+
+  .selected {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs) var(--space-l);
+    margin: var(--space-xl) 0 0;
+
+    b, button {
+      font-family: var(--sans);
+      font-size: var(--size-l);
+    }
+  }
+
+  .feed {
+    margin: var(--space-l) 0 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0 var(--space-l);
+      padding: var(--space-m);
+      border-top: var(--border);
+    }
+
+    a {
+      margin-right: var(--space-m);
+      font-weight: 600;
+      text-decoration: none;
+    }
+  }
+}

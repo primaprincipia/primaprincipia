@@ -83,7 +83,7 @@ fn ids(module: &str, lesson: Option<&str>) -> Option<Vec<String>> {
 }
 
 /// Update a key that was saved before its module got a new id.
-fn current(key: &str) -> String {
+pub fn current(key: &str) -> String {
     let (module, lesson) = key.split_at(key.find('/').unwrap_or(key.len()));
     let id = in_original(|| catalog().resolve(module).map(|m| m.id.as_str()));
     format!("{}{lesson}", id.unwrap_or(module))

@@ -115,6 +115,7 @@ pub enum Body {
     Lesson(LessonPage),
     Profile(PlanPage),
     Plan(PlanPage),
+    Activity(PlanPage),
     Enroll(EnrollPage),
 }
 
@@ -221,8 +222,8 @@ pub struct Topic {
     pub modules: Vec<ModuleRow>,
 }
 
-/// Everything that can be in a plan, also for the profile. The browser picks what
-/// the reader has.
+/// Everything that can be in a plan, also for the
+/// profile and the activity. The browser picks what the reader has.
 #[derive(Serialize, Deserialize)]
 pub struct PlanPage {
     /// With the ids of all modules, in the order in which to learn them.

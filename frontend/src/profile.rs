@@ -4,14 +4,14 @@
 //! The page has all courses and modules, like the plan, and the browser only
 //! shows what belongs to the reader.
 
-use leptos::{prelude::*, web_sys::js_sys};
+use leptos::prelude::*;
 use leptos_router::components::A;
-use wasm_bindgen::JsValue;
 
 use crate::{
     account::{Account, login_page, settings},
+    activity::{Activity, activity_page, date},
     content::{CourseRow, Page, PlanPage},
-    language::{language, root, t, tf},
+    language::{root, t, tf},
     pages::{Bar, Courses, Rows},
     plan::{Learning, Plan, in_plan, plan_page},
     progress::{Progress, State, Unsaved},
@@ -39,6 +39,8 @@ pub fn ProfileView(page: &'static Page, all: &'static PlanPage) -> impl IntoView
             <h2 class="more">{t("Schedule")}</h2>
             <p class="soft">{t("You haven't scheduled any lessons yet.")}</p>
             {move || plan.get().map(|plan| view! { <Mine all plan /> })}
+            <h2 class="more"><A href=activity_page()>{t("Activity")}</A></h2>
+            <Activity all short=true />
         }
         .into_any(),
         None if account.can_log_in() => view! {
@@ -127,13 +129,4 @@ fn Mine(all: &'static PlanPage, plan: Plan) -> impl IntoView {
         {(!courses.is_empty()).then(|| view! { <h3>{t("Courses")}</h3> <Courses courses /> })}
         {(!picked.is_empty()).then(|| view! { <h3>{t("Modules")}</h3> <Rows rows=picked /> })}
     }
-}
-
-/// A date in the language of the page and the time zone of the reader. Only works
-/// in the browser. The time is in seconds since 1970.
-fn date(time: i64) -> String {
-    let options = js_sys::Object::new();
-    let _ = js_sys::Reflect::set(&options, &"dateStyle".into(), &"long".into());
-    let date = js_sys::Date::new(&JsValue::from_f64(time as f64 * 1000.));
-    date.to_locale_date_string(language().code, &options).into()
 }

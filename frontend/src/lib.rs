@@ -5,6 +5,7 @@
 //! that depends on the reader is added in the browser, from an `Effect`.
 
 pub mod account;
+pub mod activity;
 #[cfg(feature = "ssr")]
 pub mod assemble;
 pub mod content;

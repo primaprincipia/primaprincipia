@@ -5,6 +5,7 @@ use std::{collections::BTreeMap, sync::LazyLock};
 use common::catalog::{self, Catalog, Preparation};
 
 use crate::{
+    activity::activity_page,
     content::{
         Body, Choice, Course, CourseRow, EnrollPage, Entry, Landing, LessonPage, Link, Module,
         ModuleLink, ModuleRow, Outline, Page, PlanPage, Subject, SubjectCard, Topic, TopicSection,
@@ -56,8 +57,10 @@ fn all() -> BTreeMap<String, Page> {
     };
     let profile = link(t("Your profile"), &profile_page());
     add(vec![profile.clone()], Body::Profile(plan()));
-    let crumbs = vec![profile, link(t("Your plan"), &plan_page())];
+    let crumbs = vec![profile.clone(), link(t("Your plan"), &plan_page())];
     add(crumbs, Body::Plan(plan()));
+    let crumbs = vec![profile, link(t("Your activity"), &activity_page())];
+    add(crumbs, Body::Activity(plan()));
     for s in &catalog.subjects {
         let home = link(&s.title, &s.url);
         add(vec![home.clone()], Body::Subject(subject(s)));

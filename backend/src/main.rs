@@ -7,6 +7,7 @@
 //! and those for logging in are in `login.rs`.
 
 mod accounts;
+mod activity;
 mod database;
 mod login;
 mod plan;

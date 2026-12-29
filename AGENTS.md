@@ -36,7 +36,8 @@ Three modules with lessons, and placeholders for others. Needs
   `target/database.sqlite`. `accounts.rs` has all queries about accounts, and
   `login.rs` logs readers in with GitHub and Google, and answers requests about
   their account. `progress.rs` stores what they have finished, and
-  `plan.rs` what they have enrolled in.
+  `plan.rs` what they have enrolled in. `activity.rs` works out from their dates
+  what they did when, so there is no table for it.
   `accounts_data.sql` collects everything about someone for the download.
 - `frontend/`: the pages, built both for the server and for the browser.
   `build.rs` checks the content and embeds it into the server. In `src/`:
@@ -55,6 +56,7 @@ Three modules with lessons, and placeholders for others. Needs
     courses and modules.
   - `progress.rs`: finished lessons, which belong to the account.
   - `profile.rs`: the reader's profile.
+  - `activity.rs`: what they have done, as a map of the year and a list.
   - `plan.rs`: the reader's plan, and the page to enroll in something.
 - `frontend/css/`: the styles, see below. `main.css` lists the files.
 - `frontend/assets/`: fonts, icons, and the logo in the header, which CSS
@@ -180,8 +182,8 @@ out the structure.
   `/en/<subject>/<topic>/<module>`,
   `/en/<subject>/<topic>/<module>/<lesson>` and
   `/en/<subject>/courses/<course>`. `/en/login`,
-  `/en/profile` and everything below it are about the account: `settings` and
-  `plan` for now, later also `activity` and `schedule`.
+  `/en/profile` and everything below it are about the account: `settings`,
+  `plan` and `activity` for now, later also `schedule`.
 - The profile is where readers find everything that is theirs, and their name in
   the header leads there. Each part is a short version of its own page, and its
   heading leads to that.

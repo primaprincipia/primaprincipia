@@ -28,6 +28,7 @@ use tower_http::timeout::TimeoutLayer;
 
 use crate::{
     accounts::{self, Entry, Identity},
+    activity,
     database::{self, Database},
     plan, progress,
     site::preferred,
@@ -151,6 +152,7 @@ impl Logins {
             .route("/api/login/{provider}", get(start))
             .route("/api/login/{provider}/callback", get(callback))
             .route("/api/logout", post(logout))
+            .merge(activity::routes())
             .merge(progress::routes())
             .merge(plan::routes())
             .layer(timeout)
@@ -885,9 +887,11 @@ mod tests {
     #[tokio::test]
     async fn data_needs_an_account() {
         let mut browser = Browser::new().await;
+        for path in ["/api/account/data", "/api/account/activity"] {
+            let status = browser.send("GET", path).await.status();
+            assert_eq!(status, StatusCode::UNAUTHORIZED);
+        }
         let path = "/api/account/data";
-        let status = browser.send("GET", path).await.status();
-        assert_eq!(status, StatusCode::UNAUTHORIZED);
         browser.log_in("github", "ada", "").await;
         let response = browser.send("GET", path).await;
         assert_eq!(response.status(), StatusCode::OK);
