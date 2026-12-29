@@ -2,7 +2,7 @@
 
 use std::{collections::BTreeMap, env, fs, path::Path, process::exit};
 
-use common::catalog;
+use common::catalog::{self, Catalog, Lesson};
 
 fn collect(dir: &Path, root: &Path, out: &mut Vec<(String, String)>) {
     for path in fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()) {
@@ -35,7 +35,7 @@ fn main() {
         .iter()
         .map(|(p, t)| (p.as_str(), t.as_str()))
         .collect();
-    let (catalog, mut problems) = catalog::read(&borrowed);
+    let (catalog, mut problems) = Catalog::read(&borrowed);
     let mut catalogs = BTreeMap::from([(catalog::ORIGINAL.to_owned(), catalog.clone())]);
     if problems.errors.is_empty() {
         for language in catalog::TRANSLATIONS {
@@ -49,7 +49,7 @@ fn main() {
         for link in text.split("](file:").skip(1) {
             let link = link.split(')').next().unwrap();
             let exists = link.split_once('/').is_some_and(|(id, file)| {
-                let module = catalog.modules.iter().find(|m| m.id == id);
+                let module = catalog.modules.get(id);
                 module.is_some_and(|m| root.join(m.dir()).join("files").join(file).is_file())
             });
             if !exists {
@@ -74,7 +74,7 @@ fn main() {
         matches!(parts[..], [_, "topics", _, _, file] if !file.starts_with("module."))
     });
     let lessons: BTreeMap<_, _> = lessons
-        .map(|(path, text)| (*path, catalog::lesson(path, text).expect("checked above")))
+        .map(|(path, text)| (*path, Lesson::read(path, text).expect("checked above")))
         .collect();
     let out = env::var("OUT_DIR").unwrap();
     let out = Path::new(&out);
@@ -86,7 +86,7 @@ fn main() {
     // Downloads are named after the id of their module, so that links to them
     // stay the same when it moves.
     let mut downloads = String::new();
-    for module in &catalog.modules {
+    for module in catalog.modules.values() {
         let Ok(folder) = fs::read_dir(root.join(module.dir()).join("files")) else {
             continue;
         };

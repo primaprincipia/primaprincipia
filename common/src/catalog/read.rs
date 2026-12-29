@@ -1,84 +1,17 @@
 //! From files to a catalog, and its translations.
 
+use std::collections::BTreeMap;
+
 use super::{
-    Catalog, Course, Entry, Module, ORIGINAL, Problems, Subject, Text, Topic, Written,
+    Catalog, Course, Entry, Lesson, Module, ORIGINAL, Problems, Subject, Topic, Written,
+    place::{self, Folder, Place},
     settings::{
         CourseSettings, EntrySettings, Listed, ModuleSettings, SubjectSettings, TopicSettings,
-        TranslatedModuleSettings, TranslatedSettings, describe, lesson,
+        TranslatedModuleSettings, TranslatedSettings, describe,
     },
 };
 
-/// Read the catalog from (path within `content`, text) pairs.
-pub fn read(files: &[(&str, &str)]) -> (Catalog, Problems) {
-    let mut catalog = Catalog::default();
-    let mut problems = Problems::default();
-    let originals: Vec<(&str, Vec<&str>, &str)> = files
-        .iter()
-        .filter(|(p, _)| translation(p).is_none())
-        .map(|(p, t)| (*p, p.trim_end_matches(".md").split('/').collect(), *t))
-        .collect();
-    for (path, parts, text) in &originals {
-        if !parts.iter().all(|p| is_name(p)) {
-            problems.errors.push(format!("{path}: {NAMES}"));
-        }
-        if let [s, "topics", t, folder, "module"] = parts[..] {
-            match module([s, t, folder], text) {
-                Ok(m) => catalog.modules.push(m),
-                Err(e) => problems.errors.push(format!("{path}: {e}")),
-            }
-        }
-    }
-    // Topics refer to modules, so they would only repeat these problems.
-    if !problems.errors.is_empty() {
-        return (catalog, problems);
-    }
-    let mut topics = Vec::new();
-    for (path, parts, text) in &originals {
-        let result = match parts[..] {
-            [_, "topics", _, _, "module"] => Ok(()),
-            [s, "topics", t, folder, id] => {
-                lesson(path, text).map(|l| catalog.set_title([s, t, folder, id], l.settings.title))
-            }
-            [id, "subject"] => subject(id, text).map(|s| catalog.subjects.push(s)),
-            [s, "topics", id, "topic"] => {
-                topic(s, id, text, &catalog.modules).map(|t| topics.push((s, t)))
-            }
-            [s, "courses", id] => course(s, id, text).map(|c| catalog.courses.push(c)),
-            _ => Err("doesn't belong here".to_owned()),
-        };
-        if let Err(e) = result {
-            problems.errors.push(format!("{path}: {e}"));
-        }
-    }
-    // Put topics in the order given by their subject.
-    for s in &mut catalog.subjects {
-        for t in &mut s.topics {
-            match topics
-                .iter()
-                .position(|(subject, topic)| *subject == s.id && topic.id == t.id)
-            {
-                Some(i) => *t = topics.swap_remove(i).1,
-                None => problems
-                    .errors
-                    .push(format!("{}/subject.md: there is no topic “{}”", s.id, t.id)),
-            }
-        }
-    }
-    for (s, t) in topics {
-        problems.errors.push(format!(
-            "{s}/topics/{}/topic.md: isn't listed in subject.md",
-            t.id
-        ));
-    }
-    catalog.set_urls(ORIGINAL);
-    // Only look at how things connect once all of them could be read.
-    if problems.errors.is_empty() {
-        catalog.check(files, &mut problems);
-    }
-    (catalog, problems)
-}
-
-pub(super) const NAMES: &str = "names can only have lowercase letters, digits and hyphens";
+const NAMES: &str = "names can only have lowercase letters, digits and hyphens";
 
 /// Whether something can be an id, and part of a path.
 fn is_name(name: &str) -> bool {
@@ -88,106 +21,265 @@ fn is_name(name: &str) -> bool {
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
-/// For `a/b.de.md`, the original `a/b.md` and the language `de`.
-pub(super) fn translation(path: &str) -> Option<(String, &str)> {
-    let name = path.rfind('/').map_or(0, |i| i + 1);
-    let (stem, language) = path[name..].trim_end_matches(".md").split_once('.')?;
-    Some((format!("{}{stem}.md", &path[..name]), language))
-}
-
-pub(super) fn module([subject, topic, folder]: [&str; 3], source: &str) -> Result<Module, String> {
-    let (settings, about): (ModuleSettings, _) = describe(source)?;
-    if !is_name(&settings.id) {
-        return Err(format!("the id is “{}”, but {NAMES}", settings.id));
+impl Catalog {
+    /// Read the catalog from (path within `content`, text) pairs.
+    pub fn read(files: &[(&str, &str)]) -> (Self, Problems) {
+        let mut catalog = Self::default();
+        let mut problems = Problems::default();
+        let mut originals = Vec::new();
+        for (path, text) in files {
+            let (stem, language) = place::split(path);
+            if language.is_some() {
+                continue;
+            }
+            if !stem.split('/').all(is_name) {
+                problems.errors.push(format!("{path}: {NAMES}"));
+            }
+            match Place::of(path) {
+                Some(place) => originals.push((*path, place, *text)),
+                None => problems.errors.push(format!("{path}: doesn't belong here")),
+            }
+        }
+        for (path, place, text) in &originals {
+            if let Place::Module(folder) = place
+                && let Err(e) = Module::read(*folder, text).and_then(|m| catalog.add_module(m))
+            {
+                problems.errors.push(format!("{path}: {e}"));
+            }
+        }
+        // Topics refer to modules, so they would only repeat these problems.
+        if !problems.errors.is_empty() {
+            return (catalog, problems);
+        }
+        let mut topics = BTreeMap::new();
+        for (path, place, text) in &originals {
+            let result = match *place {
+                Place::Module(_) => Ok(()),
+                Place::Lesson { module, lesson } => {
+                    Lesson::read(path, text).map(|l| catalog.set_title(module, lesson, l))
+                }
+                Place::Subject { subject } => {
+                    Subject::read(subject, text).map(|s| catalog.subjects.push(s))
+                }
+                Place::Topic { subject, topic } => {
+                    Topic::read(subject, topic, text, &catalog).map(|t| {
+                        topics.insert((subject.to_owned(), topic.to_owned()), t);
+                    })
+                }
+                Place::Course { subject, course } => {
+                    Course::read(subject, course, text).and_then(|c| catalog.add_course(c))
+                }
+            };
+            if let Err(e) = result {
+                problems.errors.push(format!("{path}: {e}"));
+            }
+        }
+        // Subjects only have the ids of their topics so far, in the right order.
+        for s in &mut catalog.subjects {
+            for t in &mut s.topics {
+                match topics.remove(&(s.id.clone(), t.id.clone())) {
+                    Some(topic) => *t = topic,
+                    None => problems
+                        .errors
+                        .push(format!("{}/subject.md: there is no topic “{}”", s.id, t.id)),
+                }
+            }
+        }
+        for (subject, topic) in topics.keys() {
+            problems.errors.push(format!(
+                "{subject}/topics/{topic}/topic.md: isn't listed in subject.md"
+            ));
+        }
+        catalog.set_urls(ORIGINAL);
+        // Only look at how things connect once all of them could be read.
+        if problems.errors.is_empty() {
+            catalog.check(files, &mut problems);
+        }
+        (catalog, problems)
     }
-    let id = settings.id;
-    let lessons = settings.lessons.into_iter().map(|entry| match entry {
-        EntrySettings::Planned(title) => Entry::Planned(title),
-        // The title is filled in once the lesson has been read.
-        EntrySettings::Written(lesson) => Entry::Written(Written {
-            key: format!("{id}/{lesson}"),
-            id: lesson,
-            ..Written::default()
-        }),
-    });
-    Ok(Module {
-        lessons: lessons.collect(),
-        id,
-        subject: subject.to_owned(),
-        topic: topic.to_owned(),
-        folder: folder.to_owned(),
-        url: String::new(),
-        title: settings.title,
-        about,
-        needs: settings.needs,
-        helps: settings.helps.into_iter().collect(),
-        formerly: settings.formerly,
-    })
+
+    fn add_module(&mut self, module: Module) -> Result<(), String> {
+        if let Some(other) = self.modules.get(&module.id) {
+            return Err(format!("{} has the id “{}” too", other.dir(), module.id));
+        }
+        self.modules.insert(module.id.clone(), module);
+        Ok(())
+    }
+
+    fn add_course(&mut self, course: Course) -> Result<(), String> {
+        if let Some(other) = self.courses.get(&course.id) {
+            return Err(format!(
+                "the subject “{}” has a course with this id too",
+                other.subject
+            ));
+        }
+        self.courses.insert(course.id.clone(), course);
+        Ok(())
+    }
+
+    fn set_urls(&mut self, language: &str) {
+        for s in &mut self.subjects {
+            s.url = format!("/{language}/{}", s.id);
+            for t in &mut s.topics {
+                t.url = format!("{}/{}", s.url, t.id);
+            }
+        }
+        for m in self.modules.values_mut() {
+            m.url = format!("/{language}/{}/{}/{}", m.subject, m.topic, m.folder);
+            for l in &mut m.lessons {
+                if let Entry::Written(l) = l {
+                    l.url = format!("{}/{}", m.url, l.id);
+                }
+            }
+        }
+        for c in self.courses.values_mut() {
+            c.url = format!("/{language}/{}/courses/{}", c.subject, c.id);
+        }
+    }
+
+    fn at_mut(&mut self, folder: Folder) -> Option<&mut Module> {
+        self.modules.values_mut().find(|m| m.place() == folder)
+    }
+
+    /// Takes the title from the file of a lesson. Lessons that no module lists
+    /// are reported later.
+    fn set_title(&mut self, module: Folder, id: &str, lesson: Lesson) {
+        let entries = self.at_mut(module).into_iter().flat_map(|m| &mut m.lessons);
+        for entry in entries {
+            if let Entry::Written(l) = entry
+                && l.id == id
+            {
+                l.title.clone_from(&lesson.settings.title);
+            }
+        }
+    }
+
+    /// Use the translations into a language, where there are any.
+    pub fn translate(&mut self, files: &[(&str, &str)], language: &str) -> Vec<String> {
+        self.set_urls(language);
+        let mut errors = Vec::new();
+        for (path, text) in files {
+            if place::split(path).1 == Some(language)
+                && let Some(place) = Place::of(path)
+                && let Err(e) = self.translate_file(place, path, text)
+            {
+                errors.push(format!("{path}: {e}"));
+            }
+        }
+        errors
+    }
+
+    fn translate_file(&mut self, place: Place, path: &str, text: &str) -> Result<(), String> {
+        let original = match place {
+            Place::Lesson { module, lesson } => {
+                self.set_title(module, lesson, Lesson::read(path, text)?);
+                return Ok(());
+            }
+            Place::Module(folder) => {
+                return self.at_mut(folder).map_or(Ok(()), |m| m.translate(text));
+            }
+            Place::Subject { subject } => self
+                .subject_mut(subject)
+                .map(|s| (&mut s.title, &mut s.about)),
+            Place::Topic { subject, topic } => self
+                .subject_mut(subject)
+                .and_then(|s| s.topics.iter_mut().find(|t| t.id == topic))
+                .map(|t| (&mut t.title, &mut t.about)),
+            Place::Course { subject, course } => self
+                .courses
+                .get_mut(course)
+                .filter(|c| c.subject == subject)
+                .map(|c| (&mut c.title, &mut c.about)),
+        };
+        // If there is no original, `check` has complained already.
+        if let Some((title, about)) = original {
+            let settings: TranslatedSettings;
+            (settings, *about) = describe(text)?;
+            *title = settings.title;
+        }
+        Ok(())
+    }
+
+    fn subject_mut(&mut self, id: &str) -> Option<&mut Subject> {
+        self.subjects.iter_mut().find(|s| s.id == id)
+    }
 }
 
-fn subject(id: &str, source: &str) -> Result<Subject, String> {
-    let (settings, about): (SubjectSettings, _) = describe(source)?;
-    // Filled in once all topics have been read.
-    let topics = settings.topics.into_iter().map(|id| Topic {
-        id,
-        ..Topic::default()
-    });
-    Ok(Subject {
-        id: id.to_owned(),
-        url: String::new(),
-        title: settings.title,
-        about,
-        courses: settings.courses,
-        topics: topics.collect(),
-    })
+impl Subject {
+    fn read(id: &str, text: &str) -> Result<Self, String> {
+        let (settings, about): (SubjectSettings, _) = describe(text)?;
+        // Filled in once all topics have been read.
+        let topics = settings.topics.into_iter().map(|id| Topic {
+            id,
+            ..Topic::default()
+        });
+        Ok(Self {
+            id: id.to_owned(),
+            url: String::new(),
+            title: settings.title,
+            about,
+            courses: settings.courses,
+            topics: topics.collect(),
+        })
+    }
 }
 
-fn topic(subject: &str, id: &str, source: &str, known: &[Module]) -> Result<Topic, String> {
-    let (settings, about): (TopicSettings, _) = describe(source)?;
-    let modules = settings.modules.into_iter().map(|listed| match listed {
-        Listed::Also(id) => Ok(id),
-        Listed::Here(name) => known
-            .iter()
-            .find(|m| m.is_at(subject, id, &name))
-            .map(|m| m.id.clone())
-            .ok_or(format!(
-                "there is no folder “{name}” with a module, use “also:” for those of other topics"
-            )),
-    });
-    Ok(Topic {
-        id: id.to_owned(),
-        url: String::new(),
-        title: settings.title,
-        about,
-        modules: modules.collect::<Result<_, _>>()?,
-    })
-}
-
-fn course(subject: &str, id: &str, source: &str) -> Result<Course, String> {
-    let (settings, about): (CourseSettings, _) = describe(source)?;
-    Ok(Course {
-        id: id.to_owned(),
-        url: String::new(),
-        subject: subject.to_owned(),
-        title: settings.title,
-        about,
-        goals: settings.modules,
-        optional: settings.optional,
-        featured: settings.featured,
-    })
-}
-
-/// Read a translated title and description.
-fn retitle(title: &mut String, about: &mut Text, source: &str) -> Result<(), String> {
-    let (settings, text): (TranslatedSettings, _) = describe(source)?;
-    *title = settings.title;
-    *about = text;
-    Ok(())
+impl Topic {
+    /// Finds the modules in its folder by their names.
+    fn read(subject: &str, id: &str, text: &str, catalog: &Catalog) -> Result<Self, String> {
+        let (settings, about): (TopicSettings, _) = describe(text)?;
+        let modules = settings.modules.into_iter().map(|listed| match listed {
+            Listed::Also(id) => Ok(id),
+            Listed::Here(name) => catalog
+                .at(Folder { subject, topic: id, folder: &name })
+                .map(|m| m.id.clone())
+                .ok_or(format!(
+                    "there is no folder “{name}” with a module, use “also:” for those of other topics"
+                )),
+        });
+        Ok(Self {
+            id: id.to_owned(),
+            url: String::new(),
+            title: settings.title,
+            about,
+            modules: modules.collect::<Result<_, _>>()?,
+        })
+    }
 }
 
 impl Module {
-    fn translate(&mut self, source: &str) -> Result<(), String> {
-        let (settings, about): (TranslatedModuleSettings, _) = describe(source)?;
+    pub(super) fn read(folder: Folder, text: &str) -> Result<Self, String> {
+        let (settings, about): (ModuleSettings, _) = describe(text)?;
+        if !is_name(&settings.id) {
+            return Err(format!("the id is “{}”, but {NAMES}", settings.id));
+        }
+        let id = settings.id;
+        let lessons = settings.lessons.into_iter().map(|entry| match entry {
+            EntrySettings::Planned(title) => Entry::Planned(title),
+            // The title is filled in once the lesson has been read.
+            EntrySettings::Written(lesson) => Entry::Written(Written {
+                key: format!("{id}/{lesson}"),
+                id: lesson,
+                ..Written::default()
+            }),
+        });
+        Ok(Self {
+            lessons: lessons.collect(),
+            id,
+            subject: folder.subject.to_owned(),
+            topic: folder.topic.to_owned(),
+            folder: folder.folder.to_owned(),
+            url: String::new(),
+            title: settings.title,
+            about,
+            needs: settings.needs,
+            helps: settings.helps.into_iter().collect(),
+            formerly: settings.formerly,
+        })
+    }
+
+    fn translate(&mut self, text: &str) -> Result<(), String> {
+        let (settings, about): (TranslatedModuleSettings, _) = describe(text)?;
         if !settings.helps.keys().eq(self.helps.iter().map(|h| &h.0)) {
             return Err("should have the same “helps” as the original".to_owned());
         }
@@ -214,85 +306,19 @@ impl Module {
     }
 }
 
-impl Catalog {
-    fn set_urls(&mut self, language: &str) {
-        for s in &mut self.subjects {
-            s.url = format!("/{language}/{}", s.id);
-            for t in &mut s.topics {
-                t.url = format!("{}/{}", s.url, t.id);
-            }
-        }
-        for m in &mut self.modules {
-            m.url = format!("/{language}/{}/{}/{}", m.subject, m.topic, m.folder);
-            for l in &mut m.lessons {
-                if let Entry::Written(l) = l {
-                    l.url = format!("{}/{}", m.url, l.id);
-                }
-            }
-        }
-        for c in &mut self.courses {
-            c.url = format!("/{language}/{}/courses/{}", c.subject, c.id);
-        }
-    }
-
-    /// Lessons that no module lists are reported later.
-    fn set_title(&mut self, [subject, topic, folder, id]: [&str; 4], title: String) {
-        let module = self
-            .modules
-            .iter_mut()
-            .find(|m| m.is_at(subject, topic, folder));
-        for entry in module.into_iter().flat_map(|m| &mut m.lessons) {
-            if let Entry::Written(l) = entry
-                && l.id == id
-            {
-                l.title.clone_from(&title);
-            }
-        }
-    }
-
-    /// Use the translations into a language, where there are any.
-    pub fn translate(&mut self, files: &[(&str, &str)], language: &str) -> Vec<String> {
-        self.set_urls(language);
-        let mut errors = Vec::new();
-        for (path, text) in files {
-            let Some(stem) = path.strip_suffix(&format!(".{language}.md")) else {
-                continue;
-            };
-            let parts: Vec<_> = stem.split('/').collect();
-            // If there is no original, `read` has complained already.
-            let result = match parts[..] {
-                [s, "topics", t, folder, "module"] => self
-                    .modules
-                    .iter_mut()
-                    .find(|m| m.is_at(s, t, folder))
-                    .map(|m| m.translate(text)),
-                [s, "topics", t, folder, id] => Some(
-                    lesson(path, text)
-                        .map(|l| self.set_title([s, t, folder, id], l.settings.title)),
-                ),
-                [id, "subject"] => self
-                    .subjects
-                    .iter_mut()
-                    .find(|s| s.id == id)
-                    .map(|s| retitle(&mut s.title, &mut s.about, text)),
-                [s, "topics", id, "topic"] => self
-                    .subjects
-                    .iter_mut()
-                    .find(|o| o.id == s)
-                    .and_then(|s| s.topics.iter_mut().find(|t| t.id == id))
-                    .map(|t| retitle(&mut t.title, &mut t.about, text)),
-                [s, "courses", id] => self
-                    .courses
-                    .iter_mut()
-                    .find(|c| c.id == id && c.subject == s)
-                    .map(|c| retitle(&mut c.title, &mut c.about, text)),
-                _ => None,
-            };
-            if let Some(Err(e)) = result {
-                errors.push(format!("{path}: {e}"));
-            }
-        }
-        errors
+impl Course {
+    fn read(subject: &str, id: &str, text: &str) -> Result<Self, String> {
+        let (settings, about): (CourseSettings, _) = describe(text)?;
+        Ok(Self {
+            id: id.to_owned(),
+            url: String::new(),
+            subject: subject.to_owned(),
+            title: settings.title,
+            about,
+            goals: settings.modules,
+            optional: settings.optional,
+            featured: settings.featured,
+        })
     }
 }
 
@@ -322,10 +348,10 @@ mod tests {
                 "---\nid: two\ntitle: 2\nneeds: [one]\n---\nText",
             ),
         ];
-        let (mut catalog, problems) = read(&files);
+        let (mut catalog, problems) = Catalog::read(&files);
         assert!(problems.errors.is_empty(), "{:?}", problems.errors);
         assert_eq!(catalog.subjects[0].topics[1].modules, ["two"]);
-        assert_eq!(catalog.at("s", "u", "m").unwrap().id, "two");
+        assert_eq!(catalog.module("two").dir(), "s/topics/u/m");
         assert_eq!(catalog.module("two").url, "/en/s/u/m");
         catalog.translate(&files, "de");
         assert_eq!(catalog.module("two").url, "/de/s/u/m");
@@ -345,7 +371,7 @@ mod tests {
             ),
             ("s/topics/t/m/one.de.md", "---\ntitle: Eins\n---\n"),
         ];
-        let (mut catalog, _) = read(&files);
+        let (mut catalog, _) = Catalog::read(&files);
         assert!(catalog.translate(&files, "de").is_empty());
         let m = catalog.module("m");
         assert_eq!(
@@ -371,6 +397,6 @@ mod tests {
                 "---\ntitle: D\nhelps:\n  x: warum\n---\nDeutsch",
             ),
         ];
-        assert!(read(&bad).0.translate(&bad, "de")[0].contains("has 0 planned lessons"));
+        assert!(Catalog::read(&bad).0.translate(&bad, "de")[0].contains("has 0 planned lessons"));
     }
 }

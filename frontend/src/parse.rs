@@ -314,7 +314,7 @@ mod tests {
 
     fn lessons() -> Vec<Lesson> {
         let read = |m: &'static Module| m.written().map(|l| lesson(m, l));
-        catalog().modules.iter().flat_map(read).collect()
+        catalog().modules.values().flat_map(read).collect()
     }
 
     #[test]

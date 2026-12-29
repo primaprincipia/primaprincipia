@@ -42,15 +42,16 @@
 //! content, and embeds the result into the server as JSON.
 
 mod check;
+mod place;
 mod read;
 mod settings;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
-pub use read::read;
-pub use settings::{Lesson, LessonSettings, lesson};
+use place::Folder;
+pub use settings::{Lesson, LessonSettings};
 
 /// Language of everything without a translation.
 pub const ORIGINAL: &str = "en";
@@ -61,8 +62,9 @@ pub const TRANSLATIONS: &[&str] = &["de"];
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Catalog {
     pub subjects: Vec<Subject>,
-    pub modules: Vec<Module>,
-    pub courses: Vec<Course>,
+    /// By id, as are courses.
+    pub modules: BTreeMap<String, Module>,
+    pub courses: BTreeMap<String, Course>,
 }
 
 /// A description: its first paragraph for lists, and all of it as Markdown.
@@ -157,29 +159,24 @@ pub struct Problems {
 }
 
 impl Catalog {
-    fn find(&self, id: &str) -> Option<&Module> {
-        self.modules.iter().find(|m| m.id == id)
-    }
-
     /// Look up an id that comes from the catalog itself.
     pub fn module(&self, id: &str) -> &Module {
-        self.find(id).unwrap_or_else(|| panic!("no module {id}"))
+        self.modules
+            .get(id)
+            .unwrap_or_else(|| panic!("no module {id}"))
     }
 
     /// Look up an id from outside, such as a URL. Understands former ids.
     pub fn resolve(&self, id: &str) -> Option<&Module> {
-        self.find(id).or_else(|| {
+        self.modules.get(id).or_else(|| {
             self.modules
-                .iter()
+                .values()
                 .find(|m| m.formerly.iter().any(|f| f == id))
         })
     }
 
-    /// Look up a module by its path.
-    pub fn at(&self, subject: &str, topic: &str, folder: &str) -> Option<&Module> {
-        self.modules
-            .iter()
-            .find(|m| m.is_at(subject, topic, folder))
+    fn at(&self, folder: Folder) -> Option<&Module> {
+        self.modules.values().find(|m| m.place() == folder)
     }
 
     fn find_home(&self, module: &Module) -> Option<(&Subject, &Topic)> {
@@ -197,11 +194,11 @@ impl Catalog {
     /// Everything a module needs, directly or not.
     pub fn foundations(&self, id: &str) -> BTreeSet<&str> {
         let mut out = BTreeSet::new();
-        let mut todo: Vec<&Module> = self.find(id).into_iter().collect();
+        let mut todo: Vec<&Module> = self.modules.get(id).into_iter().collect();
         while let Some(module) = todo.pop() {
             for need in &module.needs {
                 if out.insert(need.as_str()) {
-                    todo.extend(self.find(need));
+                    todo.extend(self.modules.get(need));
                 }
             }
         }
@@ -211,7 +208,7 @@ impl Catalog {
     /// Modules that need this one directly.
     pub fn leads_to(&self, id: &str) -> Vec<&Module> {
         self.modules
-            .iter()
+            .values()
             .filter(|m| m.needs.iter().any(|n| n == id))
             .collect()
     }
@@ -243,7 +240,15 @@ impl Catalog {
 impl Module {
     /// Its folder within `content`.
     pub fn dir(&self) -> String {
-        format!("{}/topics/{}/{}", self.subject, self.topic, self.folder)
+        self.place().to_string()
+    }
+
+    fn place(&self) -> Folder<'_> {
+        Folder {
+            subject: &self.subject,
+            topic: &self.topic,
+            folder: &self.folder,
+        }
     }
 
     /// The lessons that can be read, in order.
@@ -256,10 +261,6 @@ impl Module {
 
     pub fn lesson(&self, id: &str) -> Option<&Written> {
         self.written().find(|l| l.id == id)
-    }
-
-    fn is_at(&self, subject: &str, topic: &str, folder: &str) -> bool {
-        self.subject == subject && self.topic == topic && self.folder == folder
     }
 }
 
@@ -289,8 +290,8 @@ mod tests {
             ),
         ];
         let files: Vec<_> = files.iter().map(|(p, t)| (*p, t.as_str())).collect();
-        let (catalog, _) = read(&files);
-        let plan = catalog.plan(&catalog.courses[0]);
+        let (catalog, _) = Catalog::read(&files);
+        let plan = catalog.plan(&catalog.courses["k"]);
         let ids = |m: &[&Module]| m.iter().map(|m| m.id.clone()).collect::<Vec<_>>();
         assert_eq!(ids(&plan.required), ["a", "b", "c", "d"]);
         assert_eq!(ids(&plan.optional), ["x", "e"]);
@@ -299,7 +300,7 @@ mod tests {
     #[test]
     fn former_ids_still_resolve() {
         let source = "---\nid: processor\ntitle: T\nformerly: [cpu]\n---\nText";
-        let (catalog, _) = read(&[("s/topics/t/processor/module.md", source)]);
+        let (catalog, _) = Catalog::read(&[("s/topics/t/processor/module.md", source)]);
         assert_eq!(catalog.resolve("cpu").unwrap().id, "processor");
     }
 }

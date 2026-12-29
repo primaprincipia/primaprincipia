@@ -64,7 +64,7 @@ fn all() -> BTreeMap<String, Page> {
             add(crumbs, Body::Course(course(c)));
         }
     }
-    for m in &catalog.modules {
+    for m in catalog.modules.values() {
         let (subject, topic) = catalog.home(m);
         let mut crumbs = vec![
             link(&subject.title, &subject.url),
@@ -135,8 +135,7 @@ fn module_row(module: &catalog::Module, within: &str, goals: &[String]) -> Modul
 
 /// The courses of a subject, in its order.
 fn courses(subject: &catalog::Subject) -> impl Iterator<Item = &'static catalog::Course> {
-    let find = |id: &String| catalog().courses.iter().find(move |c| c.id == *id);
-    subject.courses.iter().filter_map(find)
+    subject.courses.iter().map(|id| &catalog().courses[id])
 }
 
 fn course_row(course: &catalog::Course, subject: Option<&catalog::Subject>) -> CourseRow {
@@ -228,7 +227,7 @@ fn module(module: &catalog::Module) -> Module {
             .collect(),
         courses: catalog
             .courses
-            .iter()
+            .values()
             .filter(needed_by)
             .map(|c| link(&c.title, &c.url))
             .collect(),

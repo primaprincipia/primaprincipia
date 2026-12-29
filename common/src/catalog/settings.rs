@@ -3,7 +3,7 @@
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 
-use super::{Text, read::translation};
+use super::{Text, place};
 
 /// The file of a lesson. The frontend reads its body.
 #[derive(Serialize, Deserialize)]
@@ -142,31 +142,34 @@ pub(super) fn describe<T: DeserializeOwned>(text: &str) -> Result<(T, Text), Str
     Ok((settings, about))
 }
 
-/// Read the file of a lesson, or a translation of one.
-pub fn lesson(path: &str, text: &str) -> Result<Lesson, String> {
-    let (settings, body): (LessonSettings, _) = split(text)?;
-    let s = &settings;
-    if translation(path).is_some() {
-        if s.license.is_some()
-            || s.license_url.is_some()
-            || s.source.is_some()
-            || s.source_url.is_some()
-        {
-            return Err("takes its licence and source from the original".to_owned());
+impl Lesson {
+    /// Read the file of a lesson, or a translation of one.
+    pub fn read(path: &str, text: &str) -> Result<Self, String> {
+        let (settings, body): (LessonSettings, _) = split(text)?;
+        let s = &settings;
+        if place::split(path).1.is_some() {
+            if s.license.is_some()
+                || s.license_url.is_some()
+                || s.source.is_some()
+                || s.source_url.is_some()
+            {
+                return Err("takes its licence and source from the original".to_owned());
+            }
+        } else {
+            if s.license.is_none() || s.license_url.is_none() {
+                return Err("needs “license” and “license_url”".to_owned());
+            }
+            if s.source.is_some() != s.source_url.is_some()
+                || s.source.is_some() != s.changes.is_some()
+            {
+                return Err("needs all of “source”, “source_url” and “changes”, or none".to_owned());
+            }
         }
-    } else {
-        if s.license.is_none() || s.license_url.is_none() {
-            return Err("needs “license” and “license_url”".to_owned());
-        }
-        if s.source.is_some() != s.source_url.is_some() || s.source.is_some() != s.changes.is_some()
-        {
-            return Err("needs all of “source”, “source_url” and “changes”, or none".to_owned());
-        }
+        Ok(Self {
+            settings,
+            body: body.to_owned(),
+        })
     }
-    Ok(Lesson {
-        settings,
-        body: body.to_owned(),
-    })
 }
 
 /// The version that a translation was made from.
@@ -181,12 +184,17 @@ pub(super) fn translated_version(text: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::catalog::{Entry, check::tests::error, read::module};
+    use crate::catalog::{Entry, Module, check::tests::error, place::Folder};
 
     #[test]
     fn reads_lists_and_descriptions() {
         let source = "---\nid: s-m\ntitle: T\nneeds: [a, b]\nlessons:\n  - planned: Fetch, decode\n---\n\nOne\ntwo.\n\nThree.\n";
-        let m = module(["s", "t", "m"], source).unwrap();
+        let folder = Folder {
+            subject: "s",
+            topic: "t",
+            folder: "m",
+        };
+        let m = Module::read(folder, source).unwrap();
         assert_eq!((m.id.as_str(), m.dir().as_str()), ("s-m", "s/topics/t/m"));
         assert_eq!(m.needs, ["a", "b"]);
         assert!(matches!(&m.lessons[..], [Entry::Planned(t)] if t == "Fetch, decode"));
@@ -219,6 +227,6 @@ mod tests {
             "needs all of “source”",
         );
         let german = "---\ntitle: L\nlicense: X\n---\n";
-        assert!(lesson("s/topics/t/a/one.de.md", german).is_err());
+        assert!(Lesson::read("s/topics/t/a/one.de.md", german).is_err());
     }
 }

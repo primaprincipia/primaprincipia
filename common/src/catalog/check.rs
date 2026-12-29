@@ -3,184 +3,214 @@
 use std::collections::BTreeSet;
 
 use super::{
-    Catalog, Module, Problems, TRANSLATIONS, read::translation, settings::translated_version,
+    Catalog, Course, Module, Problems, Subject, TRANSLATIONS,
+    place::{self, Place},
+    settings::translated_version,
 };
 
 /// Paths that a subject can't have, since the site uses them for other things.
 /// They come after the language.
 const RESERVED: &[&str] = &["login", "module", "profile", "settings"];
 
+type Files<'a> = [(&'a str, &'a str)];
+
+fn find<'a>(files: &Files<'a>, path: &str) -> Option<&'a str> {
+    files
+        .iter()
+        .find(|(p, _)| *p == path)
+        .map(|(_, text)| *text)
+}
+
 impl Catalog {
-    pub(super) fn check(&self, files: &[(&str, &str)], problems: &mut Problems) {
-        let Problems { errors, warnings } = problems;
-        let exists = |id: &str| self.find(id).is_some();
-
-        for (i, m) in self.modules.iter().enumerate() {
-            let at = format!("{}/module.md", m.dir());
-            if let Some(other) = self.modules[..i].iter().find(|o| o.id == m.id) {
-                errors.push(format!("{at}: {} has the id “{}” too", other.dir(), m.id));
-            }
-            let helps = || m.helps.iter().map(|h| &h.0);
-            let known: Vec<_> = m.needs.iter().chain(helps()).collect();
-            for (i, id) in known.iter().enumerate() {
-                if !exists(id) {
-                    errors.push(format!("{at}: there is no module “{id}”"));
-                } else if **id == m.id {
-                    errors.push(format!("{at}: depends on itself"));
-                } else if known[..i].contains(id) {
-                    errors.push(format!("{at}: lists “{id}” twice"));
-                }
-            }
-            if m.needs.iter().all(|n| *n != m.id) && self.foundations(&m.id).contains(m.id.as_str())
-            {
-                errors.push(format!(
-                    "{at}: needs itself, by way of {}",
-                    m.needs.join(" or ")
-                ));
-            }
-            for id in &known {
-                let via = m
-                    .needs
-                    .iter()
-                    .find(|n| n != id && self.foundations(n).contains(id.as_str()));
-                if let Some(via) = via {
-                    warnings.push(format!(
-                        "{at}: “{id}” is redundant, since “{via}” needs it already"
-                    ));
-                }
-            }
-            for old in &m.formerly {
-                let taken = self
-                    .modules
-                    .iter()
-                    .any(|o| o.id == *old || o.id != m.id && o.formerly.contains(old));
-                if taken {
-                    errors.push(format!("{at}: the former id “{old}” is in use"));
-                }
-            }
-            match self.find_home(m) {
-                None => errors.push(format!("{at}: there is no topic.md for it")),
-                Some((_, topic)) if !topic.modules.contains(&m.id) => {
-                    errors.push(format!("{at}: isn't listed in topic.md"));
-                }
-                Some(_) => {}
-            }
-            for l in m.written() {
-                let path = format!("{}/{}.md", m.dir(), l.id);
-                if !files.iter().any(|(p, _)| *p == path) {
-                    errors.push(format!("{at}: there is no lesson “{}”", l.id));
-                }
-            }
+    pub(super) fn check(&self, files: &Files, problems: &mut Problems) {
+        for m in self.modules.values() {
+            self.check_module(m, files, problems);
         }
-
         for s in &self.subjects {
-            let at = format!("{}/subject.md", s.id);
-            if RESERVED.contains(&s.id.as_str()) {
-                errors.push(format!("{at}: the site uses the path “{}” itself", s.id));
+            self.check_subject(s, problems);
+        }
+        for c in self.courses.values() {
+            self.check_course(c, problems);
+        }
+        for (path, text) in files {
+            match place::split(path) {
+                (stem, Some(language)) => {
+                    check_translation(path, text, (stem, language), files, problems);
+                }
+                (_, None) => self.check_listed(path, problems),
             }
-            if s.topics.iter().any(|t| t.id == "courses") {
-                errors.push(format!(
-                    "{at}: “courses” can't be a topic, its path is taken"
+            self.check_links(path, text, problems);
+        }
+    }
+
+    fn check_module(&self, m: &Module, files: &Files, problems: &mut Problems) {
+        let Problems { errors, warnings } = problems;
+        let at = format!("{}/module.md", m.dir());
+        let helps = || m.helps.iter().map(|h| &h.0);
+        let known: Vec<_> = m.needs.iter().chain(helps()).collect();
+        for (i, id) in known.iter().enumerate() {
+            if !self.modules.contains_key(*id) {
+                errors.push(format!("{at}: there is no module “{id}”"));
+            } else if **id == m.id {
+                errors.push(format!("{at}: depends on itself"));
+            } else if known[..i].contains(id) {
+                errors.push(format!("{at}: lists “{id}” twice"));
+            }
+        }
+        if m.needs.iter().all(|n| *n != m.id) && self.foundations(&m.id).contains(m.id.as_str()) {
+            errors.push(format!(
+                "{at}: needs itself, by way of {}",
+                m.needs.join(" or ")
+            ));
+        }
+        for id in &known {
+            let via = m
+                .needs
+                .iter()
+                .find(|n| n != id && self.foundations(n).contains(id.as_str()));
+            if let Some(via) = via {
+                warnings.push(format!(
+                    "{at}: “{id}” is redundant, since “{via}” needs it already"
                 ));
             }
-            for c in &s.courses {
-                if !self.courses.iter().any(|o| o.id == *c && o.subject == s.id) {
-                    errors.push(format!("{at}: there is no course “{c}”"));
-                }
-            }
-            let mut seen = BTreeSet::new();
-            for id in s.modules() {
-                if !exists(id) {
-                    errors.push(format!("{at}: a topic lists “{id}”, which doesn't exist"));
-                } else if !seen.insert(id) {
-                    errors.push(format!("{at}: “{id}” is in several topics"));
-                }
+        }
+        for old in &m.formerly {
+            let mut others = self.modules.values().filter(|o| o.id != m.id);
+            let taken = self.modules.contains_key(old) || others.any(|o| o.formerly.contains(old));
+            if taken {
+                errors.push(format!("{at}: the former id “{old}” is in use"));
             }
         }
-
-        for (i, c) in self.courses.iter().enumerate() {
-            let at = format!("{}/courses/{}.md", c.subject, c.id);
-            let listed: Vec<_> = c.goals.iter().chain(&c.optional).collect();
-            for (i, id) in listed.iter().enumerate() {
-                if !exists(id) {
-                    errors.push(format!("{at}: there is no module “{id}”"));
-                } else if listed[..i].contains(id) {
-                    errors.push(format!("{at}: lists “{id}” twice"));
-                }
+        match self.find_home(m) {
+            None => errors.push(format!("{at}: there is no topic.md for it")),
+            Some((_, topic)) if !topic.modules.contains(&m.id) => {
+                errors.push(format!("{at}: isn't listed in topic.md"));
             }
-            if c.goals.is_empty() {
-                errors.push(format!("{at}: has no required modules"));
-            }
-            for id in &c.optional {
-                if let Some(goal) = c
-                    .goals
-                    .iter()
-                    .find(|g| self.foundations(g).contains(id.as_str()))
-                {
-                    warnings.push(format!(
-                        "{at}: “{id}” can't be optional, since “{goal}” needs it"
-                    ));
-                }
-            }
-            if !self
-                .subjects
-                .iter()
-                .any(|s| s.id == c.subject && s.courses.contains(&c.id))
-            {
-                errors.push(format!("{at}: isn't listed in subject.md"));
-            }
-            if self.courses[..i].iter().any(|o| o.id == c.id) {
-                errors.push(format!("{at}: another subject has a course with this id"));
-            }
+            Some(_) => {}
         }
-
-        for (path, text) in files {
-            if let Some((original, language)) = translation(path) {
-                if !TRANSLATIONS.contains(&language) {
-                    errors.push(format!("{path}: “{language}” isn't one of our languages"));
-                }
-                match files.iter().find(|(p, _)| *p == original) {
-                    None => errors.push(format!("{path}: there is no {original} to translate")),
-                    Some((_, original)) => {
-                        let now = version(original);
-                        if translated_version(text).as_ref() != Some(&now) {
-                            warnings.push(format!(
-                                "{path}: the original has changed. Update the translation, then set `original: \"{now}\"`"
-                            ));
-                        }
-                    }
-                }
-            } else if let [s, "topics", t, folder, file] = path.split('/').collect::<Vec<_>>()[..] {
-                let id = file.trim_end_matches(".md");
-                let listed = |m: &Module| m.lesson(id).is_some();
-                if id != "module" && !self.at(s, t, folder).is_some_and(listed) {
-                    errors.push(format!("{path}: isn't listed in the module's module.md"));
-                }
-            }
-            for link in text
-                .split("](lesson:")
-                .skip(1)
-                .filter_map(|l| l.split(')').next())
-            {
-                let written = link.split_once('/').is_some_and(|(module, lesson)| {
-                    self.find(module)
-                        .is_some_and(|m| m.lesson(lesson).is_some())
-                });
-                if !written {
-                    errors.push(format!("{path}: links to “{link}”, which doesn't exist"));
-                }
-            }
-            for link in text
-                .split("](module:")
-                .skip(1)
-                .filter_map(|l| l.split(')').next())
-            {
-                if !exists(link) {
-                    errors.push(format!("{path}: links to “{link}”, which doesn't exist"));
-                }
+        for l in m.written() {
+            let path = format!("{}/{}.md", m.dir(), l.id);
+            if find(files, &path).is_none() {
+                errors.push(format!("{at}: there is no lesson “{}”", l.id));
             }
         }
     }
+
+    fn check_subject(&self, s: &Subject, problems: &mut Problems) {
+        let errors = &mut problems.errors;
+        let at = format!("{}/subject.md", s.id);
+        if RESERVED.contains(&s.id.as_str()) {
+            errors.push(format!("{at}: the site uses the path “{}” itself", s.id));
+        }
+        if s.topics.iter().any(|t| t.id == "courses") {
+            errors.push(format!(
+                "{at}: “courses” can't be a topic, its path is taken"
+            ));
+        }
+        for c in &s.courses {
+            if self.courses.get(c).is_none_or(|c| c.subject != s.id) {
+                errors.push(format!("{at}: there is no course “{c}”"));
+            }
+        }
+        let mut seen = BTreeSet::new();
+        for id in s.modules() {
+            if !self.modules.contains_key(id) {
+                errors.push(format!("{at}: a topic lists “{id}”, which doesn't exist"));
+            } else if !seen.insert(id) {
+                errors.push(format!("{at}: “{id}” is in several topics"));
+            }
+        }
+    }
+
+    fn check_course(&self, c: &Course, problems: &mut Problems) {
+        let Problems { errors, warnings } = problems;
+        let at = format!("{}/courses/{}.md", c.subject, c.id);
+        let listed: Vec<_> = c.goals.iter().chain(&c.optional).collect();
+        for (i, id) in listed.iter().enumerate() {
+            if !self.modules.contains_key(*id) {
+                errors.push(format!("{at}: there is no module “{id}”"));
+            } else if listed[..i].contains(id) {
+                errors.push(format!("{at}: lists “{id}” twice"));
+            }
+        }
+        if c.goals.is_empty() {
+            errors.push(format!("{at}: has no required modules"));
+        }
+        for id in &c.optional {
+            if let Some(goal) = c
+                .goals
+                .iter()
+                .find(|g| self.foundations(g).contains(id.as_str()))
+            {
+                warnings.push(format!(
+                    "{at}: “{id}” can't be optional, since “{goal}” needs it"
+                ));
+            }
+        }
+        if !self
+            .subjects
+            .iter()
+            .any(|s| s.id == c.subject && s.courses.contains(&c.id))
+        {
+            errors.push(format!("{at}: isn't listed in subject.md"));
+        }
+    }
+
+    fn check_listed(&self, path: &str, problems: &mut Problems) {
+        if let Some(Place::Lesson { module, lesson }) = Place::of(path)
+            && self.at(module).is_none_or(|m| m.lesson(lesson).is_none())
+        {
+            problems
+                .errors
+                .push(format!("{path}: isn't listed in the module's module.md"));
+        }
+    }
+
+    fn check_links(&self, path: &str, text: &str, problems: &mut Problems) {
+        let to_lesson = |link: &&str| {
+            let (module, lesson) = link.split_once('/')?;
+            self.modules.get(module)?.lesson(lesson)
+        };
+        let lessons = links(text, "lesson").filter(|l| to_lesson(l).is_none());
+        let modules = links(text, "module").filter(|l| !self.modules.contains_key(*l));
+        for link in lessons.chain(modules) {
+            problems
+                .errors
+                .push(format!("{path}: links to “{link}”, which doesn't exist"));
+        }
+    }
+}
+
+fn check_translation(
+    path: &str,
+    text: &str,
+    (stem, language): (&str, &str),
+    files: &Files,
+    problems: &mut Problems,
+) {
+    if !TRANSLATIONS.contains(&language) {
+        problems
+            .errors
+            .push(format!("{path}: “{language}” isn't one of our languages"));
+    }
+    let original = format!("{stem}.md");
+    let Some(current) = find(files, &original).map(version) else {
+        problems
+            .errors
+            .push(format!("{path}: there is no {original} to translate"));
+        return;
+    };
+    if translated_version(text).as_ref() != Some(&current) {
+        problems.warnings.push(format!(
+            "{path}: the original has changed. Update the translation, then set `original: \"{current}\"`"
+        ));
+    }
+}
+
+/// Targets of all links such as `[text](lesson:cs-shell/pipes)`.
+fn links<'a>(text: &'a str, kind: &str) -> impl Iterator<Item = &'a str> {
+    let parts: Vec<_> = text.split(&format!("]({kind}:")).skip(1).collect();
+    parts.into_iter().filter_map(|l| l.split(')').next())
 }
 
 /// Short fingerprint of a text (FNV-1a), to notice when it changes.
@@ -194,7 +224,6 @@ fn version(text: &str) -> String {
 #[cfg(test)]
 pub(super) mod tests {
     use super::*;
-    use crate::catalog::read;
 
     /// Modules as (id, settings), all in one topic, plus other files.
     fn problems(modules: &[(&str, &str)], extra: &[(&str, &str)]) -> Problems {
@@ -224,7 +253,7 @@ pub(super) mod tests {
             .iter()
             .map(|(p, t)| (p.as_str(), t.as_str()))
             .collect();
-        read(&files).1
+        Catalog::read(&files).1
     }
 
     #[track_caller]
@@ -417,6 +446,12 @@ pub(super) mod tests {
         error(&[("a", "")], &[WITH_COURSE, COURSE_B], "no module “b”");
         error(&[("b", "")], &[COURSE_B], "isn't listed in subject.md");
         error(&[("b", "")], &[WITH_COURSE], "no course “k”");
+        let other = ("z/courses/k.md", COURSE_B.1);
+        error(
+            &[("b", "")],
+            &[WITH_COURSE, COURSE_B, other],
+            "“s” has a course with this id too",
+        );
         let p = problems(
             &[("a", ""), ("b", "needs: [a]\n")],
             &[
