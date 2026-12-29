@@ -25,9 +25,10 @@ Three modules with lessons, and placeholders for others. Needs
 - `docs/production.md`: where the site runs, how deployments work, and which
   settings matter. Read it before changing any of that.
 - `common/`: what the site, its build script and the server share.
-  `catalog.rs` reads and checks the content. The rules are described at the top,
-  and the `…Settings` structs list what can be set at the top of each file, in
-  YAML.
+  `catalog.rs` is how the content is organised, with the rules at the top. In
+  `catalog/`, `settings.rs` lists what can be set at the top of each file, in
+  YAML, `read.rs` turns the files into a catalog, and `check.rs` makes sure that
+  everything fits together.
 - `backend/`: the server. `site.rs` says what is served where, and how long the
   CDN and browsers may keep it. `database.rs` connects to the database, and
   lists the changes to its tables, which are in `migrations/`. Locally it is
