@@ -5,16 +5,16 @@
 
 use std::collections::BTreeSet;
 
-use leptos::{either::Either, prelude::*};
+use leptos::{either::Either, html, prelude::*};
 use leptos_router::components::A;
 use serde::{Deserialize, Serialize};
 
 use crate::{
     account::{Account, login_page},
-    content::{Page, PlanPage},
-    language::{root, t},
+    content::{Choice, Outline, Page, PlanPage},
+    language::{root, t, tf},
     pages::{Action, Bar, Courses, Rows},
-    progress::{Progress, Unsaved},
+    progress::{Progress, State, Unsaved},
 };
 
 /// Ids of courses and modules.
@@ -25,18 +25,18 @@ pub struct Plan {
     pub modules: BTreeSet<String>,
 }
 
-/// What readers can sign up for, with its id.
+/// What readers can sign up for. Courses only have their id.
 #[derive(Clone, Copy)]
 pub enum Item {
     Course(&'static str),
-    Module(&'static str),
+    Module(&'static Outline),
 }
 
 impl Item {
     fn is_in(self, plan: &Plan) -> bool {
         match self {
             Self::Course(id) => plan.courses.contains(id),
-            Self::Module(id) => plan.modules.contains(id),
+            Self::Module(module) => plan.modules.contains(&module.id),
         }
     }
 }
@@ -46,22 +46,140 @@ pub fn plan_page() -> String {
     format!("{}/plan", root())
 }
 
-/// Adds something to the plan or removes it, for readers with an account.
+/// Adds something to the plan or removes it, for readers with an account. Asks
+/// what else to add, if there is anything to choose.
 #[component]
-pub fn SignUp(item: Item) -> impl IntoView {
+pub fn SignUp(item: Item, title: &'static str, choices: &'static [Choice]) -> impl IntoView {
     let account = expect_context::<Account>();
     let progress = expect_context::<Progress>();
-    // Nothing without an account
-    let planned = Memo::new(move |_| account.plan(|plan| item.is_in(plan)));
+    let dialog = NodeRef::<html::Dialog>::new();
+    let chosen = RwSignal::new(BTreeSet::new());
+    // Nothing without an account, or for a module that is done.
+    let shown = Memo::new(move |_| {
+        account.is_logged_in() && !matches!(item, Item::Module(m) if progress.module(m))
+    });
+    let planned = Memo::new(move |_| account.plan(|plan| item.is_in(plan)) == Some(true));
+    let is_free = move |c: &Choice| progress.state(&c.module.outline) == State::None;
+    let click = move |_| {
+        if planned.get_untracked() {
+            progress.set_planned(item, None);
+        } else if !untrack(|| choices.iter().any(is_free)) {
+            progress.set_planned(item, Some(Vec::new()));
+        } else if let Some(dialog) = dialog.get_untracked() {
+            let needed = choices
+                .iter()
+                .filter(|c| c.needed && untrack(|| is_free(c)));
+            chosen.set(needed.map(|c| c.module.outline.id.as_str()).collect());
+            let _ = dialog.show_modal();
+        }
+    };
     move || {
-        planned.get().map(|planned| {
-            let label = if planned {
-                t("Remove from your plan")
-            } else {
-                t("Add to your plan")
-            };
-            view! { <button on:click=move |_| progress.set_planned(item, !planned)>{label}</button> }
+        shown.get().then(|| {
+            view! {
+                <button on:click=click>
+                    {move || if planned.get() { t("Remove from your plan") } else { t("Add to your plan") }}
+                </button>
+                <dialog node_ref=dialog class="choose" aria-labelledby="choose-title">
+                    <Choose item title choices chosen dialog />
+                </dialog>
+            }
+            .into_any()
         })
+    }
+}
+
+/// What the dialog shows.
+#[component]
+fn Choose(
+    item: Item,
+    title: &'static str,
+    choices: &'static [Choice],
+    /// Ids of modules
+    chosen: RwSignal<BTreeSet<&'static str>>,
+    dialog: NodeRef<html::Dialog>,
+) -> impl IntoView {
+    let progress = expect_context::<Progress>();
+    let close = move || {
+        if let Some(dialog) = dialog.get_untracked() {
+            dialog.close();
+        }
+    };
+    let add = move |_| {
+        let with = chosen.get_untracked().into_iter().map(str::to_owned);
+        progress.set_planned(item, Some(with.collect()));
+        close();
+    };
+    let tick = move |id, on| {
+        chosen.update(|chosen| {
+            if !on {
+                chosen.remove(id);
+                return;
+            }
+            // Together with what it needs, as far as that can be chosen.
+            let mut todo = vec![id];
+            while let Some(id) = todo.pop() {
+                let Some(choice) = choices.iter().find(|c| c.module.outline.id == id) else {
+                    continue;
+                };
+                let free = untrack(|| progress.state(&choice.module.outline)) == State::None;
+                if free && chosen.insert(id) {
+                    todo.extend(choice.needs.iter().map(String::as_str));
+                }
+            }
+        });
+    };
+    let row = move |choice: &'static Choice| {
+        let outline = &choice.module.outline;
+        let id = outline.id.as_str();
+        // Only what is nothing yet can be chosen.
+        let state = move || progress.state(outline);
+        view! {
+            <li>
+                <label>
+                    <input
+                        type="checkbox"
+                        disabled=move || state() != State::None
+                        prop:checked=move || state() != State::None || chosen.with(|c| c.contains(id))
+                        on:change=move |e| tick(id, event_target_checked(&e))
+                    />
+                    <span>
+                        {choice.module.link.title.as_str()}
+                        {choice.why.as_deref().map(|why| view! { <span class="why">{why}</span> })}
+                    </span>
+                    <span class="state">{move || state().label()}</span>
+                </label>
+            </li>
+        }
+    };
+    let group = move |title: &'static str, needed: bool| {
+        let rows: Vec<_> = choices.iter().filter(|c| c.needed == needed).collect();
+        (!rows.is_empty()).then(|| {
+            view! {
+                <h3>{title}</h3>
+                <ul>{rows.into_iter().map(row).collect_view()}</ul>
+            }
+        })
+    };
+    let (needed, only) = match item {
+        Item::Course(_) => (t("Modules"), false),
+        Item::Module(_) => (t("Builds on"), true),
+    };
+    let optional = match item {
+        Item::Course(_) => t("Optional"),
+        Item::Module(_) => t("Not required, but helpful"),
+    };
+    view! {
+        <h2 id="choose-title">{tf("Add “{}”", &[&title])}</h2>
+        <p>{t("Choose which modules to add.")}</p>
+        {group(needed, true)}
+        {group(optional, false)}
+        <div class="buttons">
+            <button class="primary" on:click=add>{t("Add to your plan")}</button>
+            {only.then(|| view! {
+                <button on:click=move |_| chosen.update(BTreeSet::clear)>{t("Only this module")}</button>
+            })}
+            <button class="quiet" on:click=move |_| close()>{t("Cancel")}</button>
+        </div>
     }
 }
 

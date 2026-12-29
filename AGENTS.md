@@ -155,8 +155,11 @@ out the structure.
 - Lessons can be read without JavaScript, with the figures within the text.
 - Progress is stored in the account, and nowhere else. Without one, lessons and
   quizzes work the same, but nothing is marked as done.
-- Signing up for a course or a module puts it into the reader's plan, with what
-  it needs. `/en/plan` lists every module, the same for everyone, and the browser
+- A module has one state: done, known, active, chosen or none. If several apply,
+  the first one counts. Readers can only choose modules that are none of them.
+  Active is still to come.
+- Signing up for a course or a module puts it into the reader's plan. A dialog
+  offers what it needs, which is ticked, and what helps, which isn't. `/en/plan` lists every module, the same for everyone, and the browser
   only shows those in the plan.
 - URLs follow the folders: `/en/<subject>`, `/en/<subject>/<topic>`,
   `/en/<subject>/<topic>/<module>`,

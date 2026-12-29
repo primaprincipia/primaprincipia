@@ -146,7 +146,7 @@ pub struct Course {
     pub featured: bool,
 }
 
-/// A course with everything it needs, in an order that works.
+/// What something consists of or needs, in an order that works.
 pub struct Plan<'a> {
     pub required: Vec<&'a Module>,
     pub optional: Vec<&'a Module>,
@@ -218,6 +218,16 @@ impl Catalog {
     pub fn plan(&self, course: &Course) -> Plan<'_> {
         let required = self.with_needs(&course.goals, &[]);
         let optional = self.with_needs(&course.optional, &required);
+        Plan { required, optional }
+    }
+
+    /// Everything a module needs, and then what helps with it and what that
+    /// needs, both in an order that works.
+    pub fn preparation(&self, module: &Module) -> Plan<'_> {
+        let required = self.with_needs(&module.needs, &[]);
+        let mut done = required.clone();
+        done.push(self.module(&module.id));
+        let optional = self.with_needs(module.helps.iter().map(|h| &h.0), &done);
         Plan { required, optional }
     }
 

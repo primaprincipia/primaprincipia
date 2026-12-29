@@ -64,7 +64,7 @@ def test_known_module(visit):
     log_in(page, "Knows Shells")
     page.get_by_text("I already know this", exact=True).click()
     go(page, "/en/computer-science/programming")
-    expect(row(page, "The shell")).to_contain_text("Done")
+    expect(row(page, "The shell")).to_contain_text("Known")
     # Known modules are no longer listed as needed.
     expect(row(page, "C basics")).to_contain_text("After Python basics")
     expect(row(page, "C basics")).not_to_contain_text("The shell")

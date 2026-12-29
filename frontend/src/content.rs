@@ -150,6 +150,17 @@ pub struct ModuleRow {
     pub goal: bool,
 }
 
+/// A module that can be added to the plan together with something else.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Choice {
+    pub module: ModuleLink,
+    /// Ids of what it needs itself.
+    pub needs: Vec<String>,
+    /// What it helps with, if it isn't needed.
+    pub why: Option<String>,
+    pub needed: bool,
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct CourseRow {
     pub id: String,
@@ -210,6 +221,7 @@ pub struct Course {
     pub about: String,
     pub required: Vec<ModuleRow>,
     pub optional: Vec<ModuleRow>,
+    pub choices: Vec<Choice>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -223,6 +235,8 @@ pub struct Module {
     pub leads_to: Vec<ModuleLink>,
     /// Those that need it.
     pub courses: Vec<Link>,
+    /// What to offer when someone adds it to their plan.
+    pub choices: Vec<Choice>,
 }
 
 #[derive(Serialize, Deserialize)]

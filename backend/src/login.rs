@@ -730,12 +730,17 @@ mod tests {
         }
 
         async fn send(&mut self, method: &str, path: &str) -> Response {
+            self.send_json(method, path, "[]").await
+        }
+
+        async fn send_json(&mut self, method: &str, path: &str, body: &str) -> Response {
             let cookies = self.cookies.iter().map(|(n, v)| format!("{n}={v}"));
             let request = Request::builder()
                 .method(method)
                 .uri(path)
                 .header("cookie", cookies.collect::<Vec<_>>().join("; "))
-                .body(Body::empty())
+                .header("content-type", "application/json")
+                .body(Body::from(body.to_owned()))
                 .unwrap();
             let response = self.app.clone().oneshot(request).await.unwrap();
             for cookie in response.headers().get_all(header::SET_COOKIE) {
@@ -942,6 +947,14 @@ mod tests {
         assert_eq!(browser.send("PUT", shell).await.status(), StatusCode::OK);
         let plan = browser.status().await.me.unwrap().plan;
         assert!(plan.modules.contains("cs-shell") && plan.courses.is_empty());
+        let (path, body) = ("/api/plan/module/cs-c", r#"["cs-python"]"#);
+        browser.send_json("PUT", path, body).await;
+        let plan = browser.status().await.me.unwrap().plan;
+        assert_eq!(
+            Vec::from_iter(plan.modules),
+            ["cs-c", "cs-python", "cs-shell"]
+        );
+        browser.send("DELETE", path).await;
         browser.send("DELETE", shell).await;
         assert!(browser.status().await.me.unwrap().plan.modules.is_empty());
         for path in ["/api/plan/module/nope", "/api/plan/course/nope"] {

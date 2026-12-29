@@ -5,6 +5,7 @@
 @import "./base.css";
 @import "./typography.css";
 @import "./components/action.css";
+@import "./components/choose.css";
 @import "./components/controls.css";
 @import "./components/header.css";
 @import "./components/meter.css";

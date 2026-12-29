@@ -6,8 +6,8 @@ use common::catalog::{self, Catalog};
 
 use crate::{
     content::{
-        Body, Course, CourseRow, Entry, Landing, LessonPage, Link, Module, ModuleLink, ModuleRow,
-        Outline, Page, PlanPage, Subject, SubjectCard, Topic, TopicSection,
+        Body, Choice, Course, CourseRow, Entry, Landing, LessonPage, Link, Module, ModuleLink,
+        ModuleRow, Outline, Page, PlanPage, Subject, SubjectCard, Topic, TopicSection,
     },
     language::{language, root, t},
     parse::{self, markdown},
@@ -135,6 +135,22 @@ fn module_row(module: &catalog::Module, within: &str, goals: &[String]) -> Modul
     }
 }
 
+/// `helps` are ids, and what they help with.
+fn choices(plan: &catalog::Plan, helps: &[(String, String)]) -> Vec<Choice> {
+    let required = plan.required.iter().map(|m| (m, true));
+    let optional = plan.optional.iter().map(|m| (m, false));
+    let choice = |(m, needed): (&&catalog::Module, bool)| Choice {
+        module: module_link(m),
+        needs: m.needs.clone(),
+        why: helps
+            .iter()
+            .find(|(id, _)| !needed && *id == m.id)
+            .map(|(_, why)| why.clone()),
+        needed,
+    };
+    required.chain(optional).map(choice).collect()
+}
+
 /// The courses of a subject, in its order.
 fn courses(subject: &catalog::Subject) -> impl Iterator<Item = &'static catalog::Course> {
     subject.courses.iter().map(|id| &catalog().courses[id])
@@ -219,6 +235,7 @@ fn course(course: &catalog::Course) -> Course {
     Course {
         id: course.id.clone(),
         about: markdown(&course.about.full),
+        choices: choices(&plan, &[]),
         required: rows(plan.required),
         optional: rows(plan.optional),
     }
@@ -250,5 +267,6 @@ fn module(module: &catalog::Module) -> Module {
             .filter(needed_by)
             .map(|c| link(&c.title, &c.url))
             .collect(),
+        choices: choices(&catalog.preparation(module), &module.helps),
     }
 }

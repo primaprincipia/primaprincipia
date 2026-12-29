@@ -16,6 +16,29 @@ pub struct Progress {
     failed: RwSignal<bool>,
 }
 
+/// What a module is to the reader. If several apply, the first one counts.
+#[derive(Clone, Copy, PartialEq)]
+pub enum State {
+    /// Finished every lesson.
+    Done,
+    /// The reader skips it, because they already know it.
+    Known,
+    /// Part of their plan.
+    Chosen,
+    None,
+}
+
+impl State {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Done => t("Done"),
+            Self::Known => t("Known"),
+            Self::Chosen => t("In your plan"),
+            Self::None => "",
+        }
+    }
+}
+
 impl Progress {
     pub fn new(account: Account) -> Self {
         Self {
@@ -56,19 +79,22 @@ impl Progress {
         self.set(module.to_owned(), known);
     }
 
-    /// Adds something to the plan of the reader, or removes it.
-    pub fn set_planned(self, item: Item, planned: bool) {
+    /// Adds something to the plan of the reader together with these modules, or
+    /// removes it without a list.
+    pub fn set_planned(self, item: Item, with: Option<Vec<String>>) {
         self.failed.set(false);
         #[cfg(feature = "hydrate")]
         leptos::task::spawn_local(async move {
             let url = match item {
                 Item::Course(id) => format!("/api/plan/course/{id}"),
-                Item::Module(id) => format!("/api/plan/module/{id}"),
+                Item::Module(module) => format!("/api/plan/module/{}", module.id),
             };
-            let request = if planned {
-                gloo_net::http::Request::put(&url)
-            } else {
-                gloo_net::http::Request::delete(&url)
+            let request = match with {
+                Some(modules) => gloo_net::http::Request::put(&url).json(&modules),
+                None => gloo_net::http::Request::delete(&url).build(),
+            };
+            let Ok(request) = request else {
+                return self.failed.set(true);
             };
             match request.send().await {
                 Ok(response) if response.ok() => match response.json().await {
@@ -81,7 +107,7 @@ impl Progress {
             }
         });
         #[cfg(not(feature = "hydrate"))]
-        let _ = (item, planned);
+        let _ = (item, with);
     }
 
     pub fn lesson(self, key: &str) -> bool {
@@ -92,10 +118,22 @@ impl Progress {
         self.account.has(module)
     }
 
+    pub fn state(self, module: &Outline) -> State {
+        let id = &module.id;
+        if module.planned == 0 && module.lessons.iter().all(|l| self.lesson(l)) {
+            State::Done
+        } else if self.known(id) {
+            State::Known
+        } else if self.account.plan(|p| p.modules.contains(id)) == Some(true) {
+            State::Chosen
+        } else {
+            State::None
+        }
+    }
+
     /// Finished every lesson, or known already.
     pub fn module(self, module: &Outline) -> bool {
-        self.known(&module.id)
-            || module.planned == 0 && module.lessons.iter().all(|l| self.lesson(l))
+        matches!(self.state(module), State::Done | State::Known)
     }
 }
 

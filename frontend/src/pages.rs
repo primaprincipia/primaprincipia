@@ -17,7 +17,7 @@ use crate::{
     language::{LanguageChoice, root, t, tf},
     lesson::LessonView,
     plan::{Item, PlanView, SignUp},
-    progress::{Progress, Unsaved},
+    progress::{Progress, State, Unsaved},
 };
 
 const NAME: &str = "Prima Principia";
@@ -310,7 +310,7 @@ fn CourseView(page: &'static Page, course: &'static Course) -> impl IntoView {
                     Some(m) => Either::Left(view! { <Action link=&m.link started=started() /> }),
                     None => Either::Right(view! { <p><b>{t("You have completed this course.")}</b></p> }),
                 }}
-                <p class="signup"><SignUp item=Item::Course(&course.id) /> " " <Unsaved /></p>
+                <div class="signup"><SignUp item=Item::Course(&course.id) title=page.title() choices=&course.choices /> " " <Unsaved /></div>
             </div>
             <h2>{t("Modules")}</h2>
             {added.then(|| view! {
@@ -379,8 +379,9 @@ fn status(module: &'static Outline, needs: &'static [ModuleLink]) -> impl Fn() -
             .filter(|n| !progress.module(&n.outline))
             .map(|n| n.link.title.as_str())
             .collect();
-        if progress.module(module) {
-            t("Done").to_owned()
+        let state = progress.state(module);
+        if matches!(state, State::Done | State::Known) {
+            state.label().to_owned()
         } else if finished > 0 {
             let all = module.lessons.len() + module.planned;
             tf("{} of {} lessons", &[&finished, &all])
@@ -445,7 +446,7 @@ fn ModuleView(page: &'static Page, module: &'static Module) -> impl IntoView {
                 <div class="lead" inner_html=module.about.as_str()></div>
                 <p class="state">{status(outline, &module.needs)}</p>
                 {move || next().map(|link| view! { <Action link started=started() /> })}
-                <p class="signup"><SignUp item=Item::Module(id) /></p>
+                <div class="signup"><SignUp item=Item::Module(outline) title=page.title() choices=&module.choices /></div>
 
                 <h2>{t("Lessons")}</h2>
                 <ol class="lessons">

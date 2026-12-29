@@ -4,20 +4,21 @@
 //! something to the plan or remove it, and return the plan afterwards.
 //! `/api/account` returns it too.
 //!
-//! Signing up also adds what is needed. When something is removed, so is what
-//! was only there because of it, but never what the reader picked.
+//! `PUT` comes with a list of modules to add as well: those that are needed, and
+//! others that help, as far as the reader wants them. When something is removed,
+//! so is what was only there because of it, but never what the reader picked.
 
 use std::collections::BTreeSet;
 
 use axum::{
     Json, Router,
     extract::{Path, State},
-    http::{Method, StatusCode},
+    http::StatusCode,
     response::{IntoResponse, Response},
     routing::put,
 };
 use axum_extra::extract::cookie::CookieJar;
-use common::catalog::{Catalog, Module};
+use common::catalog::{Catalog, Course, Module};
 use frontend::{assemble::catalog, plan::Plan};
 use libsql::{Connection, TransactionBehavior, params};
 
@@ -29,56 +30,80 @@ use crate::{
 };
 
 pub fn routes() -> Router<Logins> {
+    let course = put(add_course).delete(remove_course);
+    let module = put(add_module).delete(remove_module);
     Router::new()
-        .route("/api/plan/course/{id}", put(course).delete(course))
-        .route("/api/plan/module/{id}", put(module).delete(module))
+        .route("/api/plan/course/{id}", course)
+        .route("/api/plan/module/{id}", module)
 }
 
-async fn course(
+async fn add_course(
     State(logins): State<Logins>,
-    method: Method,
     Path(id): Path<String>,
     jar: CookieJar,
+    Json(chosen): Json<Vec<String>>,
 ) -> Response {
-    let catalog = original();
-    // Without this, readers couldn't remove a course that no longer exists.
-    let known = catalog.courses.contains_key(&id);
-    if !known && method == Method::PUT {
+    let Some(course) = original().courses.get(&id) else {
         return StatusCode::NOT_FOUND.into_response();
-    }
+    };
     let change = async {
         let Some((connection, user)) = logins.reader(&jar).await? else {
             return Ok(None);
         };
-        if method == Method::PUT {
-            add_course(&connection, user, catalog, &id).await?;
-        } else {
-            remove_course(&connection, user, catalog, &id).await?;
-        }
+        add(&connection, user, original(), Item::Course(course), &chosen).await?;
         Ok(Some(all(&connection, user).await?))
     };
     answer(change.await)
 }
 
-async fn module(
+async fn add_module(
     State(logins): State<Logins>,
-    method: Method,
     Path(id): Path<String>,
     jar: CookieJar,
+    Json(chosen): Json<Vec<String>>,
 ) -> Response {
-    let catalog = original();
-    let Some(module) = catalog.resolve(&id) else {
+    let Some(module) = original().resolve(&id) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let change = async {
         let Some((connection, user)) = logins.reader(&jar).await? else {
             return Ok(None);
         };
-        if method == Method::PUT {
-            add_module(&connection, user, catalog, module).await?;
-        } else {
-            remove_module(&connection, user, catalog, module).await?;
-        }
+        add(&connection, user, original(), Item::Module(module), &chosen).await?;
+        Ok(Some(all(&connection, user).await?))
+    };
+    answer(change.await)
+}
+
+/// Also works for courses that don't exist any more.
+async fn remove_course(
+    State(logins): State<Logins>,
+    Path(id): Path<String>,
+    jar: CookieJar,
+) -> Response {
+    let change = async {
+        let Some((connection, user)) = logins.reader(&jar).await? else {
+            return Ok(None);
+        };
+        remove(&connection, user, original(), Removed::Course(&id)).await?;
+        Ok(Some(all(&connection, user).await?))
+    };
+    answer(change.await)
+}
+
+async fn remove_module(
+    State(logins): State<Logins>,
+    Path(id): Path<String>,
+    jar: CookieJar,
+) -> Response {
+    let Some(module) = original().resolve(&id) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let change = async {
+        let Some((connection, user)) = logins.reader(&jar).await? else {
+            return Ok(None);
+        };
+        remove(&connection, user, original(), Removed::Module(module)).await?;
         Ok(Some(all(&connection, user).await?))
     };
     answer(change.await)
@@ -104,95 +129,103 @@ fn list<'a>(ids: impl IntoIterator<Item = &'a str>) -> String {
     serde_json::json!(ids.into_iter().collect::<Vec<_>>()).to_string()
 }
 
-const NEEDED: &str = "INSERT INTO module_signup (user, module, explicit)
-    SELECT ?1, value, 0 FROM json_each(?2) WHERE true ON CONFLICT DO NOTHING";
-
-async fn add_course(
-    connection: &Connection,
-    user: i64,
-    catalog: &Catalog,
-    id: &str,
-) -> Result<(), database::Error> {
-    let required = catalog.plan(&catalog.courses[id]).required;
-    let transaction = connection
-        .transaction_with_behavior(TransactionBehavior::Immediate)
-        .await?;
-    transaction
-        .execute(
-            "INSERT INTO course_signup (user, course) VALUES (?1, ?2) ON CONFLICT DO NOTHING",
-            params![user, id],
-        )
-        .await?;
-    let modules = list(required.iter().map(|m| m.id.as_str()));
-    transaction.execute(NEEDED, params![user, modules]).await?;
-    transaction.commit().await?;
-    Ok(())
+/// What readers sign up for.
+#[derive(Clone, Copy)]
+enum Item<'a> {
+    Course(&'a Course),
+    Module(&'a Module),
 }
 
-/// Also adds what the module needs, unless the reader is done with that.
-async fn add_module(
+/// Adds it together with the modules that the reader chose to go with it. Those
+/// that they are done with are left out.
+async fn add(
     connection: &Connection,
     user: i64,
     catalog: &Catalog,
-    module: &Module,
+    item: Item<'_>,
+    chosen: &[String],
 ) -> Result<(), database::Error> {
     let done = progress::all(connection, user).await?;
-    let mut needs = catalog.foundations(&module.id);
-    needs.retain(|id| !catalog.module(id).is_done(&done));
+    let mut chosen: BTreeSet<_> = chosen
+        .iter()
+        .filter_map(|id| catalog.resolve(id))
+        .filter(|m| !m.is_done(&done))
+        .map(|m| m.id.as_str())
+        .collect();
+    // Everything besides that was picked for its own sake, such as something
+    // that only helps.
+    let mut needed: BTreeSet<_> = chosen
+        .iter()
+        .flat_map(|id| catalog.foundations(id))
+        .collect();
+    match item {
+        Item::Course(course) => {
+            needed.extend(catalog.plan(course).required.iter().map(|m| m.id.as_str()));
+        }
+        Item::Module(module) => {
+            needed.extend(catalog.foundations(&module.id));
+            needed.remove(module.id.as_str());
+            chosen.insert(&module.id);
+        }
+    }
+    let (needed, picked): (Vec<&str>, Vec<&str>) =
+        chosen.into_iter().partition(|id| needed.contains(id));
+
     let transaction = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .await?;
-    transaction
-        .execute(
-            "INSERT INTO module_signup (user, module, explicit) VALUES (?1, ?2, 1)
-            ON CONFLICT DO UPDATE SET explicit = 1",
-            params![user, module.id.as_str()],
-        )
-        .await?;
-    transaction
-        .execute(NEEDED, params![user, list(needs)])
-        .await?;
+    if let Item::Course(course) = item {
+        transaction
+            .execute(
+                "INSERT INTO course_signup (user, course) VALUES (?1, ?2)
+                ON CONFLICT DO NOTHING",
+                params![user, course.id.as_str()],
+            )
+            .await?;
+    }
+    for (ids, explicit) in [(needed, 0), (picked, 1)] {
+        transaction
+            .execute(
+                "INSERT INTO module_signup (user, module, explicit)
+                SELECT ?1, value, ?3 FROM json_each(?2) WHERE true
+                ON CONFLICT DO UPDATE SET explicit = max(explicit, excluded.explicit)",
+                params![user, list(ids), explicit],
+            )
+            .await?;
+    }
     transaction.commit().await?;
     Ok(())
 }
 
-async fn remove_course(
-    connection: &Connection,
-    user: i64,
-    catalog: &Catalog,
-    id: &str,
-) -> Result<(), database::Error> {
-    let transaction = connection
-        .transaction_with_behavior(TransactionBehavior::Immediate)
-        .await?;
-    transaction
-        .execute(
-            "DELETE FROM course_signup WHERE user = ?1 AND course = ?2",
-            params![user, id],
-        )
-        .await?;
-    clean_up(&transaction, user, catalog).await?;
-    transaction.commit().await?;
-    Ok(())
+#[derive(Clone, Copy)]
+enum Removed<'a> {
+    /// By id, since it may not exist any more.
+    Course(&'a str),
+    Module(&'a Module),
 }
 
-async fn remove_module(
+async fn remove(
     connection: &Connection,
     user: i64,
     catalog: &Catalog,
-    module: &Module,
+    item: Removed<'_>,
 ) -> Result<(), database::Error> {
     let transaction = connection
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .await?;
-    let ids = module.formerly.iter().chain([&module.id]);
-    transaction
-        .execute(
-            "DELETE FROM module_signup WHERE user = ?1
-            AND module IN (SELECT value FROM json_each(?2))",
-            params![user, list(ids.map(String::as_str))],
-        )
-        .await?;
+    match item {
+        Removed::Course(id) => {
+            let sql = "DELETE FROM course_signup WHERE user = ?1 AND course = ?2";
+            transaction.execute(sql, params![user, id]).await?;
+        }
+        Removed::Module(module) => {
+            let ids = module.formerly.iter().chain([&module.id]);
+            let sql = "DELETE FROM module_signup WHERE user = ?1
+                AND module IN (SELECT value FROM json_each(?2))";
+            let ids = list(ids.map(String::as_str));
+            transaction.execute(sql, params![user, ids]).await?;
+        }
+    }
     clean_up(&transaction, user, catalog).await?;
     transaction.commit().await?;
     Ok(())
@@ -305,62 +338,71 @@ mod tests {
         ids.into_iter().map(|(id, _)| id).collect()
     }
 
+    fn ids(ids: &[&str]) -> Vec<String> {
+        ids.iter().map(|id| (*id).to_owned()).collect()
+    }
+
     #[tokio::test]
-    async fn plans_have_what_is_needed() {
+    async fn only_what_is_needed_stays() {
         let folder = TempDir::new().unwrap();
         let (db, catalog) = (open(&folder).await, example());
-        let module = |id| catalog.module(id);
-        add_course(&db, 1, &catalog, "k").await.unwrap();
-        assert_eq!(modules(&db, 1).await, "abc");
-        add_module(&db, 1, &catalog, module("d")).await.unwrap();
+        let k = Item::Course(&catalog.courses["k"]);
+        let module = |id| Item::Module(catalog.module(id));
+        let gone = |id| Removed::Module(catalog.module(id));
+        let abc = ids(&["a", "b", "c"]);
+        for user in [1, 2] {
+            add(&db, user, &catalog, k, &abc).await.unwrap();
+            assert_eq!(modules(&db, user).await, "abc");
+        }
+        let ab = ids(&["a", "b"]);
+        add(&db, 1, &catalog, module("d"), &ab).await.unwrap();
         assert_eq!(modules(&db, 1).await, "abcd");
-        add_course(&db, 2, &catalog, "k").await.unwrap();
 
         // The other module still needs the first two.
-        remove_course(&db, 1, &catalog, "k").await.unwrap();
+        remove(&db, 1, &catalog, Removed::Course("k"))
+            .await
+            .unwrap();
         assert_eq!(modules(&db, 1).await, "abd");
         // Picked by the reader, so it stays.
-        add_module(&db, 1, &catalog, module("a")).await.unwrap();
-        remove_module(&db, 1, &catalog, module("d")).await.unwrap();
+        add(&db, 1, &catalog, module("a"), &[]).await.unwrap();
+        remove(&db, 1, &catalog, gone("d")).await.unwrap();
         assert_eq!(modules(&db, 1).await, "a");
-        remove_module(&db, 1, &catalog, module("a")).await.unwrap();
+        remove(&db, 1, &catalog, gone("a")).await.unwrap();
         assert_eq!(modules(&db, 1).await, "");
         assert_eq!(modules(&db, 2).await, "abc");
 
         // Part of a course, but the reader doesn't want it.
-        remove_module(&db, 2, &catalog, module("a")).await.unwrap();
+        remove(&db, 2, &catalog, gone("a")).await.unwrap();
         assert_eq!(modules(&db, 2).await, "bc");
     }
 
     #[tokio::test]
-    async fn what_someone_knows_is_not_added() {
+    async fn readers_choose_what_is_added() {
         let folder = TempDir::new().unwrap();
         let (db, catalog) = (open(&folder).await, example());
-        db.execute(
-            "INSERT INTO known_module (user, module) VALUES (1, 'a')",
-            (),
-        )
-        .await
-        .unwrap();
-        add_module(&db, 1, &catalog, catalog.module("c"))
-            .await
-            .unwrap();
-        assert_eq!(modules(&db, 1).await, "bc");
+        let sql = "INSERT INTO known_module (user, module) VALUES (1, 'a')";
+        db.execute(sql, ()).await.unwrap();
+        let c = Item::Module(catalog.module("c"));
+        // One that they know, one that is needed, one that isn't, and nonsense.
+        let chosen = ids(&["a", "b", "e", "x"]);
+        add(&db, 1, &catalog, c, &chosen).await.unwrap();
+        assert_eq!(modules(&db, 1).await, "bce");
+        let gone = Removed::Module(catalog.module("c"));
+        remove(&db, 1, &catalog, gone).await.unwrap();
+        assert_eq!(modules(&db, 1).await, "e");
+
+        add(&db, 2, &catalog, c, &[]).await.unwrap();
+        assert_eq!(modules(&db, 2).await, "c");
     }
 
     #[tokio::test]
     async fn former_ids_can_be_removed() {
         let folder = TempDir::new().unwrap();
         let (db, catalog) = (open(&folder).await, example());
-        let sql = "INSERT INTO module_signup (user, module, explicit) VALUES (1, 'old', ?1)";
-        db.execute(sql, [0]).await.unwrap();
-        add_module(&db, 1, &catalog, catalog.module("e"))
-            .await
-            .unwrap();
-        assert_eq!(modules(&db, 1).await, "eold");
-        remove_module(&db, 1, &catalog, catalog.module("a"))
-            .await
-            .unwrap();
-        assert_eq!(modules(&db, 1).await, "e");
+        let sql = "INSERT INTO module_signup (user, module, explicit) VALUES (1, 'old', 1)";
+        db.execute(sql, ()).await.unwrap();
+        let gone = Removed::Module(catalog.module("a"));
+        remove(&db, 1, &catalog, gone).await.unwrap();
+        assert_eq!(modules(&db, 1).await, "");
     }
 }

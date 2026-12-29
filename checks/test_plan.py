@@ -7,8 +7,16 @@ from reader import go, heading, log_in, module_path, row, too_wide
 COURSE = "/en/computer-science/courses/learn-to-code"
 
 
-def add(page):
+def dialog(page):
+    """Opens the dialog that asks what else to add."""
     page.get_by_role("button", name="Add to your plan").click()
+    expect(page.get_by_role("dialog")).to_be_visible()
+    return page.get_by_role("dialog")
+
+
+def add(page):
+    dialog(page).get_by_role("button", name="Add to your plan").click()
+    expect(page.get_by_role("dialog")).to_be_hidden()
     expect(page.get_by_role("button", name="Remove from your plan")).to_be_visible()
 
 
@@ -82,6 +90,45 @@ def test_unsaved_plan(visit):
     page = visit(COURSE, problems=("Failed to load resource", "503"))
     log_in(page, "Ada Fails")
     page.route("**/api/plan/**", lambda route: route.fulfill(status=503))
-    page.get_by_role("button", name="Add to your plan").click()
+    dialog(page).get_by_role("button", name="Add to your plan").click()
     expect(page.get_by_role("alert")).to_contain_text("couldn't be saved")
     expect(page.get_by_role("button", name="Add to your plan")).to_be_visible()
+
+
+def test_choose_modules(visit):
+    """Needed ones are ticked, others aren't, and what is known can't be."""
+    page = visit(module_path("cs-shell"))
+    log_in(page, "Ada Chooses")
+    page.get_by_role("button", name="I already know this").click()
+    page.get_by_role("button", name="I don't know this after all").wait_for()
+    # There is nothing to choose any more.
+    expect(page.get_by_role("button", name="Add to your plan")).to_have_count(0)
+
+    go(page, module_path("cs-memory"))
+    box = dialog(page)
+    shell = box.get_by_role("checkbox", name="The shell")
+    expect(shell).to_be_disabled()
+    expect(box.locator("li", has_text="The shell")).to_contain_text("Known")
+    assert box.locator("ul").count() == 2
+    for ticked in box.locator("ul").first.get_by_role("checkbox").all():
+        expect(ticked).to_be_checked()
+    for ticked in box.locator("ul").nth(1).get_by_role("checkbox").all():
+        expect(ticked).not_to_be_checked()
+
+    # Cancelling changes nothing, also with the keyboard.
+    page.keyboard.press("Escape")
+    expect(box).to_be_hidden()
+    expect(page.get_by_role("button", name="Add to your plan")).to_be_visible()
+
+    # Ticking something also ticks what it needs.
+    dialog(page).get_by_role("button", name="Only this module").click()
+    python = box.get_by_role("checkbox", name="Python basics")
+    expect(python).not_to_be_checked()
+    box.get_by_role("checkbox", name="C basics").check()
+    expect(python).to_be_checked()
+    box.get_by_role("button", name="Add to your plan").click()
+    page.locator(".bar .plan a").click()
+    heading(page, "Your plan")
+    expect(page.locator(".rows .row b")).to_have_text(
+        ["Python basics", "C basics", "Stack and heap"], use_inner_text=True
+    )
