@@ -1,6 +1,6 @@
 ---
 title: Programme verbinden
-original: "d0b88109"
+original: "49939122"
 ---
 
 ::: figure files
@@ -215,4 +215,45 @@ Warum kann `grep error big.log | wc -l` eine Datei verarbeiten, die größer ist
 hint: Was passiert, wenn die Pipe voll ist?
 why: Wenn die Pipe voll ist, wartet `grep`, bis `wc` etwas davon gelesen hat. Keines der beiden muss die ganze Datei im Speicher halten.
 see: Was dazwischen passiert
+:::
+
+::: card
+Welche Nummer hat die Standardfehlerausgabe?
+answer: 2
+why: Die Standardeingabe ist 0, die Standardausgabe 1 und die Standardfehlerausgabe 2. Deshalb leitet `2>` Fehlermeldungen um.
+see: Drei Kanäle
+:::
+
+::: card
+In `notes.txt` steht schon Text. Was macht `echo hello >> notes.txt`?
+- [ ] Es ersetzt den Text durch „hello“.
+- [x] Es hängt eine Zeile an.
+- [ ] Es fügt am Anfang eine Zeile ein.
+why: `>>` hängt etwas ans Ende einer Datei an, während `>` ihren Inhalt ersetzt.
+see: Ein- und Ausgabe umleiten
+:::
+
+::: card
+Was bekommt `b` bei `a | b`?
+- [ ] Die Fehlermeldungen von `a`.
+- [x] Die Standardausgabe von `a`.
+- [ ] Sowohl die Standardausgabe als auch die Fehlermeldungen von `a`.
+why: Eine Pipe verbindet nur die Standardausgabe. Fehlermeldungen gehen weiterhin auf den Bildschirm.
+see: Was dazwischen passiert
+:::
+
+::: card
+Warum steht `sort` meistens vor `uniq`?
+- [ ] `uniq` bricht mit einem Fehler ab, wenn die Zeilen nicht sortiert sind.
+- [x] `uniq` fasst nur gleiche Zeilen zusammen, die aufeinander folgen.
+- [ ] Ohne `sort` ist das Ergebnis gleich, aber es dauert länger.
+why: `sort` bringt gleiche Zeilen zusammen, sodass `uniq` sie findet.
+see: Eine Pipeline aufbauen
+:::
+
+::: card
+Welches Programm zählt Zeilen, wenn du ihm die Option `-l` gibst?
+answer: wc
+why: `wc` steht für „word count“. Mit `-l` zählt es nur die Zeilen.
+see: Pipes
 :::

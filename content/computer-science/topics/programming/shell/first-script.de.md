@@ -1,6 +1,6 @@
 ---
 title: "Praxis: ein erstes Skript"
-original: "1589a2a1"
+original: "361ea56d"
 ---
 
 ::: figure goal
@@ -257,4 +257,56 @@ Jemand führt `top-errors > result.txt` aus und vergisst den Namen der Logdatei.
 hint: Wohin geht die Standardausgabe bei diesem Befehl?
 why: `>` leitet nur die Standardausgabe um. Eine Meldung, die dorthin geht, würde in `result.txt` landen, und auf dem Bildschirm wäre nichts zu sehen.
 see: Hilf denen, die es benutzen
+:::
+
+::: card
+Wofür ist die erste Zeile eines Skripts da, zum Beispiel `#!/usr/bin/env bash`?
+- [ ] Sie gibt der Datei das Recht, ausgeführt zu werden.
+- [x] Sie sagt, welches Programm die Datei ausführen soll.
+- [ ] Sie ist nur ein Kommentar für die, die das Skript lesen.
+why: Diese Zeile heißt Shebang. Das Recht zum Ausführen ist ein eigener Schritt, mit `chmod +x`.
+see: Ein richtiger Befehl
+:::
+
+::: card
+Mit welchem Befehl erreichst du, dass du die Datei `tool` als `./tool` ausführen kannst?
+- [x] `chmod +x tool`
+- [ ] `bash tool`
+- [ ] `echo tool`
+why: Neue Dateien sind zuerst nur Daten. `chmod +x` gibt ihnen das Recht, ausgeführt zu werden.
+see: Ein richtiger Befehl
+:::
+
+::: card
+Was enthält `$#` in einem Skript?
+- [ ] Das letzte Argument.
+- [x] Die Anzahl der Argumente.
+- [ ] Den Exit-Status des letzten Befehls.
+why: `$1` ist das erste Argument, `$#` sagt, wie viele es sind, und `$?` ist der Exit-Status des letzten Befehls.
+see: Hilf denen, die es benutzen
+:::
+
+::: card
+Welcher Exit-Status bedeutet, dass ein Programm erfolgreich war?
+answer: 0
+why: Alles andere bedeutet, dass es fehlgeschlagen ist, und die Zahl kann sagen, warum.
+see: Hilf denen, die es benutzen
+:::
+
+::: card
+Was macht `a && b`?
+- [ ] Es führt `a` und `b` gleichzeitig aus.
+- [x] Es führt `b` nur aus, wenn `a` erfolgreich war.
+- [ ] Es schickt die Ausgabe von `a` an `b`.
+why: `&&` achtet auf den Exit-Status von `a`. Um die Ausgabe weiterzugeben, brauchst du eine Pipe, `|`.
+see: Hilf denen, die es benutzen
+:::
+
+::: card
+In welcher Variablen stehen die Ordner, in denen die Shell nach Programmen sucht?
+- [ ] `HOME`
+- [x] `PATH`
+- [ ] `SHELL`
+why: Wenn ein Programm in keinem dieser Ordner liegt, musst du sagen, wo es ist, wie bei `./tool`.
+see: Überall benutzen
 :::

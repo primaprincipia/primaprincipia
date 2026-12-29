@@ -8,7 +8,14 @@
 //!   Everything up to the next `show` is accompanied by that figure.
 //! - `::: quiz` … `:::` is a question. It has either an `answer:` or a list of
 //!   options (`- [ ]` and one `- [x]`), a `hint:` for wrong answers, a `why:`
-//!   for right ones, and the heading to go back to in `see:`.
+//!   for right ones, and the heading to go back to in `see:`. With an id in
+//!   `card:`, it is also a card, which readers see again in their reviews.
+//! - `::: card` … `:::` is a question that only appears in reviews. It has the
+//!   same parts, but no `hint:`.
+//!
+//! The id of a card never changes, because answers are saved with it, also when
+//! the card is reworded or moves to another lesson. A card that asks something
+//! else needs a new id.
 //!
 //! An exam, `exam.md`, only has questions. They have no `hint:`, and `see:` is the
 //! name of a lesson in the same module.
@@ -231,6 +238,7 @@ fn question(body: &str, find: impl Fn(&str) -> Option<usize>) -> Question {
         hint: inline(field("hint:").unwrap_or_default()),
         why: inline(field("why:").expect("why")),
         see: find(see).unwrap_or_else(|| panic!("there is no “{see}”")),
+        card: field("card:").map(str::to_owned),
     }
 }
 
@@ -247,6 +255,7 @@ fn parse(
     let mut figures: Vec<Figure> = Vec::new();
     let mut passages: Vec<(Passage, String)> = Vec::new();
     let mut quiz = Vec::new();
+    let mut cards = Vec::new();
     let mut lines = body.lines();
     while let Some(line) = lines.next() {
         if let Some(id) = line.strip_prefix("::: figure ") {
@@ -264,19 +273,30 @@ fn parse(
                 },
                 String::new(),
             ));
-        } else if line == "::: quiz" {
+        } else if let "::: quiz" | "::: card" = line {
+            let is_card = line == "::: card";
             let body: Vec<_> = lines.by_ref().take_while(|l| *l != ":::").collect();
             let body = body.join("\n");
-            quiz.push(if lesson.id == EXAM {
+            let mut question = if lesson.id == EXAM {
                 question(&body, |see| module.written().position(|l| l.id == see))
             } else {
                 let question = question(&body, |see| {
                     let heading = format!("## {see}\n");
                     passages.iter().position(|(_, t)| t.contains(&heading))
                 });
-                assert!(!question.hint.is_empty(), "no hint: {body}");
+                assert_eq!(question.hint.is_empty(), is_card, "hint: {body}");
                 question
-            });
+            };
+            let (list, same) = if is_card {
+                (&mut cards, original.map(|o| &o.cards))
+            } else {
+                (&mut quiz, original.map(|o| &o.quiz))
+            };
+            if let Some(same) = same {
+                let same = same.get(list.len());
+                question.card = same.and_then(|q| q.card.clone());
+            }
+            list.push(question);
         } else if let Some((_, text)) = passages.last_mut() {
             text.push_str(line);
             text.push('\n');
@@ -315,6 +335,7 @@ fn parse(
             })
             .collect(),
         quiz,
+        cards,
     }
 }
 
@@ -377,6 +398,7 @@ mod tests {
                 let answers = |l: &Lesson| {
                     l.quiz
                         .iter()
+                        .chain(&l.cards)
                         .map(|q| match &q.answer {
                             Answer::Text(a) => (q.see, a.clone(), 0),
                             Answer::Choice { options, right } => {
@@ -386,6 +408,9 @@ mod tests {
                         .collect::<Vec<_>>()
                 };
                 assert_eq!(answers(original), answers(&new), "{key}");
+                let cards =
+                    |l: &Lesson| -> Vec<_> { l.all_cards().map(|(id, _)| id.to_owned()).collect() };
+                assert_eq!(cards(original), cards(&new), "{key}");
             }
         }
     }
@@ -402,6 +427,18 @@ mod tests {
             );
             assert!(exam.quiz.iter().all(|q| q.hint.is_empty()), "{}", exam.key);
         }
+    }
+
+    #[test]
+    fn lessons_have_cards() {
+        let all = lessons();
+        let pipes = all.iter().find(|l| l.key == "cs-shell/pipes").unwrap();
+        let ids: Vec<_> = pipes.all_cards().map(|(id, _)| id).collect();
+        // One from the quiz, and one that only appears in reviews
+        assert!(ids.contains(&"shell-redirect-order") && ids.contains(&"shell-wc"));
+        // The lesson doesn't give away what it doesn't show.
+        let sent = serde_json::to_string(pipes).unwrap();
+        assert!(!sent.contains("shell-") && !sent.contains(&pipes.cards[0].text));
     }
 
     #[test]

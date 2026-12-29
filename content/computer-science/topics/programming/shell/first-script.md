@@ -410,6 +410,7 @@ A Bash script contains `rm $file`, without quotes. What happens if `file` is `my
 hint: What does the shell do after it has replaced the variable with its value?
 why: The value is split at the space. If there happens to be a file called `notes.txt`, it is gone. With `rm "$file"`, the name stays in one piece.
 see: Work with any file
+card: shell-quote-variables
 :::
 
 ::: quiz
@@ -420,4 +421,63 @@ Someone runs `top-errors > result.txt`, and forgets the name of the log file. Wh
 hint: Where does standard output go in this command?
 why: `>` only redirects standard output. A message sent there would end up in `result.txt`, and the person would see nothing.
 see: Help the person using it
+card: shell-usage-stderr
+:::
+
+::: card
+What is the first line of a script for, such as `#!/usr/bin/env bash`?
+- [ ] It gives the file the permission to be executed.
+- [x] It says which program should run the file.
+- [ ] It is only a comment for the reader.
+why: This line is called a shebang. The permission is a separate step, with `chmod +x`.
+see: Make it a command
+card: shell-shebang
+:::
+
+::: card
+Which command allows you to run the file `tool` as `./tool`?
+- [x] `chmod +x tool`
+- [ ] `bash tool`
+- [ ] `echo tool`
+why: New files are only data at first. `chmod +x` gives them the permission to be executed.
+see: Make it a command
+card: shell-chmod
+:::
+
+::: card
+What does `$#` contain in a script?
+- [ ] The last argument.
+- [x] The number of arguments.
+- [ ] The exit status of the last command.
+why: `$1` is the first argument, `$#` is how many there are, and `$?` is the exit status of the last command.
+see: Help the person using it
+card: shell-argument-count
+:::
+
+::: card
+Which exit status means that a program succeeded?
+answer: 0
+why: Anything else means that it failed, and the number can say why.
+see: Help the person using it
+card: shell-exit-success
+:::
+
+::: card
+What does `a && b` do?
+- [ ] It runs `a` and `b` at the same time.
+- [x] It runs `b` only if `a` succeeded.
+- [ ] It sends the output of `a` to `b`.
+why: `&&` looks at the exit status of `a`. It takes a pipe, `|`, to pass on the output.
+see: Help the person using it
+card: shell-and
+:::
+
+::: card
+Which variable lists the folders in which the shell looks for programs?
+- [ ] `HOME`
+- [x] `PATH`
+- [ ] `SHELL`
+why: If a program isn't in one of these folders, you have to say where it is, as in `./tool`.
+see: Use it everywhere
+card: shell-path
 :::

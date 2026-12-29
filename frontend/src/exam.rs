@@ -331,6 +331,7 @@ mod tests {
             hint: String::new(),
             why: String::new(),
             see: 0,
+            card: None,
         };
         let quiz: Vec<_> = (0..12).map(question).collect();
         let state = Cell::new(1_u32);

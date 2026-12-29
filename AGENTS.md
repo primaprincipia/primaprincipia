@@ -107,6 +107,12 @@ What we agreed on, and why. These can change, but not by accident.
 - An exam has 10 questions without hints, and 8 right answers pass. Afterwards,
   wrong ones lead to their lesson, but don't show the right answer. Anyone can
   take it at any time, without the lessons, and as often as they like.
+- Cards are what readers review at growing intervals: quiz questions with a
+  `card:` id, and others that only appear in reviews. A good card asks for
+  something worth remembering, not for the result of one example. Exam questions
+  never become cards.
+- The id of a card is permanent and unique across all subjects, since answers are
+  saved with it. Start it with the subject matter, such as `shell-wc`.
 - The browser checks quizzes and exams, so passing proves nothing to others. That
   would have to change before we give out certificates.
 - Broken content fails the build: unknown ids, circular dependencies, dead

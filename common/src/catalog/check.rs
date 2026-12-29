@@ -32,6 +32,7 @@ impl Catalog {
         for c in self.courses.values() {
             self.check_course(c, problems);
         }
+        check_cards(files, &mut problems.errors);
         for (path, text) in files {
             match place::split(path) {
                 (stem, Some(language)) => {
@@ -203,6 +204,56 @@ impl Catalog {
     }
 }
 
+/// Answers are saved with the ids of cards, so these have to be unique, also
+/// between subjects.
+fn check_cards(files: &Files, errors: &mut Vec<String>) {
+    let mut seen = BTreeSet::new();
+    for (path, text) in files {
+        let is_lesson = matches!(Place::of(path), Some(Place::Lesson { .. }));
+        let is_translated = place::split(path).1.is_some();
+        for (kind, id) in cards(text) {
+            let problem = match id {
+                None if kind == "card" && is_lesson && !is_translated => {
+                    "a card has no id, add one with `card:`".to_owned()
+                }
+                _ if kind == "card" && !is_lesson => "only lessons can have cards".to_owned(),
+                None => continue,
+                Some(id) if is_translated => {
+                    format!("the card “{id}” takes its id from the original")
+                }
+                Some(id) if !is_lesson => format!("only lessons can have cards, such as “{id}”"),
+                Some(id) if !is_card_id(id) => {
+                    format!("“{id}” should only have small letters, digits and hyphens")
+                }
+                Some(id) if !seen.insert(id) => format!("there is another card “{id}”"),
+                Some(_) => continue,
+            };
+            errors.push(format!("{path}: {problem}"));
+        }
+    }
+}
+
+/// All questions, as their kind (`quiz` or `card`) and the id at `card:`.
+fn cards(text: &str) -> Vec<(&str, Option<&str>)> {
+    let mut found = Vec::new();
+    let mut lines = text.lines();
+    while let Some(line) = lines.next() {
+        if let Some(kind) = line.strip_prefix("::: ")
+            && matches!(kind, "quiz" | "card")
+        {
+            let body: Vec<_> = lines.by_ref().take_while(|l| *l != ":::").collect();
+            let id = body.iter().find_map(|l| l.strip_prefix("card:"));
+            found.push((kind, id.map(str::trim)));
+        }
+    }
+    found
+}
+
+fn is_card_id(id: &str) -> bool {
+    let allowed = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+    !id.is_empty() && id.chars().all(allowed)
+}
+
 fn check_translation(
     path: &str,
     text: &str,
@@ -321,6 +372,39 @@ pub(super) mod tests {
             "{:?} {:?}",
             p.errors,
             p.warnings
+        );
+    }
+
+    #[test]
+    fn finds_broken_cards() {
+        let listed = &[("a", "lessons: [one, two]\n")];
+        let (one, two) = ("s/topics/t/a/one.md", "s/topics/t/a/two.md");
+        let file = |kind: &str, id: &str| lesson_file(&format!("::: {kind}\nWhy?\n{id}\n:::\n"));
+        let good = (one, &*file("quiz", "card: x-1"));
+
+        let p = problems(listed, &[good, (two, &file("card", "card: x-2"))]);
+        assert!(p.errors.is_empty(), "{:?}", p.errors);
+        let twice = (two, &*file("card", "card: x-1"));
+        error(
+            listed,
+            &[good, twice],
+            "two.md: there is another card “x-1”",
+        );
+        let without = (two, &*file("card", "see: X"));
+        error(listed, &[good, without], "a card has no id");
+        let spaces = (two, &*file("quiz", "card: X 1"));
+        error(
+            listed,
+            &[good, spaces],
+            "“X 1” should only have small letters",
+        );
+        let exam = ("s/topics/t/a/exam.md", &*file("quiz", "card: x-2"));
+        error(listed, &[good, exam], "only lessons can have cards");
+        let german = "---\ntitle: L\noriginal: \"0\"\n---\n::: quiz\nWarum?\ncard: x-1\n:::\n";
+        error(
+            listed,
+            &[good, ("s/topics/t/a/one.de.md", german)],
+            "takes its id from the original",
         );
     }
 

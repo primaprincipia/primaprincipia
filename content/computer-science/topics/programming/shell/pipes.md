@@ -241,6 +241,7 @@ What is in `names.txt` after running `sort names.txt > names.txt`?
 hint: The shell sets up redirections before it starts the program.
 why: The shell empties the file to prepare it for the output, and only then starts `sort`, which finds nothing to read.
 see: Redirecting input and output
+card: shell-redirect-empties
 :::
 
 ::: quiz
@@ -251,6 +252,7 @@ Which command saves both the results and the error messages of `cat a.txt b.txt`
 hint: Redirections are handled from left to right.
 why: Standard output goes to the file first. `2>&1` then sends the errors to the same place.
 see: Errors have their own way out
+card: shell-redirect-order
 :::
 
 ::: quiz
@@ -269,4 +271,51 @@ Why can `grep error big.log | wc -l` process a file that is larger than your com
 hint: What happens when the pipe is full?
 why: When the pipe is full, `grep` waits until `wc` has read some of it. Neither of them needs to keep the whole file in memory.
 see: What happens in between
+card: shell-pipe-buffer
+:::
+
+::: card
+Which number does standard error have?
+answer: 2
+why: Standard input is 0, standard output is 1, and standard error is 2. That is why `2>` redirects error messages.
+see: Three streams
+card: shell-stderr-number
+:::
+
+::: card
+`notes.txt` already has some text. What does `echo hello >> notes.txt` do?
+- [ ] It replaces the text with "hello".
+- [x] It adds a line at the end.
+- [ ] It adds a line at the beginning.
+why: `>>` adds to the end of a file, while `>` replaces what is in it.
+see: Redirecting input and output
+card: shell-append
+:::
+
+::: card
+What does `b` receive in `a | b`?
+- [ ] The error messages of `a`.
+- [x] The standard output of `a`.
+- [ ] Both the standard output and the error messages of `a`.
+why: A pipe only connects standard output. Error messages still go to the screen.
+see: What happens in between
+card: shell-pipe-stream
+:::
+
+::: card
+Why does `sort` usually come before `uniq`?
+- [ ] `uniq` ends with an error if the lines aren't in order.
+- [x] `uniq` only merges equal lines that follow each other.
+- [ ] The result is the same without it, but it takes longer.
+why: `sort` puts equal lines next to each other, so that `uniq` can find them.
+see: Building a pipeline
+card: shell-sort-before-uniq
+:::
+
+::: card
+Which program counts lines if you give it the option `-l`?
+answer: wc
+why: `wc` is short for "word count". With `-l`, it only counts lines.
+see: Pipes
+card: shell-wc
 :::

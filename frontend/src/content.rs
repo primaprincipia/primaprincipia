@@ -313,17 +313,33 @@ pub struct Lesson {
     pub figures: Vec<Figure>,
     pub passages: Vec<Passage>,
     pub quiz: Vec<Question>,
+    /// Questions that only appear in reviews. Browsers don't get them with the
+    /// lesson, because it doesn't show them.
+    #[serde(skip)]
+    pub cards: Vec<Question>,
+}
+
+impl Lesson {
+    /// Everything that readers review later, with the ids.
+    pub fn all_cards(&self) -> impl Iterator<Item = (&str, &Question)> {
+        let all = self.quiz.iter().chain(&self.cards);
+        all.filter_map(|q| Some((q.card.as_deref()?, q)))
+    }
 }
 
 #[derive(Serialize, Deserialize)]
 pub struct Question {
     pub text: String,
     pub answer: Answer,
-    /// Exams have none.
+    /// Exams have none, and neither do questions that are only for reviews.
     pub hint: String,
     pub why: String,
     /// Passage that explains it, or the lesson for a question of an exam.
     pub see: usize,
+    /// Id for reviews, if it is one of the cards. It never changes, because the
+    /// answers are saved with it. Only on the server.
+    #[serde(skip)]
+    pub card: Option<String>,
 }
 
 #[derive(Serialize, Deserialize)]
