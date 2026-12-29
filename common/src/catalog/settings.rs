@@ -19,6 +19,8 @@ pub struct Lesson {
 pub struct LessonSettings {
     pub title: String,
     pub original: Option<String>,
+    /// How long it takes, including the quiz.
+    pub minutes: Option<u32>,
     pub license: Option<String>,
     pub license_url: Option<String>,
     /// The work this is adapted from, and what we changed.
@@ -86,14 +88,41 @@ pub(super) enum EntrySettings {
 #[serde(deny_unknown_fields)]
 pub(super) struct CourseSettings {
     pub title: String,
-    pub modules: Vec<String>,
-    #[serde(default)]
-    pub optional: Vec<String>,
+    pub modules: Vec<CourseEntry>,
     #[serde(default)]
     pub featured: bool,
 }
 
-/// Translation of a subject, topic or course.
+/// `cs-shell`, or `optional: cs-shell` with `why:` below it.
+#[derive(Deserialize)]
+#[serde(
+    untagged,
+    expecting = "a module is either its id, or “optional:” with an id and “why:” with a reason"
+)]
+pub(super) enum CourseEntry {
+    Required(String),
+    Optional(OptionalSettings),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct OptionalSettings {
+    pub optional: String,
+    pub why: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct TranslatedCourseSettings {
+    pub title: String,
+    #[serde(rename = "original")]
+    pub _original: Option<String>,
+    /// Ids of the optional modules, and why to take them.
+    #[serde(default)]
+    pub optional: IndexMap<String, String>,
+}
+
+/// Translation of a subject or topic.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct TranslatedSettings {
@@ -152,12 +181,16 @@ impl Lesson {
                 || s.license_url.is_some()
                 || s.source.is_some()
                 || s.source_url.is_some()
+                || s.minutes.is_some()
             {
-                return Err("takes its licence and source from the original".to_owned());
+                return Err("takes its minutes, licence and source from the original".to_owned());
             }
         } else {
             if s.license.is_none() || s.license_url.is_none() {
                 return Err("needs “license” and “license_url”".to_owned());
+            }
+            if s.minutes.is_none_or(|m| m == 0) {
+                return Err("needs “minutes”, for how long it takes".to_owned());
             }
             if s.source.is_some() != s.source_url.is_some()
                 || s.source.is_some() != s.changes.is_some()
@@ -222,8 +255,9 @@ mod tests {
         };
         bad("", "needs “license”");
         bad("licence: X\n", "unknown field `licence`");
+        bad("license: X\nlicense_url: https://x\n", "needs “minutes”");
         bad(
-            "license: X\nlicense_url: https://x\nsource: Y\n",
+            "minutes: 5\nlicense: X\nlicense_url: https://x\nsource: Y\n",
             "needs all of “source”",
         );
         let german = "---\ntitle: L\nlicense: X\n---\n";

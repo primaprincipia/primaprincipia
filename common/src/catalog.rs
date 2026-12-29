@@ -3,7 +3,7 @@
 //! ```text
 //! content/<subject>/
 //!   subject.md                        title, courses and topics in order
-//!   courses/<course>.md               title, modules, optional, featured
+//!   courses/<course>.md               title, modules in order, featured
 //!   topics/<topic>/topic.md           title, modules in order
 //!   topics/<topic>/<module>/
 //!     module.md                       id, title, needs, helps, lessons
@@ -31,8 +31,16 @@
 //! A topic lists the modules in its folder by folder name, and those of other
 //! topics as `- also: <id>`.
 //!
-//! A course lists the modules it is about, and what those need is added
-//! automatically.
+//! A course lists all of its modules, in the order in which to learn them. The
+//! build warns if one comes before another that it needs, or if one that it needs
+//! is missing. An optional module says what it is good for:
+//!
+//! ```yaml
+//! modules:
+//!   - cs-python
+//!   - optional: cs-unit-testing
+//!     why: Tests tell you when a change breaks something.
+//! ```
 //!
 //! Dependencies come in two kinds. A module `needs` another if it uses its
 //! ideas without explaining them. Another `helps` if it only leads to a deeper
@@ -130,6 +138,7 @@ pub struct Written {
     pub key: String,
     pub url: String,
     pub title: String,
+    pub minutes: u32,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -140,14 +149,21 @@ pub struct Course {
     pub subject: String,
     pub title: String,
     pub about: Text,
-    pub goals: Vec<String>,
-    pub optional: Vec<String>,
+    /// In the order in which to learn them.
+    pub modules: Vec<CourseModule>,
     /// Whether the landing page shows it.
     pub featured: bool,
 }
 
-/// What something consists of or needs, in an order that works.
-pub struct Plan<'a> {
+#[derive(Clone, Serialize, Deserialize)]
+pub struct CourseModule {
+    pub id: String,
+    /// Why to take it, if the course works without it.
+    pub optional: Option<String>,
+}
+
+/// What a module needs, and what helps with it, in an order that works.
+pub struct Preparation<'a> {
     pub required: Vec<&'a Module>,
     pub optional: Vec<&'a Module>,
 }
@@ -213,22 +229,14 @@ impl Catalog {
             .collect()
     }
 
-    /// Work out what a course consists of. Modules come right before the first
-    /// one that needs them, and otherwise in the order in which they are listed.
-    pub fn plan(&self, course: &Course) -> Plan<'_> {
-        let required = self.with_needs(&course.goals, &[]);
-        let optional = self.with_needs(&course.optional, &required);
-        Plan { required, optional }
-    }
-
     /// Everything a module needs, and then what helps with it and what that
     /// needs, both in an order that works.
-    pub fn preparation(&self, module: &Module) -> Plan<'_> {
+    pub fn preparation(&self, module: &Module) -> Preparation<'_> {
         let required = self.with_needs(&module.needs, &[]);
         let mut done = required.clone();
         done.push(self.module(&module.id));
         let optional = self.with_needs(module.helps.iter().map(|h| &h.0), &done);
-        Plan { required, optional }
+        Preparation { required, optional }
     }
 
     /// All modules, each after those that it needs, and otherwise in the order
@@ -237,7 +245,9 @@ impl Catalog {
         self.with_needs(self.subjects.iter().flat_map(Subject::modules), &[])
     }
 
-    /// These modules and everything they need, without those in `done`.
+    /// These modules and everything they need, without those in `done`. Modules
+    /// come right before the first one that needs them, and otherwise in the order
+    /// given.
     fn with_needs<'a, 'b>(
         &'a self,
         ids: impl IntoIterator<Item = &'b String>,
@@ -298,6 +308,14 @@ impl Module {
     }
 }
 
+impl Course {
+    /// Ids of the modules that aren't optional.
+    pub fn required(&self) -> impl Iterator<Item = &str> {
+        let required = self.modules.iter().filter(|m| m.optional.is_none());
+        required.map(|m| m.id.as_str())
+    }
+}
+
 impl Subject {
     pub fn modules(&self) -> impl Iterator<Item = &String> {
         self.topics.iter().flat_map(|t| &t.modules)
@@ -309,26 +327,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn plans_add_what_is_needed_in_order() {
-        let module = |id: &str, needs: &str| format!("---\nid: {id}\ntitle: T\n{needs}---\nText");
+    fn preparation_is_in_order() {
+        let module = |id: &str, more: &str| format!("---\nid: {id}\ntitle: T\n{more}---\nText");
         let files = [
             ("s/topics/t/a/module.md", module("a", "")),
             ("s/topics/t/b/module.md", module("b", "needs: [a]\n")),
             ("s/topics/t/c/module.md", module("c", "")),
-            ("s/topics/t/d/module.md", module("d", "needs: [b, c]\n")),
+            (
+                "s/topics/t/d/module.md",
+                module("d", "needs: [b, c]\nhelps:\n  e: why\n"),
+            ),
             ("s/topics/t/e/module.md", module("e", "needs: [a, x]\n")),
             ("s/topics/t/x/module.md", module("x", "")),
-            (
-                "s/courses/k.md",
-                "---\ntitle: K\nmodules: [d]\noptional: [e]\n---\nText".to_owned(),
-            ),
         ];
         let files: Vec<_> = files.iter().map(|(p, t)| (*p, t.as_str())).collect();
         let (catalog, _) = Catalog::read(&files);
-        let plan = catalog.plan(&catalog.courses["k"]);
+        let found = catalog.preparation(catalog.module("d"));
         let ids = |m: &[&Module]| m.iter().map(|m| m.id.clone()).collect::<Vec<_>>();
-        assert_eq!(ids(&plan.required), ["a", "b", "c", "d"]);
-        assert_eq!(ids(&plan.optional), ["x", "e"]);
+        assert_eq!(ids(&found.required), ["a", "b", "c"]);
+        assert_eq!(ids(&found.optional), ["x", "e"]);
     }
 
     #[test]

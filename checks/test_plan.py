@@ -38,11 +38,12 @@ def test_plan_needs_an_account(visit):
 def test_enroll_in_a_course(visit):
     page = visit(COURSE)
     log_in(page, "Ada Plans")
-    modules = page.locator(".rows").first.locator(".row b").all_text_contents()
+    required = page.locator(".rows .row").filter(has_not_text="Optional")
+    modules = required.locator("b").all_text_contents()
     add(page)
     page.locator(".bar .plan").get_by_role("link", name="Your plan").click()
     heading(page, "Your plan")
-    # The course itself, and all of its modules.
+    # The course itself, and all of its modules except optional ones.
     expect(page.locator(".rows").first.locator(".row")).to_have_count(1)
     planned = page.locator(".rows").nth(1).locator(".row b").all_text_contents()
     assert sorted(planned) == sorted(modules)

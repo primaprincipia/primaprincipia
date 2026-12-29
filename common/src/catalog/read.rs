@@ -3,11 +3,13 @@
 use std::collections::BTreeMap;
 
 use super::{
-    Catalog, Course, Entry, Lesson, Module, ORIGINAL, Problems, Subject, Topic, Written,
+    Catalog, Course, CourseModule, Entry, Lesson, Module, ORIGINAL, Problems, Subject, Topic,
+    Written,
     place::{self, Folder, Place},
     settings::{
-        CourseSettings, EntrySettings, Listed, ModuleSettings, SubjectSettings, TopicSettings,
-        TranslatedModuleSettings, TranslatedSettings, describe,
+        CourseEntry, CourseSettings, EntrySettings, Listed, ModuleSettings, SubjectSettings,
+        TopicSettings, TranslatedCourseSettings, TranslatedModuleSettings, TranslatedSettings,
+        describe,
     },
 };
 
@@ -141,7 +143,7 @@ impl Catalog {
         self.modules.values_mut().find(|m| m.place() == folder)
     }
 
-    /// Takes the title from the file of a lesson. Lessons that no module lists
+    /// Takes the title and the time from the file of a lesson. Lessons that no module lists
     /// are reported later.
     fn set_title(&mut self, module: Folder, id: &str, lesson: Lesson) {
         let entries = self.at_mut(module).into_iter().flat_map(|m| &mut m.lessons);
@@ -150,6 +152,8 @@ impl Catalog {
                 && l.id == id
             {
                 l.title.clone_from(&lesson.settings.title);
+                // Translations don't have it.
+                l.minutes = lesson.settings.minutes.unwrap_or(l.minutes);
             }
         }
     }
@@ -185,11 +189,11 @@ impl Catalog {
                 .subject_mut(subject)
                 .and_then(|s| s.topics.iter_mut().find(|t| t.id == topic))
                 .map(|t| (&mut t.title, &mut t.about)),
-            Place::Course { subject, course } => self
-                .courses
-                .get_mut(course)
-                .filter(|c| c.subject == subject)
-                .map(|c| (&mut c.title, &mut c.about)),
+            Place::Course { subject, course } => {
+                let course = self.courses.get_mut(course);
+                let course = course.filter(|c| c.subject == subject);
+                return course.map_or(Ok(()), |c| c.translate(text));
+            }
         };
         // If there is no original, `check` has complained already.
         if let Some((title, about)) = original {
@@ -309,16 +313,39 @@ impl Module {
 impl Course {
     fn read(subject: &str, id: &str, text: &str) -> Result<Self, String> {
         let (settings, about): (CourseSettings, _) = describe(text)?;
+        let modules = settings.modules.into_iter().map(|entry| match entry {
+            CourseEntry::Required(id) => CourseModule { id, optional: None },
+            CourseEntry::Optional(m) => CourseModule {
+                id: m.optional,
+                optional: Some(m.why),
+            },
+        });
         Ok(Self {
             id: id.to_owned(),
             url: String::new(),
             subject: subject.to_owned(),
             title: settings.title,
             about,
-            goals: settings.modules,
-            optional: settings.optional,
+            modules: modules.collect(),
             featured: settings.featured,
         })
+    }
+
+    fn translate(&mut self, text: &str) -> Result<(), String> {
+        let (settings, about): (TranslatedCourseSettings, _) = describe(text)?;
+        let optional = || self.modules.iter().filter(|m| m.optional.is_some());
+        if !settings.optional.keys().eq(optional().map(|m| &m.id)) {
+            return Err("should have the same “optional” modules as the original".to_owned());
+        }
+        let mut whys = settings.optional;
+        for module in &mut self.modules {
+            if let Some(why) = whys.shift_remove(&module.id) {
+                module.optional = Some(why);
+            }
+        }
+        self.title = settings.title;
+        self.about = about;
+        Ok(())
     }
 }
 
@@ -398,5 +425,22 @@ mod tests {
             ),
         ];
         assert!(Catalog::read(&bad).0.translate(&bad, "de")[0].contains("has 0 planned lessons"));
+    }
+
+    #[test]
+    fn translates_why_to_take_a_module() {
+        let course = "---\ntitle: K\nmodules:\n  - a\n  - optional: m\n    why: fun\n---\nText";
+        let german = "---\ntitle: D\noptional:\n  m: Spaß\n---\nDeutsch";
+        let files = [("s/courses/k.md", course), ("s/courses/k.de.md", german)];
+        let (mut catalog, _) = Catalog::read(&files);
+        assert!(catalog.translate(&files, "de").is_empty());
+        let course = &catalog.courses["k"];
+        let optional = |i: usize| course.modules[i].optional.as_deref();
+        assert_eq!((optional(0), optional(1)), (None, Some("Spaß")));
+        assert_eq!(Vec::from_iter(course.required()), ["a"]);
+
+        let bad = [files[0], ("s/courses/k.de.md", "---\ntitle: D\n---\nText")];
+        let errors = Catalog::read(&bad).0.translate(&bad, "de");
+        assert!(errors[0].contains("the same “optional” modules"));
     }
 }

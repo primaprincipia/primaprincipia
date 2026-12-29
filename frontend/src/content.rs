@@ -146,8 +146,8 @@ pub struct ModuleRow {
     /// Where it comes from, if that is another subject than the page's.
     pub subject: Option<String>,
     pub needs: Vec<ModuleLink>,
-    /// Whether the course is about it, and not only needs it.
-    pub goal: bool,
+    /// Why to take it, if the course works without it.
+    pub optional: Option<String>,
 }
 
 /// A module that can be added to the plan together with something else.
@@ -219,8 +219,8 @@ pub struct PlanPage {
 pub struct Course {
     pub id: String,
     pub about: String,
-    pub required: Vec<ModuleRow>,
-    pub optional: Vec<ModuleRow>,
+    /// In the order in which to learn them.
+    pub modules: Vec<ModuleRow>,
     pub choices: Vec<Choice>,
 }
 
@@ -241,8 +241,11 @@ pub struct Module {
 
 #[derive(Serialize, Deserialize)]
 pub enum Entry {
-    /// With the key of the lesson.
-    Written(Link, String),
+    Written {
+        link: Link,
+        key: String,
+        minutes: u32,
+    },
     /// Title of a lesson that doesn't exist yet.
     Planned(String),
 }

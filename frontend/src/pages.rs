@@ -289,15 +289,17 @@ pub fn Courses(courses: Vec<&'static CourseRow>) -> impl IntoView {
 #[component]
 fn CourseView(page: &'static Page, course: &'static Course) -> impl IntoView {
     let progress = expect_context::<Progress>();
-    let modules = || course.required.iter().map(|r| &r.module);
-    let next = move || modules().find(|m| !progress.module(&m.outline));
+    let required = course.modules.iter().filter(|r| r.optional.is_none());
+    let modules = StoredValue::new(required.map(|r| &r.module).collect::<Vec<_>>());
+    let next = move || {
+        let mut modules = modules.get_value().into_iter();
+        modules.find(|m| !progress.module(&m.outline))
+    };
     let started = move || {
-        modules().any(|m| {
+        modules.get_value().iter().any(|m| {
             progress.module(&m.outline) || m.outline.lessons.iter().any(|l| progress.lesson(l))
         })
     };
-    // Only worth pointing out if there is anything besides the goals.
-    let added = course.required.iter().any(|r| !r.goal);
 
     view! {
         <Bar crumbs=page.crumbs.clone() />
@@ -305,7 +307,7 @@ fn CourseView(page: &'static Page, course: &'static Course) -> impl IntoView {
             <div class="intro">
                 <h1>{page.title()}</h1>
                 <div class="lead" inner_html=course.about.as_str()></div>
-                <Meter modules=modules().map(|m| &m.outline).collect() />
+                <Meter modules=modules.get_value().into_iter().map(|m| &m.outline).collect() />
                 {move || match next() {
                     Some(m) => Either::Left(view! { <Action link=&m.link started=started() /> }),
                     None => Either::Right(view! { <p><b>{t("You have completed this course.")}</b></p> }),
@@ -313,14 +315,8 @@ fn CourseView(page: &'static Page, course: &'static Course) -> impl IntoView {
                 <div class="enroll"><Enroll item=Item::Course(&course.id) title=page.title() choices=&course.choices /> " " <Unsaved /></div>
             </div>
             <h2>{t("Modules")}</h2>
-            {added.then(|| view! {
-                <p class="soft">{t("The highlighted modules are what this course is about. The others prepare you for them, so skip any that you know.")}</p>
-            })}
-            <Rows rows=course.required.iter().collect() numbered=true highlighted=added />
-            {(!course.optional.is_empty()).then(|| view! {
-                <h2 class="more">{t("Optional")}</h2>
-                <Rows rows=course.optional.iter().collect() />
-            })}
+            <p class="soft">{t("In the order that we recommend.")}</p>
+            <Rows rows=course.modules.iter().collect() numbered=true />
         </main>
     }
 }
@@ -397,24 +393,20 @@ fn status(module: &'static Outline, needs: &'static [ModuleLink]) -> impl Fn() -
 
 /// Modules as a list.
 #[component]
-pub fn Rows(
-    rows: Vec<&'static ModuleRow>,
-    #[prop(optional)] numbered: bool,
-    /// Make the goals of a course stand out.
-    #[prop(optional)]
-    highlighted: bool,
-) -> impl IntoView {
+pub fn Rows(rows: Vec<&'static ModuleRow>, #[prop(optional)] numbered: bool) -> impl IntoView {
     view! {
         <div class="rows">
             {rows.into_iter().enumerate().map(|(i, row)| {
                 let ModuleLink { link, outline } = &row.module;
                 view! {
-                    <A href=link.url.as_str() attr:class=if highlighted && row.goal { "row goal" } else { "row" }>
+                    <A href=link.url.as_str() attr:class="row">
                         <Mark module=outline number=numbered.then_some(i + 1) />
                         <span>
                             <b>{link.title.as_str()}</b>
                             {row.subject.as_deref().map(|title| view! { <span class="state">{title}</span> })}
+                            {row.optional.is_some().then(|| view! { <span class="state">{t("Optional")}</span> })}
                             <span class="about">{row.summary.as_str()}</span>
+                            {row.optional.as_deref().map(|why| view! { <span class="about why">{why}</span> })}
                         </span>
                         <span class="state">{status(outline, &row.needs)}</span>
                     </A>
@@ -432,7 +424,7 @@ fn ModuleView(page: &'static Page, module: &'static Module) -> impl IntoView {
     let id = outline.id.as_str();
     let next = move || {
         module.lessons.iter().find_map(|entry| match entry {
-            Entry::Written(link, key) => (!progress.lesson(key)).then_some(link),
+            Entry::Written { link, key, .. } => (!progress.lesson(key)).then_some(link),
             Entry::Planned(_) => None,
         })
     };
@@ -451,10 +443,10 @@ fn ModuleView(page: &'static Page, module: &'static Module) -> impl IntoView {
                 <h2>{t("Lessons")}</h2>
                 <ol class="lessons">
                     {module.lessons.iter().map(|entry| match entry {
-                        Entry::Written(link, key) => Either::Left(view! {
+                        Entry::Written { link, key, minutes } => Either::Left(view! {
                             <li>
                                 <A href=link.url.as_str()>{link.title.as_str()}</A>
-                                <span class="state">{move || if progress.lesson(key) { format!("✓ {}", t("Done")) } else { String::new() }}</span>
+                                <span class="state">{move || if progress.lesson(key) { format!("✓ {}", t("Done")) } else { tf("{} min", &[minutes]) }}</span>
                             </li>
                         }),
                         Entry::Planned(title) => Either::Right(view! {

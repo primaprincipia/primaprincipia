@@ -48,25 +48,16 @@
       font: var(--size-l)/1.5 var(--serif);
     }
 
+    /* Why to take an optional module */
+    .why {
+      font-style: italic;
+    }
+
     & > .state {
       flex: none;
       max-width: 40%;
       margin-left: auto;
       text-align: right;
-    }
-
-    /* A module that the course is about, not one that prepares for it */
-    &.goal {
-      background: var(--accent-tint);
-
-      &:hover {
-        background: var(--accent-fill);
-      }
-
-      .mark:not(.done) {
-        border-color: var(--accent);
-        color: var(--accent);
-      }
     }
   }
 }

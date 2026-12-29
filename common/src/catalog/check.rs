@@ -125,27 +125,39 @@ impl Catalog {
     fn check_course(&self, c: &Course, problems: &mut Problems) {
         let Problems { errors, warnings } = problems;
         let at = format!("{}/courses/{}.md", c.subject, c.id);
-        let listed: Vec<_> = c.goals.iter().chain(&c.optional).collect();
-        for (i, id) in listed.iter().enumerate() {
-            if !self.modules.contains_key(*id) {
+        for (i, module) in c.modules.iter().enumerate() {
+            let id = &module.id;
+            let (before, after) = (&c.modules[..i], &c.modules[i + 1..]);
+            let Some(needs) = self.modules.get(id).map(|m| &m.needs) else {
                 errors.push(format!("{at}: there is no module “{id}”"));
-            } else if listed[..i].contains(id) {
+                continue;
+            };
+            if before.iter().any(|m| m.id == *id) {
                 errors.push(format!("{at}: lists “{id}” twice"));
             }
-        }
-        if c.goals.is_empty() {
-            errors.push(format!("{at}: has no required modules"));
-        }
-        for id in &c.optional {
-            if let Some(goal) = c
-                .goals
-                .iter()
-                .find(|g| self.foundations(g).contains(id.as_str()))
-            {
+            for need in needs {
+                if !c.modules.iter().any(|m| m.id == *need) {
+                    warnings.push(format!("{at}: “{id}” needs “{need}”, which isn't listed"));
+                }
+            }
+            let foundations = self.foundations(id);
+            for later in after.iter().filter(|m| foundations.contains(m.id.as_str())) {
+                let later = &later.id;
                 warnings.push(format!(
-                    "{at}: “{id}” can't be optional, since “{goal}” needs it"
+                    "{at}: “{id}” comes before “{later}”, which it needs"
                 ));
             }
+            for other in c.modules.iter().filter(|m| m.optional.is_some()) {
+                let other = &other.id;
+                if module.optional.is_none() && foundations.contains(other.as_str()) {
+                    errors.push(format!(
+                        "{at}: “{other}” can't be optional, since “{id}” needs it"
+                    ));
+                }
+            }
+        }
+        if c.required().next().is_none() {
+            errors.push(format!("{at}: has no required modules"));
         }
         if !self
             .subjects
@@ -264,7 +276,7 @@ pub(super) mod tests {
 
     /// A lesson with this text.
     pub fn lesson_file(text: &str) -> String {
-        format!("---\ntitle: L\nlicense: X\nlicense_url: https://x\n---\n{text}")
+        format!("---\ntitle: L\nminutes: 5\nlicense: X\nlicense_url: https://x\n---\n{text}")
     }
 
     const WITH_COURSE: (&str, &str) = (
@@ -288,7 +300,10 @@ pub(super) mod tests {
             &[
                 ("s/topics/t/b/one.md", &lesson_file("[x](lesson:b/one)")),
                 WITH_COURSE,
-                COURSE_B,
+                (
+                    COURSE_B.0,
+                    "---\ntitle: K\nmodules:\n  - a\n  - b\n  - optional: c\n    why: fun\n---\nText",
+                ),
             ],
         );
         assert!(
@@ -452,18 +467,27 @@ pub(super) mod tests {
             &[WITH_COURSE, COURSE_B, other],
             "“s” has a course with this id too",
         );
-        let p = problems(
-            &[("a", ""), ("b", "needs: [a]\n")],
-            &[
-                WITH_COURSE,
-                (
-                    COURSE_B.0,
-                    "---\ntitle: K\nmodules: [b]\noptional: [a]\n---\nText",
-                ),
-            ],
+        let modules = [("a", ""), ("b", "needs: [a]\n")];
+        let course = |list: &str| format!("---\ntitle: K\nmodules:\n{list}---\nText");
+        let optional = course("  - optional: a\n    why: fun\n  - b\n");
+        error(
+            &modules,
+            &[WITH_COURSE, (COURSE_B.0, &optional)],
+            "“a” can't be optional, since “b” needs it",
         );
-        assert!(p.errors.is_empty(), "{:?}", p.errors);
-        assert!(p.warnings[0].contains("“a” can't be optional"));
+        error(
+            &modules,
+            &[WITH_COURSE, (COURSE_B.0, &course("  - optional: a\n"))],
+            "a module is either its id",
+        );
+        let warning = |list: &str, expected: &str| {
+            let p = problems(&modules, &[WITH_COURSE, (COURSE_B.0, &course(list))]);
+            assert!(p.errors.is_empty(), "{:?}", p.errors);
+            assert_eq!(p.warnings.len(), 1, "{:?}", p.warnings);
+            assert!(p.warnings[0].contains(expected), "{:?}", p.warnings);
+        };
+        warning("  - b\n  - a\n", "“b” comes before “a”, which it needs");
+        warning("  - b\n", "“b” needs “a”, which isn't listed");
         let featured = "---\ntitle: K\nmodules: [b]\nfeatured: maybe\n---\nText";
         error(
             &[("b", "")],

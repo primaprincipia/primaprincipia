@@ -89,6 +89,10 @@ What we agreed on, and why. These can change, but not by accident.
 - Topics are the library, courses are guided selections from it. Topics stay
   broad and few, about 5 to 10 per subject. A course belongs to one subject,
   but can use modules from any.
+- A course lists all of its modules in the order in which to learn them, also
+  what the main ones need. Optional ones are part of that list, and say why to
+  take them. The build warns about a wrong order and about missing modules.
+- Each lesson says how many minutes it takes, including the quiz.
 - Practical lessons belong to the module they practise, not to a separate
   section.
 - Each lesson ends with a quiz, and passing it marks the lesson as done, for

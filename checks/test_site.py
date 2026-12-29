@@ -75,11 +75,13 @@ def test_course(home):
     follow(home, "How computers work")
     assert path(home) == "/en/computer-science/courses/how-computers-work"
     names = home.locator(".row b").all_text_contents()
-    order = [names.index(n) for n in ("Pointers", "Virtual memory", "Caches")]
+    order = [names.index(n) for n in ("Pointers", "Caches", "Virtual memory")]
     assert order == sorted(order)
-    expect(home.locator(".goal b")).to_have_text(
-        ["Reading assembly", "From source to program", "System calls", "Virtual memory"]
-    )
+    # Optional modules are part of the list, and say what they are good for.
+    expect(row(home, "Caches")).to_contain_text("Optional")
+    expect(row(home, "Caches").locator(".why")).to_contain_text("much faster")
+    expect(row(home, "Pointers")).not_to_contain_text("Optional")
+    expect(home.locator(".meter")).to_contain_text("11 modules")
 
 
 def test_finishing_a_course(home):

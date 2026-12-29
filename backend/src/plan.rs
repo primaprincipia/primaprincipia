@@ -160,7 +160,7 @@ async fn add(
         .collect();
     match item {
         Item::Course(course) => {
-            needed.extend(catalog.plan(course).required.iter().map(|m| m.id.as_str()));
+            needed.extend(course.required());
         }
         Item::Module(module) => {
             needed.extend(catalog.foundations(&module.id));
@@ -241,7 +241,7 @@ async fn clean_up(
     let (courses, modules) = saved(connection, user).await?;
     let mut needed = BTreeSet::new();
     for course in courses.iter().filter_map(|id| catalog.courses.get(id)) {
-        needed.extend(catalog.plan(course).required.iter().map(|m| m.id.as_str()));
+        needed.extend(course.required());
     }
     let picked = modules.iter().filter(|(_, explicit)| *explicit);
     for module in picked.filter_map(|(id, _)| catalog.resolve(id)) {
@@ -299,8 +299,8 @@ mod tests {
     use super::*;
     use crate::database::Database;
 
-    /// The course `k` is about `c`, which needs `b`, which needs `a`. So does
-    /// `d`, and `e` needs nothing.
+    /// The course `k` has `a`, `b` and `c`, which build on each other. `d` needs
+    /// `b`, and `e` needs nothing.
     fn example() -> Catalog {
         let module = |id: &str, more: &str| {
             let path = format!("s/topics/t/{id}/module.md");
@@ -314,7 +314,7 @@ mod tests {
             module("e", "lessons: [planned: L]\n"),
             (
                 "s/courses/k.md".to_owned(),
-                "---\ntitle: K\nmodules: [c]\n---\nText".to_owned(),
+                "---\ntitle: K\nmodules: [a, b, c]\n---\nText".to_owned(),
             ),
         ];
         let files: Vec<_> = files

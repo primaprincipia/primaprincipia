@@ -124,31 +124,36 @@ fn module_links(ids: &[String]) -> Vec<ModuleLink> {
 }
 
 /// `within` is the subject of the page.
-fn module_row(module: &catalog::Module, within: &str, goals: &[String]) -> ModuleRow {
+fn module_row(module: &catalog::Module, within: &str) -> ModuleRow {
     let subject = catalog().home(module).0;
     ModuleRow {
         module: module_link(module),
         summary: module.about.summary.clone(),
         subject: (subject.id != within).then(|| subject.title.clone()),
         needs: module_links(&module.needs),
-        goal: goals.contains(&module.id),
+        optional: None,
     }
 }
 
-/// `helps` are ids, and what they help with.
-fn choices(plan: &catalog::Plan, helps: &[(String, String)]) -> Vec<Choice> {
-    let required = plan.required.iter().map(|m| (m, true));
-    let optional = plan.optional.iter().map(|m| (m, false));
-    let choice = |(m, needed): (&&catalog::Module, bool)| Choice {
-        module: module_link(m),
-        needs: m.needs.clone(),
-        why: helps
-            .iter()
-            .find(|(id, _)| !needed && *id == m.id)
-            .map(|(_, why)| why.clone()),
+/// What can be added to the plan together with something else.
+fn choice(module: &catalog::Module, needed: bool, why: Option<&String>) -> Choice {
+    Choice {
+        module: module_link(module),
+        needs: module.needs.clone(),
+        why: why.cloned(),
         needed,
+    }
+}
+
+fn preparation(module: &catalog::Module) -> Vec<Choice> {
+    let catalog::Preparation { required, optional } = catalog().preparation(module);
+    let why = |m: &catalog::Module| {
+        let found = module.helps.iter().find(|(id, _)| *id == m.id);
+        found.map(|(_, why)| why)
     };
-    required.chain(optional).map(choice).collect()
+    let required = required.into_iter().map(|m| choice(m, true, None));
+    let optional = optional.into_iter().map(|m| choice(m, false, why(m)));
+    required.chain(optional).collect()
 }
 
 /// The courses of a subject, in its order.
@@ -157,13 +162,15 @@ fn courses(subject: &catalog::Subject) -> impl Iterator<Item = &'static catalog:
 }
 
 fn course_row(course: &catalog::Course, subject: Option<&catalog::Subject>) -> CourseRow {
-    let plan = catalog().plan(course);
     CourseRow {
         id: course.id.clone(),
         link: link(&course.title, &course.url),
         summary: course.about.summary.clone(),
         subject: subject.map(|s| s.title.clone()),
-        modules: plan.required.into_iter().map(outline).collect(),
+        modules: course
+            .required()
+            .map(|id| outline(catalog().module(id)))
+            .collect(),
     }
 }
 
@@ -177,7 +184,7 @@ fn plan() -> PlanPage {
         modules: catalog()
             .in_order()
             .into_iter()
-            .map(|m| module_row(m, "", &[]))
+            .map(|m| module_row(m, ""))
             .collect(),
     }
 }
@@ -220,36 +227,39 @@ fn topic(subject: &catalog::Subject, topic: &catalog::Topic) -> Topic {
     let modules = topic.modules.iter().map(|id| catalog().module(id));
     Topic {
         about: markdown(&topic.about.full),
-        modules: modules.map(|m| module_row(m, &subject.id, &[])).collect(),
+        modules: modules.map(|m| module_row(m, &subject.id)).collect(),
     }
 }
 
 fn course(course: &catalog::Course) -> Course {
-    let plan = catalog().plan(course);
-    let rows = |modules: Vec<_>| {
-        modules
-            .into_iter()
-            .map(|m| module_row(m, &course.subject, &course.goals))
-            .collect()
+    let row = |m: &catalog::CourseModule| ModuleRow {
+        optional: m.optional.clone(),
+        ..module_row(catalog().module(&m.id), &course.subject)
     };
+    let choices = course.modules.iter().map(|m| {
+        let needed = m.optional.is_none();
+        choice(catalog().module(&m.id), needed, m.optional.as_ref())
+    });
     Course {
         id: course.id.clone(),
         about: markdown(&course.about.full),
-        choices: choices(&plan, &[]),
-        required: rows(plan.required),
-        optional: rows(plan.optional),
+        modules: course.modules.iter().map(row).collect(),
+        choices: choices.collect(),
     }
 }
 
 fn module(module: &catalog::Module) -> Module {
     let catalog = catalog();
     let entry = |entry: &catalog::Entry| match entry {
-        catalog::Entry::Written(l) => Entry::Written(link(&l.title, &l.url), l.key.clone()),
+        catalog::Entry::Written(l) => Entry::Written {
+            link: link(&l.title, &l.url),
+            key: l.key.clone(),
+            minutes: l.minutes,
+        },
         catalog::Entry::Planned(title) => Entry::Planned(title.clone()),
     };
     let helps = |(id, why): &(String, String)| (module_link(catalog.module(id)), why.clone());
-    let needed_by =
-        |c: &&catalog::Course| catalog.plan(c).required.iter().any(|m| m.id == module.id);
+    let needed_by = |c: &&catalog::Course| c.required().any(|id| id == module.id);
     Module {
         this: module_link(module),
         about: markdown(&module.about.full),
@@ -267,6 +277,6 @@ fn module(module: &catalog::Module) -> Module {
             .filter(needed_by)
             .map(|c| link(&c.title, &c.url))
             .collect(),
-        choices: choices(&catalog.preparation(module), &module.helps),
+        choices: preparation(module),
     }
 }
