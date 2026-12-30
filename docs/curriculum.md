@@ -17,6 +17,11 @@ question next to what you aren't sure about.
 - Practical. Universities often teach too much theory with too little practice.
 - Opinionated: few languages, and one way to do things.
 - Rust is the main language of computer science. Bash and Python come next.
+- Rust is also the first language, although it is an unusual choice. Readers learn
+  one language well, the compiler explains mistakes, and all later modules can use
+  it. It also shows what Python hides, above all types. Python comes second.
+  Ownership waits until the second module. We test the first lessons with a
+  beginner before writing more, and could still start with Python after that.
 - One Linux distribution, required for all practical work. WSL2 on Windows, UTM
   on macOS.
 - Mathematics lives in its own subject, and other modules need it from there.
@@ -34,33 +39,14 @@ question next to what you aren't sure about.
 
 ### Open questions
 
-1. Is Rust the first language for complete beginners, or Python, with Rust right
-   after? This draft assumes Rust.
-2. Do we want a functional language, such as Haskell, or is Rust enough?
-3. Do we want object-oriented programming at all? If so, is Python enough for it?
-4. Which processor do we teach assembly for? Most PCs are x86, but Linux on newer
+1. Do we want a functional language, such as Haskell, or is Rust enough?
+2. Do we want object-oriented programming at all? If so, is Python enough for it?
+3. Which processor do we teach assembly for? Most PCs are x86, but Linux on newer
    Macs runs on ARM.
-5. What about readers who already use another Linux distribution?
-6. What do we use for GPU computing? CUDA is what most people use, but only runs
+4. What about readers who already use another Linux distribution?
+5. What do we use for GPU computing? CUDA is what most people use, but only runs
    on Nvidia cards, so not on Macs. WebGPU runs on almost any computer, even
    within a lesson, but has fewer features.
-
-### Goals
-
-What readers can do in the end. Each could become a course.
-
-| Goal | Course |
-| -- | -- |
-| Use Linux from the command line, and write programs that solve their own problems | Learn to program |
-| Explain what happens between a line of code and the processor | How computers work |
-| Choose data structures and algorithms, and say why they are fast enough | Algorithms |
-| Build a program that talks to others over a network and stores data | Networks and data |
-| Write software that keeps working while several people change it | Reliable software |
-| Explain how systems are attacked, and protect their own | Security foundations |
-| Draw a 3D world from nothing | Computer graphics from scratch |
-| Explain how a machine learns, and train a small model from scratch | Machine learning from scratch |
-| Build a compiler for a small language of their own | Build a compiler |
-| Build up a computer from its smallest parts | From transistors to programs |
 
 ### How to read the modules
 
@@ -135,13 +121,15 @@ What software does to people, and what those who write it are responsible for.
 
 *Needs The command line (cs-base-shell).*
 
-What a program does. Values, functions, decisions, loops. In Rust.
+What a program is, and how to describe a problem with values, types and functions.
+In Rust.
 
 - What a program is, and what programming is for
-- Values and types
-- Names for values
-- Functions
+- Values, their types, and names for them
+- Functions, and what their types say about them
 - Decisions and loops
+- Types of our own: this *and* that (structs), this *or* that (enums)
+- Handling every case with `match`
 - Reading error messages
 - Practical: a small game or tool in the terminal
 
@@ -149,9 +137,9 @@ What a program does. Values, functions, decisions, loops. In Rust.
 
 *Needs Introduction to programming (cs-prog-intro).*
 
-Ownership, own types, traits, errors, collections.
+Who owns a value, what to do when something fails, and code that works for many
+types.
 
-- Structs, enums and `match`
 - Ownership and borrowing
 - `String` and `&str`
 - Errors with `Option` and `Result`
@@ -693,17 +681,21 @@ What quantum computers would break, and what replaces it.
 
 ## Software engineering (cs-swe)
 
-### Unit testing (cs-swe-unit-testing)
+### Software testing (cs-swe-testing)
 
 *Needs Rust (cs-prog-rust).*
 
-What makes a good test.
+How to know that a program works, and that it still does after the next change.
 
-- What makes a good test
-- Testing code that is hard to test
+- What makes a good test, and testing code that is hard to test
+- Unit tests and integration tests
 - Tests first, or later
+- Property testing: from examples to rules, and shrinking a failure
+- Fuzzing: finding inputs that nobody thought of
+- Coverage: what the tests never run, and why 100% proves little
+- Mutation testing: would the tests notice a mistake?
 - What tools find without running the program
-- Practical: test an existing program
+- Practical: test an existing program, and find a bug nobody thought of
 
 ### Debugging (cs-swe-debugging)
 
@@ -717,17 +709,6 @@ A method for finding mistakes, instead of changing things until it works.
 - Using a debugger
 - Logging
 - Practical: find the mistakes in a broken program
-
-### Property testing (cs-swe-property-testing)
-
-*Needs Unit testing (cs-swe-unit-testing).*
-
-Finding mistakes that nobody thought of.
-
-- From examples to properties
-- Shrinking a failure
-- Fuzzing
-- Practical: find a bug nobody thought of
 
 ### Software architecture (cs-swe-architecture)
 
@@ -744,8 +725,8 @@ Dividing a program into parts.
 
 ### Building software together (cs-swe-teams)
 
-*Needs Version control (cs-base-git), Unit testing (cs-swe-unit-testing), Software
-architecture (cs-swe-architecture).*
+*Needs Version control (cs-base-git), Software testing (cs-swe-testing),
+Software architecture (cs-swe-architecture).*
 
 How several people work on one program without getting in each other's way.
 
@@ -771,8 +752,8 @@ Programs are often hard to use because nobody watched someone use them.
 
 ### Programming with AI (cs-swe-ai)
 
-*Needs Unit testing (cs-swe-unit-testing), Debugging (cs-swe-debugging), Software
-architecture (cs-swe-architecture).*
+*Needs Software testing (cs-swe-testing), Debugging (cs-swe-debugging),
+Software architecture (cs-swe-architecture).*
 
 AI can write code quickly, but someone still has to know whether it is right. This
 comes late, so that readers can judge that themselves.
@@ -900,12 +881,186 @@ How a machine predicts text.
 
 ## Courses
 
-Filled in once the modules are settled, with modules in the order in which to
-learn them. A first example:
+What readers can do in the end, and the modules in the order in which to learn
+them. A course can build on another, and then doesn't repeat its modules. The site
+can't do that yet, see EDU-36.
 
-**Learn to program:** Introduction to computer science, Setting up Linux, The
-command line, Introduction to programming, Rust, Version control (optional),
-Bash scripting (optional)
+### Learn to program
+
+Use Linux from the command line, and write programs that solve your own problems.
+
+1. Introduction to computer science (cs-base-intro)
+2. Setting up Linux (cs-base-linux)
+3. The command line (cs-base-shell)
+4. Introduction to programming (cs-prog-intro)
+5. Rust (cs-prog-rust)
+6. Debugging (cs-swe-debugging)
+
+Optional: Version control (cs-base-git), Bash scripting (cs-prog-bash), Python
+(cs-prog-python), Computer science and society (cs-base-society).
+
+### How computers work
+
+*Builds on Learn to program.*
+
+Explain what happens between a line of code and the processor.
+
+1. Binary and hexadecimal (cs-arch-binary)
+2. Numbers and text (cs-arch-numbers)
+3. The processor (cs-arch-processor)
+4. Pointers (cs-arch-pointers)
+5. Stack and heap (cs-arch-memory)
+6. Reading assembly (cs-arch-assembly)
+7. Caches (cs-arch-caches)
+8. From source to program (cs-os-building)
+
+Optional: Reading C (cs-prog-c).
+
+### Operating systems
+
+*Builds on How computers work.*
+
+Explain how one computer runs hundreds of programs at once, and keeps them apart.
+
+1. Files and processes (cs-os-processes)
+2. Reading C (cs-prog-c)
+3. System calls (cs-os-syscalls)
+4. Virtual memory (cs-os-virtual-memory)
+5. Scheduling (cs-os-scheduling)
+6. File systems (cs-os-files)
+7. Concurrency (cs-os-concurrency)
+
+Optional: Dynamic linking (cs-os-linking).
+
+### Algorithms
+
+*Builds on Learn to program.*
+
+Choose data structures and algorithms, and say why they are fast enough.
+
+1. Cost of an algorithm (cs-alg-cost)
+2. Lists, trees and hash tables (cs-alg-structures)
+3. Sorting and searching (cs-alg-sorting)
+4. Designing algorithms (cs-alg-design)
+5. Graphs (math-graphs)
+6. Graph algorithms (cs-alg-graphs)
+
+Optional: Automata and languages (cs-alg-automata), Limits of computers
+(cs-alg-limits), Functional programming (cs-prog-functional), Search and games
+(cs-ai-search).
+
+### Networked programs
+
+*Builds on Learn to program.*
+
+Build a program that talks to others over a network and stores data.
+
+1. Binary and hexadecimal (cs-arch-binary)
+2. How networks work (cs-net-basics)
+3. The web (cs-net-web)
+4. Databases (cs-net-databases)
+5. Files and processes (cs-os-processes)
+6. Concurrency (cs-os-concurrency)
+7. Asynchronous programming (cs-prog-async)
+8. Distributed systems (cs-net-distributed)
+
+Optional: Cryptography basics (cs-sec-crypto), Network and web security
+(cs-sec-web).
+
+### Reliable software
+
+*Builds on Learn to program.*
+
+Write software that keeps working while several people change it.
+
+1. Version control (cs-base-git)
+2. Software testing (cs-swe-testing)
+3. Software architecture (cs-swe-architecture)
+4. Building software together (cs-swe-teams)
+
+Optional: Programming with AI (cs-swe-ai), Programs with an interface
+(cs-prog-interfaces), Designing for people (cs-swe-design), Python
+(cs-prog-python), Object-oriented programming (cs-prog-objects).
+
+### Security foundations
+
+*Builds on How computers work.*
+
+Explain how systems are attacked, and protect your own.
+
+1. Cryptography basics (cs-sec-crypto)
+2. Modular arithmetic (math-modular-arithmetic)
+3. Public-key cryptography (cs-sec-public-key)
+4. Reading C (cs-prog-c)
+5. Common vulnerabilities (cs-sec-vulnerabilities)
+6. How networks work (cs-net-basics)
+7. Databases (cs-net-databases)
+8. The web (cs-net-web)
+9. Network and web security (cs-sec-web)
+
+Optional: Vectors (math-vectors), Matrices (math-matrices), Post-quantum
+cryptography (cs-sec-post-quantum).
+
+### Computer graphics from scratch
+
+*Builds on Learn to program.*
+
+Draw a 3D world from nothing.
+
+1. Binary and hexadecimal (cs-arch-binary)
+2. Images and colour (cs-vc-images)
+3. Vectors (math-vectors)
+4. Ray tracing (cs-vc-ray-tracing)
+5. Matrices (math-matrices)
+6. Rasterisation (cs-vc-rasterisation)
+
+Optional: Shaders (cs-vc-shaders).
+
+### Machine learning from scratch
+
+*Builds on Learn to program.*
+
+Explain how a machine learns, and train a small model.
+
+1. Python (cs-prog-python)
+2. Probability (math-probability)
+3. Statistics (math-statistics)
+4. Learning from data (cs-ai-learning)
+5. Vectors (math-vectors)
+6. Matrices (math-matrices)
+7. Derivatives (math-derivatives)
+8. Neural networks (cs-ai-neural-networks)
+9. Language models (cs-ai-language-models)
+
+### Build a compiler
+
+*Builds on How computers work.*
+
+Build a compiler for a small language of your own.
+
+1. Cost of an algorithm (cs-alg-cost)
+2. Lists, trees and hash tables (cs-alg-structures)
+3. Building an interpreter (cs-prog-interpreter)
+4. Building a compiler (cs-prog-compiler)
+
+Optional: Automata and languages (cs-alg-automata).
+
+### Fast programs
+
+*Builds on How computers work.*
+
+Find out why a program is slow, and use all of the hardware.
+
+1. Cost of an algorithm (cs-alg-cost)
+2. Files and processes (cs-os-processes)
+3. Concurrency (cs-os-concurrency)
+4. Making programs fast (cs-arch-performance)
+5. GPU computing (cs-arch-gpu)
+
+### From transistors to programs
+
+Build up a computer from its smallest parts. In electrical engineering, planned
+with that subject.
 
 ## Comparing with others
 
