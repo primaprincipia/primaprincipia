@@ -9,6 +9,8 @@ modules:
   - cs-swe-hosting
   - cs-swe-architecture
   - cs-swe-teams
+  - optional: cs-swe-licensing
+    why: Almost every program uses code by others, and that comes with conditions.
   - optional: cs-swe-ai
     why: Tools that write code are part of many jobs now, and what you learn here is how to check their work.
   - optional: cs-prog-interfaces

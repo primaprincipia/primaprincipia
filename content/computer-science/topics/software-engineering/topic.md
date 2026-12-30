@@ -8,6 +8,7 @@ modules:
   - debugging
   - architecture
   - teamwork
+  - licensing
   - design
   - ai
 ---
