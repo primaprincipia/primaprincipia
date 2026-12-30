@@ -10,6 +10,7 @@ use leptos_router::components::A;
 use crate::{
     account::{Account, login_page, settings},
     activity::{Activity, activity_page, date},
+    cards::{CardsToday, cards_page},
     content::{CourseRow, Page, PlanPage},
     language::{root, t, tf},
     pages::{Bar, Courses, Rows},
@@ -38,6 +39,8 @@ pub fn ProfileView(page: &'static Page, all: &'static PlanPage) -> impl IntoView
             <Numbers all />
             <h2 class="more">{t("Schedule")}</h2>
             <p class="soft">{t("You haven't scheduled any lessons yet.")}</p>
+            <h2 class="more"><A href=cards_page()>{t("Cards")}</A></h2>
+            <CardsToday />
             {move || plan.get().map(|plan| view! { <Mine all plan /> })}
             <h2 class="more"><A href=activity_page()>{t("Activity")}</A></h2>
             <Activity all short=true />

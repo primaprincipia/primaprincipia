@@ -8,6 +8,7 @@
 
 mod accounts;
 mod activity;
+mod cards;
 mod database;
 mod login;
 mod plan;

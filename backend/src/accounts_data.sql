@@ -46,6 +46,14 @@ SELECT json_object(
         ))
         FROM (SELECT * FROM passed_exam WHERE user = ?1 ORDER BY at)
     ),
+    'card_answer', (
+        SELECT json_group_array(json_object(
+            'card', card,
+            'at', strftime('%Y-%m-%dT%H:%M:%SZ', at, 'unixepoch'),
+            'correct', correct
+        ))
+        FROM (SELECT * FROM card_answer WHERE user = ?1 ORDER BY at)
+    ),
     'course_enrollment', (
         SELECT json_group_array(json_object(
             'course', course,

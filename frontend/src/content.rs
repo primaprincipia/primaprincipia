@@ -117,6 +117,8 @@ pub enum Body {
     Profile(PlanPage),
     Plan(PlanPage),
     Activity(PlanPage),
+    /// The cards themselves depend on the reader.
+    Cards,
     Enroll(EnrollPage),
 }
 
@@ -327,7 +329,7 @@ impl Lesson {
     }
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Question {
     pub text: String,
     pub answer: Answer,
@@ -342,7 +344,7 @@ pub struct Question {
     pub card: Option<String>,
 }
 
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub enum Answer {
     Text(String),
     Choice { options: Vec<String>, right: usize },

@@ -8,6 +8,7 @@ pub mod account;
 pub mod activity;
 #[cfg(feature = "ssr")]
 pub mod assemble;
+pub mod cards;
 pub mod content;
 pub mod exam;
 mod figures;

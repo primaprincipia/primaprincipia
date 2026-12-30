@@ -334,7 +334,7 @@ fn day(time: i64) -> Day {
     (time - offset as i64).div_euclid(DAY)
 }
 
-fn day_name(day: Day) -> String {
+pub fn day_name(day: Day) -> String {
     format(day * DAY, "dateStyle", "long", true)
 }
 

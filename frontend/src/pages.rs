@@ -11,6 +11,7 @@ use leptos_router::{
 use crate::{
     account::{Account, AccountLink},
     activity::ActivityView,
+    cards::CardsView,
     content::{
         Body, Course, CourseRow, Entry, Landing, Link, Loaded, Module, ModuleLink, ModuleRow,
         Outline, Page, Problem, Subject, Topic, load,
@@ -148,6 +149,7 @@ fn PageView(page: &'static Page) -> impl IntoView {
         Body::Profile(all) => view! { <ProfileView page all /> }.into_any(),
         Body::Plan(all) => view! { <PlanView page all /> }.into_any(),
         Body::Activity(all) => view! { <ActivityView page all /> }.into_any(),
+        Body::Cards => view! { <CardsView page /> }.into_any(),
         Body::Enroll(this) => view! { <EnrollView page this /> }.into_any(),
         Body::Lesson(this) => view! { <LessonView page this /> }.into_any(),
         Body::Exam(this) => view! { <ExamView page this /> }.into_any(),

@@ -70,7 +70,7 @@ fn pick(quiz: &[Question], before: &[Picked], random: &impl Fn() -> f64) -> Vec<
 }
 
 /// The numbers below `count` in any order.
-fn shuffled(count: usize, random: &impl Fn() -> f64) -> Vec<usize> {
+pub fn shuffled(count: usize, random: &impl Fn() -> f64) -> Vec<usize> {
     let mut all: Vec<_> = (0..count).collect();
     for i in (1..count).rev() {
         all.swap(i, (random() * (i + 1) as f64) as usize);

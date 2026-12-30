@@ -360,7 +360,7 @@ fn LoggedOut(query: ParamsMap, to: String, providers: Vec<String>) -> impl IntoV
                 <li><a class="action" href=url rel="external">{tf("Continue with {}", &[&name])}</a></li>
             }).collect_view()}
         </ul>
-        <p class="remark">{t("We store your name, your email address, which of these you use, your language, and what you have finished. Nothing is posted in your name.")}</p>
+        <p class="remark">{t("We store your name, your email address, which of these you use, your language, what you have finished, and how you answered your cards. Nothing is posted in your name.")}</p>
     }
     .into_any()
 }
@@ -399,7 +399,7 @@ fn LoggedIn(
         // Has to be opened first, so that nobody deletes it with one click.
         <details>
             <summary>{t("Delete your account")}</summary>
-            <p>{t("This deletes your name, your email address, your logins, your language and everything you have finished. It can't be undone.")}</p>
+            <p>{t("This deletes your name, your email address, your logins, your language, everything you have finished and all answers to your cards. It can't be undone.")}</p>
             <button
                 disabled=move || deletion.get() == Deletion::Running
                 on:click=move |_| account.delete(deletion)

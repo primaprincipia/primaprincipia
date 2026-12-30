@@ -1,0 +1,37 @@
+/* Reviewing cards, one at a time. The question itself is in quiz.css. */
+
+@layer pages {
+  .cards {
+    & > * {
+      max-width: 40rem;
+    }
+
+    .quiz {
+      margin-top: var(--space-m);
+      padding-top: 0;
+      border-top: none;
+    }
+
+    /* Only so that the keyboard starts here, it can't be used */
+    .question > div:focus {
+      outline: none;
+    }
+
+    .action {
+      margin-top: 0;
+      font-family: var(--sans);
+
+      &:disabled {
+        opacity: .5;
+      }
+    }
+
+    /* The two buttons below a question */
+    .choices {
+      display: flex;
+      align-items: center;
+      gap: var(--space-l);
+      font-family: var(--sans);
+    }
+  }
+}

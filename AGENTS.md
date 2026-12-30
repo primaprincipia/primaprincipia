@@ -37,7 +37,8 @@ Three modules with lessons, and placeholders for others. Needs
   `login.rs` logs readers in with GitHub and Google, and answers requests about
   their account. `progress.rs` stores what they have finished and passed, and
   `plan.rs` what they have enrolled in. `activity.rs` works out from their dates
-  what they did when, so there is no table for it.
+  what they did when, so there is no table for it. `cards.rs` stores how they
+  answered their cards, and works out when each comes next.
   `accounts_data.sql` collects everything about someone for the download.
 - `frontend/`: the pages, built both for the server and for the browser.
   `build.rs` checks the content and embeds it into the server. In `src/`:
@@ -58,6 +59,7 @@ Three modules with lessons, and placeholders for others. Needs
   - `progress.rs`: finished lessons and passed exams, which belong to the account.
   - `profile.rs`: the reader's profile.
   - `activity.rs`: what they have done, as a map of the year and a list.
+  - `cards.rs`: reviewing cards.
   - `plan.rs`: the reader's plan, and the page to enroll in something.
 - `frontend/css/`: the styles, see below. `main.css` lists the files.
 - `frontend/assets/`: fonts, icons, and the logo in the header, which CSS
@@ -113,6 +115,14 @@ What we agreed on, and why. These can change, but not by accident.
   never become cards.
 - The id of a card is permanent and unique across all subjects, since answers are
   saved with it. Start it with the subject matter, such as `shell-wc`.
+- Readers get the cards of every lesson they have finished, the first time on the
+  day after. FSRS decides when a card comes back, and a wrong answer brings it
+  back the next day. Within a session, wrong ones are repeated once, but only the
+  first answer of a day counts.
+- At most 20 cards a day, so that reviewing never becomes a chore. Days are those
+  of the reader's time zone.
+- We store the answers, and not when a card is due. That is worked out each time,
+  so the method can change without losing anything.
 - The browser checks quizzes and exams, so passing proves nothing to others. That
   would have to change before we give out certificates.
 - Broken content fails the build: unknown ids, circular dependencies, dead
@@ -198,7 +208,7 @@ out the structure.
   `/en/<subject>/<topic>/<module>/<lesson>` and
   `/en/<subject>/courses/<course>`. `/en/login`,
   `/en/profile` and everything below it are about the account: `settings`,
-  `plan` and `activity` for now, later also `schedule`.
+  `plan`, `activity` and `cards` for now, later also `schedule`.
 - The profile is where readers find everything that is theirs, and their name in
   the header leads there. Each part is a short version of its own page, and its
   heading leads to that.

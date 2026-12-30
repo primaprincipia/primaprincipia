@@ -2,8 +2,10 @@
 
 import os
 import socket
+import sqlite3
 import subprocess
 import time
+from contextlib import closing
 from urllib.error import URLError
 from urllib.request import urlopen
 
@@ -30,7 +32,33 @@ def pytest_addoption(parser):
 
 
 @pytest.fixture(scope="session")
-def base_url(pytestconfig, tmp_path_factory):
+def database_url(tmp_path_factory):
+    # Never BUNNY_DATABASE_URL from outside, which could be the real one.
+    path = tmp_path_factory.mktemp("database") / "test.sqlite"
+    return os.environ.get("TEST_DATABASE_URL", f"file:{path}")
+
+
+@pytest.fixture
+def days_pass(database_url, base_url):
+    """Moves everything that readers with this name have done into the past."""
+    if not database_url.startswith("file:"):
+        pytest.skip("the database isn't a file")
+
+    def days_pass(name, days=1):
+        with closing(sqlite3.connect(database_url.removeprefix("file:"), timeout=10)) as db:
+            for table in ("finished_lesson", "card_answer"):
+                db.execute(
+                    f"UPDATE {table} SET at = at - ? WHERE user IN "
+                    "(SELECT id FROM user WHERE name = ?)",
+                    (days * 24 * 60 * 60, name),
+                )
+            db.commit()
+
+    return days_pass
+
+
+@pytest.fixture(scope="session")
+def base_url(pytestconfig, database_url):
     server = ROOT / pytestconfig.getoption("--server")
     assert server.is_file(), f"no server at {server}, see `just check`"
     with socket.socket() as free:
@@ -42,11 +70,7 @@ def base_url(pytestconfig, tmp_path_factory):
         "LEPTOS_SITE_ADDR": address,
         "LEPTOS_SITE_ROOT": str(ROOT / pytestconfig.getoption("--site")),
         "RUST_LOG": "warn",
-        # Never BUNNY_DATABASE_URL from outside, which could be the real one.
-        "BUNNY_DATABASE_URL": os.environ.get(
-            "TEST_DATABASE_URL",
-            f"file:{tmp_path_factory.mktemp('database')}/test.sqlite",
-        ),
+        "BUNNY_DATABASE_URL": database_url,
         "SITE_URL": f"http://{address}",
         "LOGIN_TEST_SERVER": serve(),
         "GITHUB_CLIENT_ID": "github",

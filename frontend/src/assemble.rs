@@ -6,10 +6,11 @@ use common::catalog::{self, Catalog, Preparation};
 
 use crate::{
     activity::activity_page,
+    cards::cards_page,
     content::{
         Body, Choice, Course, CourseRow, EnrollPage, Entry, ExamPage, Landing, LessonPage, Link,
-        Module, ModuleLink, ModuleRow, Outline, Page, PlanPage, Subject, SubjectCard, Topic,
-        TopicSection,
+        Module, ModuleLink, ModuleRow, Outline, Page, PlanPage, Question, Subject, SubjectCard,
+        Topic, TopicSection,
     },
     language::{language, root, t},
     parse::{self, markdown},
@@ -47,6 +48,32 @@ pub fn page(path: &str) -> Option<&'static Page> {
     language().pages.get_or_init(all).get(path)
 }
 
+/// A card, and the lesson that it belongs to.
+pub struct Card {
+    pub id: &'static str,
+    /// Key of the lesson.
+    pub lesson: &'static str,
+    pub link: Link,
+    pub question: &'static Question,
+}
+
+/// All cards in the language of the request, in the order of the lessons.
+pub fn cards() -> Vec<Card> {
+    let lessons = catalog().modules.values().flat_map(|m| m.written());
+    let cards = lessons.flat_map(|l| {
+        let Some(Body::Lesson(this)) = page(&l.url).map(|p| &p.body) else {
+            unreachable!("every written lesson has a page");
+        };
+        this.lesson.all_cards().map(|(id, question)| Card {
+            id,
+            lesson: &l.key,
+            link: link(&l.title, &l.url),
+            question,
+        })
+    });
+    cards.collect()
+}
+
 /// All pages in the language of the request, by path.
 fn all() -> BTreeMap<String, Page> {
     let catalog = catalog();
@@ -63,8 +90,10 @@ fn all() -> BTreeMap<String, Page> {
     add(vec![profile.clone()], Body::Profile(plan()));
     let crumbs = vec![profile.clone(), link(t("Your plan"), &plan_page())];
     add(crumbs, Body::Plan(plan()));
-    let crumbs = vec![profile, link(t("Your activity"), &activity_page())];
+    let crumbs = vec![profile.clone(), link(t("Your activity"), &activity_page())];
     add(crumbs, Body::Activity(plan()));
+    let crumbs = vec![profile, link(t("Your cards"), &cards_page())];
+    add(crumbs, Body::Cards);
     for s in &catalog.subjects {
         let home = link(&s.title, &s.url);
         add(vec![home.clone()], Body::Subject(subject(s)));

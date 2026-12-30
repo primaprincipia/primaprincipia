@@ -28,7 +28,7 @@ use tower_http::timeout::TimeoutLayer;
 
 use crate::{
     accounts::{self, Entry, Identity},
-    activity,
+    activity, cards,
     database::{self, Database},
     plan, progress,
     site::preferred,
@@ -153,6 +153,7 @@ impl Logins {
             .route("/api/login/{provider}/callback", get(callback))
             .route("/api/logout", post(logout))
             .merge(activity::routes())
+            .merge(cards::routes())
             .merge(progress::routes())
             .merge(plan::routes())
             .layer(timeout)
@@ -963,6 +964,24 @@ mod tests {
         }
         let me = browser.status().await.me.unwrap();
         assert_eq!(Vec::from_iter(me.progress), ["cs-shell/exam"]);
+    }
+
+    #[tokio::test]
+    async fn cards_need_an_account() {
+        let mut browser = Browser::new().await;
+        let (card, due) = ("/api/cards/shell-wc", "/api/cards/en/0");
+        let status = browser.send_json("POST", card, "true").await.status();
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            browser.send("GET", due).await.status(),
+            StatusCode::UNAUTHORIZED
+        );
+        browser.log_in("github", "ada", "").await;
+        let status = browser.send_json("POST", card, "true").await.status();
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        let status = browser.send_json("POST", "/api/cards/nope", "true").await;
+        assert_eq!(status.status(), StatusCode::NOT_FOUND);
+        assert_eq!(browser.send("GET", due).await.status(), StatusCode::OK);
     }
 
     #[tokio::test]
