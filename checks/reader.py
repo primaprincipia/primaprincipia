@@ -105,6 +105,14 @@ def answer(page, question, value, feedback):
     expect(page.locator(".feedback").nth(question)).to_contain_text(feedback)
 
 
+def enroll_in(page, module):
+    """Enrolls in a module, and in what it needs. Leads back to its page."""
+    go(page, f"/en/profile/enroll/module/{module}")
+    page.get_by_role("button", name="Enroll in this module").click()
+    heading(page, "Your plan")
+    go(page, module_path(module))
+
+
 def row(page, title):
     """The row of a module in a list of modules."""
     return page.locator(".row").filter(

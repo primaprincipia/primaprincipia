@@ -1,12 +1,12 @@
 ---
-id: cs-python
-title: Python basics
-formerly: [python]
-lessons:
-  - planned: Values and variables
-  - planned: Decisions and loops
-  - planned: Functions
-  - planned: "Practical: a small command-line tool"
+id: cs-prog-python
+title: Python
+needs: [cs-prog-intro]
 ---
 
-Write your first programs: variables, decisions and functions.
+A second language: what is different from Rust, and what it is good for.
+
+- What is different from Rust: no compiler, types are checked while running
+- Lists, dictionaries, comprehensions
+- Packages and virtual environments
+- Practical: analyse a file of data

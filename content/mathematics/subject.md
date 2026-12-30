@@ -7,6 +7,7 @@ topics:
   - discrete-mathematics
   - linear-algebra
   - analysis
+  - probability
 ---
 
 The ideas that the other subjects are built on. Logic to reason about programs,

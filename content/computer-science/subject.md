@@ -1,21 +1,22 @@
 ---
 title: Computer Science
 courses:
-  - learn-to-code
+  - learn-to-program
   - how-computers-work
-  - python-to-rust
   - reliable-software
   - security-foundations
   - graphics-from-scratch
 topics:
+  - foundations
   - programming
-  - data-representation
-  - computer-architecture
+  - algorithms
+  - computers
   - operating-systems
-  - toolchain
-  - software-engineering
+  - networks
   - security
+  - software-engineering
   - visual-computing
+  - artificial-intelligence
 ---
 
 How computers work, from your first program down to the machine that runs it.

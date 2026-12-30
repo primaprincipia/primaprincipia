@@ -27,7 +27,7 @@ widget: levels
 
 ## The table is too big
 
-A [linear page table](lesson:cs-virtual-memory/translation) is simple, but it needs an entry for every page that *could* exist, used or not. With 32-bit addresses that's about a million entries of 4 bytes, or 4 MiB for every process. That is wasteful, but possible.
+A [linear page table](lesson:cs-os-virtual-memory/translation) is simple, but it needs an entry for every page that *could* exist, used or not. With 32-bit addresses that's about a million entries of 4 bytes, or 4 MiB for every process. That is wasteful, but possible.
 
 With 64-bit addresses it is hopeless: the table alone would take 32 PiB. Current processors use fewer bits than that, commonly 48, but even then a table would need 512 GiB per process. Almost all of it would describe pages that don't exist.
 

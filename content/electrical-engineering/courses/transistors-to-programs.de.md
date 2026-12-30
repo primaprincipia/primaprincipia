@@ -1,6 +1,6 @@
 ---
 title: Vom Transistor zum Programm
-original: "3d4485be"
+original: "e1d56f3a"
 optional:
   ee-microcontrollers: Der Kurs ist auch ohne vollständig, aber hier schalten deine Programme echte Dinge ein und aus.
 ---

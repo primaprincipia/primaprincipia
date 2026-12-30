@@ -6,12 +6,13 @@ modules:
   - math-boolean-algebra
   - ee-logic-gates
   - ee-sequential-logic
-  - cs-binary
-  - cs-processor
-  - cs-python
-  - cs-shell
-  - cs-c
-  - cs-compiling
+  - cs-arch-binary
+  - cs-arch-processor
+  - cs-base-linux
+  - cs-base-shell
+  - cs-prog-intro
+  - cs-prog-rust
+  - cs-os-building
   - optional: ee-microcontrollers
     why: The course is complete without it, but here your programs switch real things on and off.
 featured: true

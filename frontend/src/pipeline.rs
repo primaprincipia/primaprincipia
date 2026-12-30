@@ -75,7 +75,7 @@ mod tests {
 
     #[test]
     fn log_is_the_one_in_the_lesson() {
-        let module = catalog().module("cs-shell");
+        let module = catalog().module("cs-base-shell");
         let lesson = parse::lesson(module, module.lesson("pipes").unwrap());
         let Kind::Terminal(commands) = &lesson.figures[0].kind else {
             panic!("a terminal")

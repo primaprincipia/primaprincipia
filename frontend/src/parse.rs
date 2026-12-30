@@ -20,8 +20,8 @@
 //! An exam, `exam.md`, only has questions. They have no `hint:`, and `see:` is the
 //! name of a lesson in the same module.
 //!
-//! Links use the ids of modules: `[text](lesson:cs-shell/pipes)`,
-//! `[text](module:cs-shell)`, and `[text](file:cs-shell/server.log)` for a
+//! Links use the ids of modules: `[text](lesson:cs-base-shell/pipes)`,
+//! `[text](module:cs-base-shell)`, and `[text](file:cs-base-shell/server.log)` for a
 //! download from the `files` folder of that module.
 //!
 //! A translation, such as `pipes.de.md`, has the same figures, passages and
@@ -432,7 +432,7 @@ mod tests {
     #[test]
     fn lessons_have_cards() {
         let all = lessons();
-        let pipes = all.iter().find(|l| l.key == "cs-shell/pipes").unwrap();
+        let pipes = all.iter().find(|l| l.key == "cs-base-shell/pipes").unwrap();
         let ids: Vec<_> = pipes.all_cards().map(|(id, _)| id).collect();
         // One from the quiz, and one that only appears in reviews
         assert!(ids.contains(&"shell-redirect-order") && ids.contains(&"shell-wc"));
@@ -458,9 +458,9 @@ mod tests {
     fn links_point_to_pages() {
         assert_eq!(
             links(
-                "a [b](lesson:cs-shell/pipes) [c](module:math-logic) [d](file:cs-shell/e) [f](https://g)"
+                "a [b](lesson:cs-base-shell/pipes) [c](module:math-logic) [d](file:cs-base-shell/e) [f](https://g)"
             ),
-            "a [b](/en/computer-science/programming/shell/pipes) [c](/en/mathematics/logic/logic) [d](/files/cs-shell/e) [f](https://g)"
+            "a [b](/en/computer-science/foundations/shell/pipes) [c](/en/mathematics/logic/logic) [d](/files/cs-base-shell/e) [f](https://g)"
         );
     }
 

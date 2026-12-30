@@ -22,6 +22,7 @@ expect.set_options(timeout=10_000)
 HARMLESS = (
     "The `integrity` attribute is currently ignored for preload",
     "was preloaded using link preload but not used",
+    "preloaded with link preload was not used within a few seconds",
     "scroll-linked positioning effect",
     # Firefox, when a page is left while it still loads a font
     "status=2152398850",

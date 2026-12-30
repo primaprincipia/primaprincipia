@@ -1,12 +1,17 @@
 ---
 title: Programming
 modules:
-  - python
-  - shell
-  - c
-  - pointers
-  - memory
+  - introduction
   - rust
+  - bash
+  - python
+  - functional
+  - async
+  - interfaces
+  - object-oriented
+  - c
+  - interpreter
+  - compiler
 ---
 
-Writing programs, from a first script to managing memory yourself.
+Writing programs, and the languages to write them in.

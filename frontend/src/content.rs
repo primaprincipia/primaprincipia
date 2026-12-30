@@ -305,7 +305,7 @@ pub struct ExamPage {
 /// Also an exam, which has no figures and passages.
 #[derive(Serialize, Deserialize)]
 pub struct Lesson {
-    /// Identifies it in saved progress, such as `cs-shell/pipes`.
+    /// Identifies it in saved progress, such as `cs-base-shell/pipes`.
     pub key: String,
     /// The original if there is no translation.
     pub language: String,

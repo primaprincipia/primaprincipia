@@ -30,7 +30,7 @@ def choose(page, provider, name):
 
 def test_login_leads_back(visit):
     """Readers return to where they were, stay logged in, and can log out."""
-    lesson = lesson_path("cs-shell/pipes", "de")
+    lesson = lesson_path("cs-base-shell/pipes", "de")
     page = visit(lesson, languages=("de",))
     account(page).get_by_role("link", name="Anmelden").click()
     heading(page, "Anmelden")
@@ -95,7 +95,7 @@ def test_cancelled(visit):
 def test_long_names_fit(visit):
     page = visit("/en/login", phone=True)
     choose(page, "Continue with GitHub", "Ada Augusta King Countess of Lovelace")
-    page.goto(lesson_path("cs-shell/pipes"))
+    page.goto(lesson_path("cs-base-shell/pipes"))
     ready(page)
     expect(account(page)).to_contain_text("Ada Augusta")
     assert too_wide(page) <= 0

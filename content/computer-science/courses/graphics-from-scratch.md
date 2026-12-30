@@ -1,18 +1,17 @@
 ---
 title: Computer graphics from scratch
 modules:
-  - cs-python
-  - cs-binary
-  - cs-images
+  - cs-arch-binary
+  - cs-base-linux
+  - cs-base-shell
+  - cs-prog-intro
+  - cs-prog-rust
+  - cs-vc-images
   - math-vectors
-  - cs-ray-tracing
+  - cs-vc-ray-tracing
   - math-matrices
-  - cs-rasterisation
-  - optional: cs-shell
-    why: Only needed for C, which GPUs are programmed in.
-  - optional: cs-c
-    why: The languages for GPUs look a lot like C, so this prepares you for the next module.
-  - optional: cs-gpu
+  - cs-vc-rasterisation
+  - optional: cs-vc-shaders
     why: You can draw everything in this course without a GPU, but this is how games draw it sixty times a second.
 ---
 

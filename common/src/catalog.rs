@@ -24,8 +24,9 @@
 //!
 //! Three things are separate, so that each can change without the others. The
 //! `id:` of a module is for the machine: dependencies, courses, links and saved
-//! progress use it. It is unique across the site, such as `cs-shell`, and should
-//! never change. If it has to, list the old one under `formerly:`. The folder is
+//! progress use it. It is unique across the site, such as `cs-base-shell`, and should
+//! never change. It starts with its subject and topic, but keeps its id if it moves
+//! to another topic. If it has to, list the old one under `formerly:`. The folder is
 //! for authors, and only has to be unique within its topic. The path is for
 //! readers, and for now it follows from the folders.
 //!
@@ -38,8 +39,8 @@
 //!
 //! ```yaml
 //! modules:
-//!   - cs-python
-//!   - optional: cs-unit-testing
+//!   - cs-prog-python
+//!   - optional: cs-swe-testing
 //!     why: Tests tell you when a change breaks something.
 //! ```
 //!
@@ -139,7 +140,7 @@ pub enum Entry {
 pub struct Written {
     /// Name of its file in the module's folder.
     pub id: String,
-    /// Identifies it across the site, such as `cs-shell/pipes`. Saved progress
+    /// Identifies it across the site, such as `cs-base-shell/pipes`. Saved progress
     /// uses it.
     pub key: String,
     pub url: String,
@@ -309,7 +310,8 @@ impl Module {
             Entry::Written(lesson) => done.contains(&lesson.key),
             Entry::Planned(_) => false,
         };
-        self.lessons.iter().all(finished)
+        // Those without any aren't written yet.
+        !self.lessons.is_empty() && self.lessons.iter().all(finished)
     }
 
     pub fn lesson(&self, id: &str) -> Option<&Written> {
@@ -373,6 +375,9 @@ mod tests {
         assert!(!done(&["m/one"], &files));
         assert!(done(&["m/exam"], &files));
         assert!(!done(&["m/one", "m/exam"], &files[..2]));
+        // Nothing is written yet, so nobody can be done.
+        let empty = [("s/topics/t/m/module.md", "---\nid: m\ntitle: T\n---\nText")];
+        assert!(!done(&[], &empty));
     }
 
     #[test]

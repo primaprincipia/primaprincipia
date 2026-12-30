@@ -7,7 +7,7 @@ from playwright.sync_api import expect
 from reader import agree, go, heading, log_in, module_path, ready, row, too_wide
 
 PROFILE = "/en/profile"
-COURSE = "/en/profile/enroll/course/learn-to-code"
+COURSE = "/en/profile/enroll/course/learn-to-program"
 
 
 def number(page, label):
@@ -39,24 +39,24 @@ def test_profile_needs_an_account(visit):
 
 
 def test_profile_shows_what_is_mine(visit):
-    page = visit(module_path("cs-shell"))
+    page = visit(module_path("cs-base-shell"))
     log_in(page, "Ada Owns")
     enroll(page, COURSE)
     heading(page, "Your plan")
-    enroll(page, module_path("cs-binary"))
+    enroll(page, module_path("cs-arch-binary"))
     page.get_by_role("button", name="Unenroll").wait_for()
     # Part of the course, so it isn't listed once more.
-    go(page, module_path("cs-shell"))
+    go(page, module_path("cs-base-shell"))
     page.get_by_role("button", name="Make active").click()
     page.get_by_role("button", name="Pause").wait_for()
-    assert page.request.put("/api/progress/cs-shell/pipes").ok
+    assert page.request.put("/api/progress/cs-base-shell/pipes").ok
     page.reload()
     ready(page)
 
     page.locator(".bar .account a").click()
     heading(page, "Ada Owns")
-    expect(row(page, "Learn to code")).to_be_visible()
-    expect(page.locator(".row b")).to_have_text(["Learn to code", "Binary and hexadecimal"])
+    expect(row(page, "Learn to program")).to_be_visible()
+    expect(page.locator(".row b")).to_have_text(["Learn to program", "Binary and hexadecimal"])
     expect(number(page, "Lessons finished")).to_have_text("1")
     expect(number(page, "Modules finished")).to_have_text("0")
 
@@ -67,14 +67,14 @@ def test_profile_shows_what_is_mine(visit):
     expect(page.locator("article")).to_be_visible()
     page.go_back()
     active.click(position={"x": 5, "y": 5})
-    heading(page, "The shell")
+    heading(page, "The command line")
     page.go_back()
     active.get_by_role("button", name="Pause").click()
     expect(page.locator("main")).to_contain_text("No modules currently active.")
 
     page.get_by_role("heading", name="Enrolled").get_by_role("link").click()
     heading(page, "Your plan")
-    expect(row(page, "Python basics")).to_be_visible()
+    expect(row(page, "Introduction to programming")).to_be_visible()
 
 
 def test_german_on_a_phone(visit):

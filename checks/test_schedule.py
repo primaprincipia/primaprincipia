@@ -4,7 +4,7 @@ import re
 
 from playwright.sync_api import expect
 
-from reader import go, heading, log_in, module_path, too_wide
+from reader import enroll_in, go, heading, log_in, too_wide
 
 SCHEDULE = "/en/profile/schedule"
 
@@ -15,9 +15,8 @@ def tomorrow(page):
     return today % 7 + 1
 
 
-def activate(page, module="cs-shell"):
-    go(page, module_path(module))
-    page.get_by_role("button", name="Enroll", exact=True).click()
+def activate(page, module="cs-base-shell"):
+    enroll_in(page, module)
     page.get_by_role("button", name="Make active").click()
     page.get_by_role("button", name="Pause").wait_for()
 
@@ -34,7 +33,7 @@ def test_schedule_needs_an_account(visit):
     heading(page, "Your schedule")
     main = page.locator("main")
     expect(main.get_by_role("link", name="Log in")).to_be_visible()
-    log_in(page, "Ada Waits")
+    log_in(page, "Ada Has No Lessons")
     expect(main).to_contain_text("You haven't scheduled any lessons yet.")
     # With a time, but nothing to learn
     add(page, 1, "18:00", "19:00")
@@ -45,7 +44,7 @@ def test_schedule_needs_an_account(visit):
 
 def test_lessons_get_their_times(visit):
     page = visit(SCHEDULE)
-    log_in(page, "Ada Plans")
+    log_in(page, "Ada Has Lessons")
     activate(page)
     go(page, SCHEDULE)
     add(page, tomorrow(page), "18:00", "19:00")
@@ -63,7 +62,7 @@ def test_lessons_get_their_times(visit):
     heading(page, "Your schedule")
 
     # What is finished makes room.
-    assert page.request.put("/api/progress/cs-shell/pipes").ok
+    assert page.request.put("/api/progress/cs-base-shell/pipes").ok
     page.reload()
     expect(planned.locator("time")).to_have_text(["18:00", "18:20"])
     planned.get_by_role("link", name="Practical: a first script").click()
@@ -104,7 +103,7 @@ def test_times_are_checked(visit):
 
 def test_the_time_zone_is_kept(visit):
     page = visit(SCHEDULE)
-    log_in(page, "Ada Travels")
+    log_in(page, "Ada Moves")
     here = page.evaluate("Intl.DateTimeFormat().resolvedOptions().timeZone")
     main = page.locator("main")
     add(page, 1, "18:00", "19:00")
@@ -128,7 +127,7 @@ def test_the_time_zone_is_kept(visit):
 def test_schedule_in_german_on_a_phone(visit):
     page = visit("/de/profile/schedule")
     page.set_viewport_size({"width": 360, "height": 740})
-    log_in(page, "Ada Lernt")
+    log_in(page, "Ada Plant Zeiten")
     page.get_by_label("Tag").select_option("4")
     page.get_by_role("button", name="Zeit hinzufügen").click()
     expect(page.locator(".times li span")).to_have_text("Donnerstag, 18:00 bis 19:00")

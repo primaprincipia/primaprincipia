@@ -479,20 +479,22 @@ fn ModuleView(page: &'static Page, module: &'static Module) -> impl IntoView {
                 {move || next().map(|link| view! { <Action link started=started() /> })}
                 <div class="enroll"><Activate module=outline needs=&module.needs /> " " <Enroll item=Item::Module(outline) preparation=&module.preparation /></div>
 
-                <h2>{t("Lessons")}</h2>
-                <ol class="lessons">
-                    {module.lessons.iter().map(|entry| match entry {
-                        Entry::Written { link, key, minutes } => Either::Left(view! {
-                            <li>
-                                <A href=link.url.as_str()>{link.title.as_str()}</A>
-                                <span class="state">{move || if progress.lesson(key) { format!("✓ {}", t("Done")) } else { tf("{} min", &[minutes]) }}</span>
-                            </li>
-                        }),
-                        Entry::Planned(title) => Either::Right(view! {
-                            <li class="soft">{title.as_str()}<span class="state">{t("Planned")}</span></li>
-                        }),
-                    }).collect_view()}
-                </ol>
+                {(!module.lessons.is_empty()).then(|| view! {
+                    <h2>{t("Lessons")}</h2>
+                    <ol class="lessons">
+                        {module.lessons.iter().map(|entry| match entry {
+                            Entry::Written { link, key, minutes } => Either::Left(view! {
+                                <li>
+                                    <A href=link.url.as_str()>{link.title.as_str()}</A>
+                                    <span class="state">{move || if progress.lesson(key) { format!("✓ {}", t("Done")) } else { tf("{} min", &[minutes]) }}</span>
+                                </li>
+                            }),
+                            Entry::Planned(title) => Either::Right(view! {
+                                <li class="soft">{title.as_str()}<span class="state">{t("Planned")}</span></li>
+                            }),
+                        }).collect_view()}
+                    </ol>
+                })}
                 {module.exam.as_ref().map(|(link, minutes)| view! {
                     <p class="exam-link">
                         <A href=link.url.as_str()>{link.title.as_str()}</A>

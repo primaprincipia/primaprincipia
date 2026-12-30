@@ -1,14 +1,14 @@
 ---
-id: cs-ray-tracing
+id: cs-vc-ray-tracing
 title: Ray tracing
-needs: [cs-images, math-vectors]
+needs: [cs-vc-images, math-vectors]
 helps:
   math-integrals: adding up light from all directions
-formerly: [ray-tracing]
-lessons:
-  - planned: Rays and spheres
-  - planned: Light and shadow
-  - planned: "Practical: write a ray tracer"
 ---
 
 Follow light backwards, and realistic pictures appear.
+
+- Rays and spheres
+- Light and shadow
+- Reflection
+- Practical: write a ray tracer

@@ -1,12 +1,14 @@
 ---
-id: cs-processes
+id: cs-os-processes
 title: Files and processes
-needs: [cs-shell]
-formerly: [processes]
-lessons:
-  - planned: What a process is
-  - planned: Fork and exec
-  - planned: File descriptors
+needs: [cs-base-shell]
 ---
 
 What is actually running when you run a command?
+
+- What a process is
+- Fork and exec
+- File descriptors, and what a pipe really is
+- Permissions
+- Signals
+- Practical: write a small shell

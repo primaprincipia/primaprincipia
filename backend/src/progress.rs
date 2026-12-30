@@ -207,11 +207,14 @@ mod tests {
 
     #[test]
     fn only_things_that_exist_count() {
-        assert!(ids("cs-shell", None).is_some());
+        assert!(ids("cs-base-shell", None).is_some());
         assert!(ids("nope", None).is_none());
-        assert!(ids("cs-shell", Some("nope")).is_none());
+        assert!(ids("cs-base-shell", Some("nope")).is_none());
         // A link with the former id saves the current one.
-        assert_eq!(ids("shell", Some("pipes")).unwrap(), ["cs-shell", "shell"]);
+        assert_eq!(
+            ids("cs-shell", Some("pipes")).unwrap(),
+            ["cs-base-shell", "cs-shell"]
+        );
     }
 
     #[tokio::test]
@@ -226,11 +229,11 @@ mod tests {
                 correct,
                 questions: 10,
             };
-            pass(&db, 1, "cs-shell", score).await.unwrap();
+            pass(&db, 1, "cs-base-shell", score).await.unwrap();
         }
         assert_eq!(
             Vec::from_iter(all(&db, 1).await.unwrap()),
-            ["cs-shell/exam"]
+            ["cs-base-shell/exam"]
         );
         let mut rows = db
             .query("SELECT correct FROM passed_exam", ())
@@ -247,7 +250,7 @@ mod tests {
         db.execute("INSERT INTO user (name) VALUES ('Ada'), ('Eve')", ())
             .await
             .unwrap();
-        let shell = ["cs-shell".to_owned(), "shell".to_owned()];
+        let shell = ["cs-base-shell".to_owned(), "cs-shell".to_owned()];
         // Saved before the module got its current id
         set(&db, 1, &shell[1..], Some("pipes"), true).await.unwrap();
         for _ in 0..2 {
@@ -256,9 +259,15 @@ mod tests {
             set(&db, 2, &shell, None, true).await.unwrap();
         }
         let ada = all(&db, 1).await.unwrap();
-        assert_eq!(Vec::from_iter(ada), ["cs-shell", "cs-shell/pipes"]);
+        assert_eq!(
+            Vec::from_iter(ada),
+            ["cs-base-shell", "cs-base-shell/pipes"]
+        );
         set(&db, 1, &shell, Some("pipes"), false).await.unwrap();
-        assert_eq!(Vec::from_iter(all(&db, 1).await.unwrap()), ["cs-shell"]);
+        assert_eq!(
+            Vec::from_iter(all(&db, 1).await.unwrap()),
+            ["cs-base-shell"]
+        );
         set(&db, 1, &shell, None, false).await.unwrap();
         assert!(all(&db, 1).await.unwrap().is_empty());
         assert_eq!(all(&db, 2).await.unwrap().len(), 1);

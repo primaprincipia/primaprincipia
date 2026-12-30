@@ -1,6 +1,6 @@
 ---
 title: Erste Schritte
-original: "3cc2af56"
+original: "74472eee"
 planned:
   - Den Überblick behalten
 ---

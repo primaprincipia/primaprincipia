@@ -1,11 +1,10 @@
 ---
-id: cs-virtual-memory
+id: cs-os-virtual-memory
 title: Virtual memory
-needs: [cs-pointers, cs-processes]
+needs: [cs-arch-pointers, cs-os-processes]
 helps:
-  cs-caches: the TLB is a cache, and works on the same principle
-  cs-syscalls: how a program asks the kernel for memory
-formerly: [virtual-memory]
+  cs-arch-caches: the TLB is a cache, and works on the same principle
+  cs-os-syscalls: how a program asks the kernel for memory
 lessons:
   - translation
   - page-tables

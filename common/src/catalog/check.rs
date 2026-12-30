@@ -280,7 +280,7 @@ fn check_translation(
     }
 }
 
-/// Targets of all links such as `[text](lesson:cs-shell/pipes)`.
+/// Targets of all links such as `[text](lesson:cs-base-shell/pipes)`.
 fn links<'a>(text: &'a str, kind: &str) -> impl Iterator<Item = &'a str> {
     let parts: Vec<_> = text.split(&format!("]({kind}:")).skip(1).collect();
     parts.into_iter().filter_map(|l| l.split(')').next())

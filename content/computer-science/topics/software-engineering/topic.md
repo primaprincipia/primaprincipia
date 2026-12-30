@@ -1,10 +1,12 @@
 ---
 title: Software engineering
 modules:
-  - version-control
-  - unit-testing
-  - property-testing
-  - software-architecture
+  - testing
+  - debugging
+  - architecture
+  - teamwork
+  - design
+  - ai
 ---
 
 Keeping programs correct and changeable, alone or in a team.

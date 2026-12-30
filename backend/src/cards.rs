@@ -262,7 +262,7 @@ mod tests {
         // Eleven in the evening in London, and the next morning in Tokyo.
         let late = 1000 * DAY + 23 * 60 * 60;
         let mut history = History {
-            lessons: BTreeMap::from([("cs-shell/pipes".to_owned(), late)]),
+            lessons: BTreeMap::from([("cs-base-shell/pipes".to_owned(), late)]),
             answers: BTreeMap::new(),
         };
         let today = due(&history, late, 0);
@@ -284,7 +284,7 @@ mod tests {
         assert!(left.next.unwrap() > 1002);
 
         // Without the lesson, there are none. Nor are there with only the exam.
-        history.lessons = BTreeMap::from([("cs-shell/exam".to_owned(), late)]);
+        history.lessons = BTreeMap::from([("cs-base-shell/exam".to_owned(), late)]);
         let none = due(&history, later, 0);
         assert!(none.cards.is_empty() && none.next.is_none());
     }
@@ -294,7 +294,7 @@ mod tests {
         let now = 1000 * DAY;
         let answered = |i| (format!("retired-{i}"), vec![(now, true)]);
         let history = History {
-            lessons: BTreeMap::from([("cs-shell/pipes".to_owned(), 0)]),
+            lessons: BTreeMap::from([("cs-base-shell/pipes".to_owned(), 0)]),
             answers: (0..LIMIT - 2).map(answered).collect(),
         };
         let today = due(&history, now, 0);
@@ -312,13 +312,13 @@ mod tests {
             "INSERT INTO user (name) VALUES ('Ada'), ('Eve')",
             // Once with the former id
             "INSERT INTO finished_lesson (user, module, lesson, at) VALUES
-                (1, 'shell', 'pipes', 20), (1, 'cs-shell', 'pipes', 40)",
+                (1, 'cs-shell', 'pipes', 20), (1, 'cs-base-shell', 'pipes', 40)",
         ] {
             db.execute(sql, ()).await.unwrap();
         }
         save(&db, 1, "shell-wc", false).await.unwrap();
         let ada = History::of(&db, 1).await.unwrap();
-        assert_eq!(ada.lessons["cs-shell/pipes"], 20);
+        assert_eq!(ada.lessons["cs-base-shell/pipes"], 20);
         assert!(!ada.answers["shell-wc"][0].1);
         let eve = History::of(&db, 2).await.unwrap();
         assert!(eve.lessons.is_empty() && eve.answers.is_empty());

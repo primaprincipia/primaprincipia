@@ -25,20 +25,21 @@ def show(page, events):
 
 
 def test_activity(visit):
-    page = visit(module_path("cs-shell"))
+    page = visit(module_path("cs-base-shell"))
     log_in(page, "Ada Acts")
     go(page, PROFILE)
     expect(page.locator("main")).to_contain_text("Nothing here yet.")
     expect(page.locator(".heatmap button")).to_have_count(0)
 
-    go(page, module_path("cs-shell"))
+    # Needs nothing, so there is nothing to confirm.
+    go(page, module_path("cs-base-linux"))
     page.get_by_role("button", name="Enroll").click()
     page.get_by_role("button", name="Unenroll").wait_for()
-    assert page.request.put("/api/progress/cs-shell/pipes").ok
+    assert page.request.put("/api/progress/cs-base-shell/pipes").ok
     go(page, PROFILE)
     feed = page.locator(".feed li")
     expect(feed).to_have_count(2)
-    expect(page.locator(".feed")).to_contain_text("Finished a lesson · The shell")
+    expect(page.locator(".feed")).to_contain_text("Finished a lesson · The command line")
     expect(page.locator(".feed")).to_contain_text("Enrolled in a module")
     # Only lessons count for the map.
     expect(page.locator(".heatmap")).to_contain_text("1 lesson finished in the last 12 months")
@@ -55,12 +56,12 @@ def test_select_a_day(visit):
     log_in(page, "Ada Selects")
     week = NOON - timedelta(days=7)
     events = [
-        lesson("cs-shell/pipes", NOON - timedelta(days=1)),
-        lesson("cs-pointers/memory", week),
-        lesson("cs-virtual-memory/pages", week),
+        lesson("cs-base-shell/pipes", NOON - timedelta(days=1)),
+        lesson("cs-arch-pointers/memory", week),
+        lesson("cs-os-virtual-memory/pages", week),
         # Neither of them is on the map.
         lesson("nope/nope", week),
-        lesson("cs-shell/pipes", NOON - timedelta(days=400)),
+        lesson("cs-base-shell/pipes", NOON - timedelta(days=400)),
     ]
     lessons = page.request.get("/content/en/profile").json()["body"]["Profile"]["modules"]
     keys = [k for row, _ in lessons for k in row["module"]["outline"]["lessons"]]
@@ -90,7 +91,7 @@ def test_select_a_day(visit):
 def test_profile_shows_the_newest(visit):
     page = visit(PROFILE)
     log_in(page, "Ada Exceeds")
-    events = [lesson("cs-shell/pipes", NOON - timedelta(days=d)) for d in range(1, 15)]
+    events = [lesson("cs-base-shell/pipes", NOON - timedelta(days=d)) for d in range(1, 15)]
     show(page, events)
     expect(page.locator(".feed li")).to_have_count(10)
     page.goto(ACTIVITY)
@@ -103,7 +104,7 @@ def test_days_are_those_of_the_reader(visit):
     for zone, day in [("UTC", late), ("Asia/Tokyo", late + timedelta(days=1))]:
         page = visit(PROFILE, timezone_id=zone)
         log_in(page, "Ada Travels")
-        show(page, [lesson("cs-shell/pipes", late)])
+        show(page, [lesson("cs-base-shell/pipes", late)])
         name = f"{day:%B} {day.day}, {day.year}: 1 lesson finished"
         expect(page.locator(".heatmap button")).to_have_accessible_name(name)
 
@@ -115,7 +116,7 @@ def test_on_a_phone(visit):
     page.goto("/de/profile/activity")
     ready(page)
     heading(page, "Deine Aktivität")
-    show(page, [lesson("cs-shell/pipes", NOON)])
+    show(page, [lesson("cs-base-shell/pipes", NOON)])
     # The map scrolls, and starts with today.
     expect(page.locator(".heatmap button")).to_be_in_viewport()
     assert too_wide(page) <= 0

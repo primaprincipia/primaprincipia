@@ -55,8 +55,8 @@ def test_browsing(home):
     heading(home, START)
 
     follow(home, "Computer Science")
-    follow(home, "Data representation")
-    assert path(home) == "/en/computer-science/data-representation"
+    follow(home, "Computers")
+    assert path(home) == "/en/computer-science/computers"
     # Only modules of another subject say which one.
     expect(row(home, "Boolean algebra")).to_contain_text("Mathematics")
     expect(row(home, "Numbers and text")).not_to_contain_text("Computer Science")
@@ -81,24 +81,23 @@ def test_course(home):
     expect(row(home, "Caches")).to_contain_text("Optional")
     expect(row(home, "Caches").locator(".why")).to_contain_text("much faster")
     expect(row(home, "Pointers")).not_to_contain_text("Optional")
-    expect(home.locator(".meter")).to_contain_text("11 modules")
+    expect(home.locator(".meter")).to_contain_text("14 modules")
 
 
 def test_finishing_a_course(home):
-    course = "From Python to Rust"
+    course = "Learn to program"
     log_in(home, "Course Reader")
     home.evaluate("window.kept = true")  # Logging in has loaded the page again.
     follow(home, "How computers work")
-    follow(home, "Pointers")
+    follow(home, "The command line")
     follow(home, course)
     for module in (
-        "Python basics",
-        "The shell",
-        "C basics",
-        "Binary and hexadecimal",
-        "Pointers",
-        "Stack and heap",
-        "Rust ownership",
+        "Introduction to computer science",
+        "Setting up Linux",
+        "The command line",
+        "Introduction to programming",
+        "Rust",
+        "Debugging",
     ):
         expect(home.locator(".action:not(.second)")).to_contain_text(module)
         row(home, module).click()
@@ -110,7 +109,7 @@ def test_finishing_a_course(home):
 
 
 def test_link_between_lessons(visit):
-    page = visit(lesson_path("cs-virtual-memory/tlb"))
+    page = visit(lesson_path("cs-os-virtual-memory/tlb"))
     page.evaluate("window.kept = true")
     page.get_by_role("link", name="Page tables with several levels").first.click()
     heading(page, "Page tables in practice")
@@ -124,7 +123,7 @@ def content(path):
 
 def test_loading_a_page(visit):
     """Waits for the server, but going back needs no loading."""
-    page = visit(lesson_path("cs-virtual-memory/tlb"))
+    page = visit(lesson_path("cs-os-virtual-memory/tlb"))
     waiting = []
     page.route(content("/**"), waiting.append)
     scroll_to(page, 2)
@@ -146,7 +145,7 @@ def test_loading_a_page(visit):
     page.go_forward()
     heading(page, "Page tables in practice")
     assert [path(route.request.url) for route in waiting] == [
-        "/content" + lesson_path("cs-virtual-memory/page-tables")
+        "/content" + lesson_path("cs-os-virtual-memory/page-tables")
     ]
 
 
@@ -164,7 +163,7 @@ def test_loading_before_the_click(visit):
 
 
 def test_page_that_cannot_be_loaded(visit):
-    page = visit(module_path("cs-shell"), problems=("503",))
+    page = visit(module_path("cs-base-shell"), problems=("503",))
     page.route(content("/**"), lambda route: route.fulfill(status=503))
     page.locator(".lessons a").first.click()
     expect(page.get_by_role("alert")).to_contain_text("couldn't be loaded")
@@ -189,10 +188,10 @@ def test_content_stays_on_the_server(visit):
 @pytest.mark.parametrize(
     "link, to",
     [
-        ("/en/module/cs-shell", module_path("cs-shell")),
-        ("/en/module/cs-shell/pipes", lesson_path("cs-shell/pipes")),
+        ("/en/module/cs-base-shell", module_path("cs-base-shell")),
+        ("/en/module/cs-base-shell/pipes", lesson_path("cs-base-shell/pipes")),
         # Former ids keep working.
-        ("/en/module/shell/pipes", lesson_path("cs-shell/pipes")),
+        ("/en/module/cs-shell/pipes", lesson_path("cs-base-shell/pipes")),
     ],
 )
 def test_permalink(visit, link, to):
@@ -208,7 +207,7 @@ def test_permalink(visit, link, to):
 def test_without_javascript(browser, base_url):
     """The server sends complete pages, so they can be read straight away."""
     page = browser.new_page(java_script_enabled=False, base_url=base_url)
-    page.goto(lesson_path("cs-shell/pipes"))
+    page.goto(lesson_path("cs-base-shell/pipes"))
     heading(page, "Connecting programs")
     expect(page.locator("article section")).not_to_have_count(0)
     expect(page.locator("figure").first).to_be_visible()
@@ -218,7 +217,7 @@ def test_without_javascript(browser, base_url):
 
 
 def test_reload_keeps_the_place(visit):
-    page = visit(lesson_path("cs-shell/pipes"))
+    page = visit(lesson_path("cs-base-shell/pipes"))
     scroll_to(page, 5)
     # WebKit takes a moment to remember the place.
     page.wait_for_timeout(500)
@@ -228,9 +227,9 @@ def test_reload_keeps_the_place(visit):
 
 
 def test_download(visit):
-    page = visit(lesson_path("cs-shell/first-script"))
+    page = visit(lesson_path("cs-base-shell/first-script"))
     link = page.locator("article a[download]").first
-    assert link.get_attribute("href") == "/files/cs-shell/server.log"
+    assert link.get_attribute("href") == "/files/cs-base-shell/server.log"
     with page.expect_download() as download:
         link.click()
     assert len(download.value.path().read_text().splitlines()) == 400
@@ -250,7 +249,7 @@ def test_download(visit):
         "/en/computer-science/operating-systems/virtual-memory/nope",
         "/en/computer-science/operating-systems/virtual-memory/tlb/nope",
         "/en/module/nope",
-        "/en/module/cs-virtual-memory/nope",
+        "/en/module/cs-os-virtual-memory/nope",
     ],
 )
 def test_missing_page(visit, missing):
@@ -287,7 +286,7 @@ def test_icons(visit, icon):
     assert response.headers["content-type"].startswith("image/")
 
 
-@pytest.mark.parametrize("path", ["/de", "/de/nope", lesson_path("cs-shell/pipes", "de")])
+@pytest.mark.parametrize("path", ["/de", "/de/nope", lesson_path("cs-base-shell/pipes", "de")])
 def test_prototype(visit, path):
     page = visit(path, status=404 if "nope" in path else 200)
     expect(page.locator(".prototype")).to_contain_text("ein Prototyp")
@@ -300,7 +299,7 @@ def test_landing(visit, language):
     expect(page.locator(".rows .row")).to_have_count(3)
     first = page.locator(".row b").first
     expect(first).to_have_text(
-        "Learn to code" if language == "en" else "Programmieren lernen"
+        "Learn to program" if language == "en" else "Programmieren lernen"
     )
     help = page.locator("footer a")
     expect(help).to_have_attribute("href", re.compile("^https://github.com/"))

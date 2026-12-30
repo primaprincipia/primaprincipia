@@ -626,13 +626,13 @@ mod tests {
     async fn only_modules_in_the_plan_can_be_active() {
         let folder = TempDir::new().unwrap();
         let db = open(&folder).await;
-        let shell = original().module("cs-shell");
+        let shell = original().module("cs-base-shell");
         let active = async |user| Vec::from_iter(all(&db, user).await.unwrap().active).concat();
         set_active(&db, 1, shell, true).await.unwrap();
         assert_eq!(active(1).await, "");
 
         let sql = "INSERT INTO module_enrollment (user, module, explicit)
-            VALUES (1, 'shell', 1), (2, 'cs-shell', 1)";
+            VALUES (1, 'cs-shell', 1), (2, 'cs-base-shell', 1)";
         db.execute(sql, ()).await.unwrap();
         set_active(&db, 1, shell, true).await.unwrap();
         // The first date stays.
@@ -644,13 +644,13 @@ mod tests {
         let since: i64 = rows.next().await.unwrap().unwrap().get(0).unwrap();
         drop(rows);
         assert_eq!(since, 5);
-        assert_eq!(active(1).await, "cs-shell");
-        assert!(all(&db, 1).await.unwrap().picked.contains("cs-shell"));
+        assert_eq!(active(1).await, "cs-base-shell");
+        assert!(all(&db, 1).await.unwrap().picked.contains("cs-base-shell"));
         assert_eq!(active(2).await, "");
 
         set_active(&db, 1, shell, false).await.unwrap();
         assert_eq!(active(1).await, "");
-        assert_eq!(modules(&db, 1).await, "shell");
+        assert_eq!(modules(&db, 1).await, "cs-shell");
     }
 
     #[tokio::test]

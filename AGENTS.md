@@ -88,10 +88,11 @@ What we agreed on, and why. These can change, but not by accident.
 - Subject → topic → module → lesson. A module is about a chapter, a lesson is
   one sitting.
 - Each module has a home in one topic, and others can list it too.
-- A module has a stable `id:`, such as `cs-shell`: a short subject and a name.
-  The topic is left out, because modules can move between topics. Dependencies,
-  courses, links and saved progress use the id, so folders and paths can change
-  without breaking them.
+- A module has a stable `id:`, such as `cs-base-shell`: short names of its subject
+  and topic, and its own. It is only used internally: dependencies, courses, links
+  and saved progress use it, so folders and paths can change without breaking
+  them. If a module moves to another topic, it can keep its id.
+- A module without lessons lists what it will teach, as in `docs/curriculum.md`.
 - Dependencies are between modules, not lessons. `needs` is for what a module
   uses without explaining, `helps` for what only deepens the understanding.
   Nothing is locked: readers can skip what they know.
@@ -140,8 +141,8 @@ What we agreed on, and why. These can change, but not by accident.
 - Broken content fails the build: unknown ids, circular dependencies, dead
   links, unlisted files.
 
-The current modules, dependencies and courses are mostly placeholders to try
-out the structure.
+The computer science modules come from `docs/curriculum.md`. Most have no lessons
+yet, and those of the other subjects are placeholders.
 
 ### Lessons
 

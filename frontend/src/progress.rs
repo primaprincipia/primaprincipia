@@ -105,7 +105,7 @@ impl Progress {
         });
     }
 
-    /// By the key of a lesson, such as `cs-shell/pipes`.
+    /// By the key of a lesson, such as `cs-base-shell/pipes`.
     pub fn set_lesson(self, key: &str, done: bool) {
         self.set(key.to_owned(), done);
     }
@@ -220,7 +220,11 @@ impl Progress {
         let id = &module.id;
         let done = match &module.exam {
             Some(exam) => self.lesson(exam),
-            None => module.planned == 0 && module.lessons.iter().all(|l| self.lesson(l)),
+            // The same as in the catalog
+            None => {
+                let has_all = module.planned == 0 && !module.lessons.is_empty();
+                has_all && module.lessons.iter().all(|l| self.lesson(l))
+            }
         };
         if done {
             State::Done

@@ -1,6 +1,6 @@
 ---
 title: Programmieren
-original: "1a3013a3"
+original: "bbfcc1d0"
 ---
 
-Programme schreiben, vom ersten Skript bis zur eigenen Speicherverwaltung.
+Programme schreiben, und die Sprachen dafür.

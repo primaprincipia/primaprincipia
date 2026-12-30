@@ -481,9 +481,9 @@ mod tests {
         for sql in [
             "INSERT INTO user (name) VALUES ('Ada'), ('Eve')",
             "INSERT INTO module_enrollment (user, module, explicit, active_since) VALUES
-                (1, 'cs-shell', 1, 0), (1, 'cs-virtual-memory', 1, NULL)",
+                (1, 'cs-base-shell', 1, 0), (1, 'cs-os-virtual-memory', 1, NULL)",
             "INSERT INTO finished_lesson (user, module, lesson, at) VALUES
-                (1, 'cs-shell', 'pipes', 20)",
+                (1, 'cs-base-shell', 'pipes', 20)",
         ] {
             db.execute(sql, ()).await.unwrap();
         }
@@ -506,7 +506,7 @@ mod tests {
 
         // Nothing is left of a module that is skipped or done.
         db.execute(
-            "INSERT INTO known_module (user, module) VALUES (1, 'cs-shell')",
+            "INSERT INTO known_module (user, module) VALUES (1, 'cs-base-shell')",
             (),
         )
         .await

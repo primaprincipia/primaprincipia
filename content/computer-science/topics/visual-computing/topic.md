@@ -2,9 +2,9 @@
 title: Visual computing
 modules:
   - images
-  - rasterisation
   - ray-tracing
-  - gpu
+  - rasterisation
+  - shaders
 ---
 
 How computers describe, draw and calculate pictures.

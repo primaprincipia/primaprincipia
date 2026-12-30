@@ -1,13 +1,12 @@
 ---
-id: cs-rasterisation
+id: cs-vc-rasterisation
 title: Rasterisation
-needs: [cs-images, math-matrices]
-formerly: [rasterisation]
-lessons:
-  - planned: From 3D to the screen
-  - planned: Filling triangles
-  - planned: Depth
-  - planned: "Practical: write a small renderer"
+needs: [cs-vc-images, math-matrices]
 ---
 
 How games turn triangles into pixels many times per second.
+
+- From 3D to the screen
+- Filling triangles
+- Depth
+- Practical: write a small renderer

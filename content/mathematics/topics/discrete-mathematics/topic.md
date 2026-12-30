@@ -1,6 +1,8 @@
 ---
 title: Discrete mathematics
 modules:
+  - sets
+  - counting
   - modular-arithmetic
   - graphs
 ---

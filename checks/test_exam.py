@@ -5,10 +5,10 @@ import pytest
 from playwright.sync_api import expect
 
 from content import MODULES
-from reader import agree, go, heading, log_in, module_path, ready, row, too_wide
+from reader import agree, enroll_in, go, heading, log_in, module_path, ready, row, too_wide
 
 EXAMS = [m for m, folder in MODULES.items() if (folder / "exam.md").exists()]
-SHELL = f"{module_path('cs-shell')}/exam"
+SHELL = f"{module_path('cs-base-shell')}/exam"
 
 
 def start(page, button="Start the exam"):
@@ -66,10 +66,10 @@ def test_every_exam(visit, module):
 
 
 def test_passing_finishes_the_module(visit):
-    page = visit(module_path("cs-shell"))
+    page = visit(module_path("cs-base-shell"))
     log_in(page, "Ada Examined")
     for lesson in ("pipes", "first-script"):
-        assert page.request.put(f"/api/progress/cs-shell/{lesson}").ok
+        assert page.request.put(f"/api/progress/cs-base-shell/{lesson}").ok
     page.reload()
     main = page.locator("main")
     expect(main).to_contain_text("Ready for the exam")
@@ -98,32 +98,32 @@ def test_passing_finishes_the_module(visit):
     expect(outcome).to_have_count(0)
     assert {i for i, _ in again} | {i for i, _ in questions} == set(range(12))
     fill(page, again, wrong=2)
-    with page.expect_response("**/api/exam/cs-shell") as saved:
+    with page.expect_response("**/api/exam/cs-base-shell") as saved:
         finish(page)
     assert saved.value.ok
     expect(outcome).to_contain_text("You have passed")
-    outcome.get_by_role("link", name="Back to The shell").click()
+    outcome.get_by_role("link", name="Back to The command line").click()
     expect(main).to_contain_text("✓ Passed")
     # Three lessons are only planned, but the exam is what counts.
     expect(main.locator("p.state").first).to_have_text("Done")
     expect(page.locator(".action")).to_have_count(0)
-    go(page, "/en/computer-science/programming")
-    expect(row(page, "The shell")).to_contain_text("Done")
+    go(page, "/en/computer-science/foundations")
+    expect(row(page, "The command line")).to_contain_text("Done")
     go(page, "/en/profile")
-    expect(page.locator(".feed")).to_contain_text("Passed the exam · The shell")
+    expect(page.locator(".feed")).to_contain_text("Passed the exam · The command line")
     go(page, SHELL)
     expect(main).to_contain_text("You have passed this exam")
 
 
 def test_the_exam_is_the_next_step(visit):
     """The profile leads there once all lessons are finished."""
-    page = visit(module_path("cs-shell"))
+    page = visit(module_path("cs-base-shell"))
     log_in(page, "Ada Continues")
-    page.get_by_role("button", name="Enroll").click()
+    enroll_in(page, "cs-base-shell")
     page.get_by_role("button", name="Make active").click()
     expect(page.get_by_role("button", name="Pause")).to_be_visible()
     for lesson in ("pipes", "first-script"):
-        assert page.request.put(f"/api/progress/cs-shell/{lesson}").ok
+        assert page.request.put(f"/api/progress/cs-base-shell/{lesson}").ok
     go(page, "/en/profile")
     page.locator(".learning").get_by_role("link", name="Continue: Exam").click()
     heading(page, "Exam")
@@ -167,7 +167,7 @@ def test_unsaved(visit):
 
 
 def test_german_on_a_phone(visit):
-    page = visit(f"{module_path('cs-shell', 'de')}/exam", phone=True)
+    page = visit(f"{module_path('cs-base-shell', 'de')}/exam", phone=True)
     ready(page)
     heading(page, "Prüfung")
     page.get_by_role("button", name="Prüfung starten").click()

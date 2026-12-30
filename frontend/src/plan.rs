@@ -434,11 +434,12 @@ pub fn EnrollView(page: &'static Page, this: &'static EnrollPage) -> impl IntoVi
     }
 }
 
-/// "5 lessons, 2 of them ready · 40 min"
+/// "5 lessons, 2 of them ready · 40 min", or that there is nothing yet
 fn extent(choice: &Choice) -> String {
     let ready = choice.module.outline.lessons.len();
     let all = ready + choice.module.outline.planned;
     let lessons = match all {
+        0 => return t("Planned").to_owned(),
         1 => t("1 lesson").to_owned(),
         _ => tf("{} lessons", &[&all]),
     };

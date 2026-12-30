@@ -907,7 +907,9 @@ mod tests {
         let status = browser.send("DELETE", "/api/account").await.status();
         assert_eq!(status, StatusCode::UNAUTHORIZED);
         browser.log_in("github", "ada", "").await;
-        browser.send("PUT", "/api/progress/cs-shell/pipes").await;
+        browser
+            .send("PUT", "/api/progress/cs-base-shell/pipes")
+            .await;
         // Also ends the session on another device.
         let elsewhere = browser.cookies.clone();
         browser.cookies.clear();
@@ -925,46 +927,49 @@ mod tests {
     #[tokio::test]
     async fn progress_needs_an_account() {
         let mut browser = Browser::new().await;
-        let pipes = "/api/progress/cs-shell/pipes";
+        let pipes = "/api/progress/cs-base-shell/pipes";
         let status = browser.send("PUT", pipes).await.status();
         assert_eq!(status, StatusCode::UNAUTHORIZED);
         browser.log_in("github", "ada", "").await;
-        for path in [pipes, "/api/progress/cs-shell"] {
+        for path in [pipes, "/api/progress/cs-base-shell"] {
             let status = browser.send("PUT", path).await.status();
             assert_eq!(status, StatusCode::NO_CONTENT);
         }
         let status = browser
-            .send("PUT", "/api/progress/cs-shell/x")
+            .send("PUT", "/api/progress/cs-base-shell/x")
             .await
             .status();
         assert_eq!(status, StatusCode::NOT_FOUND);
-        browser.send("DELETE", "/api/progress/cs-shell").await;
+        browser.send("DELETE", "/api/progress/cs-base-shell").await;
         let me = browser.status().await.me.unwrap();
-        assert_eq!(Vec::from_iter(me.progress), ["cs-shell/pipes"]);
+        assert_eq!(Vec::from_iter(me.progress), ["cs-base-shell/pipes"]);
     }
 
     #[tokio::test]
     async fn exams_have_to_be_passed() {
         let mut browser = Browser::new().await;
-        let (shell, good) = ("/api/exam/cs-shell", r#"{"correct": 8, "questions": 10}"#);
+        let (shell, good) = (
+            "/api/exam/cs-base-shell",
+            r#"{"correct": 8, "questions": 10}"#,
+        );
         let status = browser.send_json("PUT", shell, good).await.status();
         assert_eq!(status, StatusCode::UNAUTHORIZED);
         browser.log_in("github", "ada", "").await;
         for (path, score, expected) in [
             // Without an exam
-            ("/api/exam/cs-c", good, StatusCode::NOT_FOUND),
+            ("/api/exam/cs-prog-c", good, StatusCode::NOT_FOUND),
             (
                 shell,
                 r#"{"correct": 7, "questions": 10}"#,
                 StatusCode::UNPROCESSABLE_ENTITY,
             ),
-            ("/api/exam/shell", good, StatusCode::NO_CONTENT),
+            ("/api/exam/cs-shell", good, StatusCode::NO_CONTENT),
         ] {
             let status = browser.send_json("PUT", path, score).await.status();
             assert_eq!(status, expected, "{path}");
         }
         let me = browser.status().await.me.unwrap();
-        assert_eq!(Vec::from_iter(me.progress), ["cs-shell/exam"]);
+        assert_eq!(Vec::from_iter(me.progress), ["cs-base-shell/exam"]);
     }
 
     #[tokio::test]
@@ -1020,19 +1025,22 @@ mod tests {
     #[tokio::test]
     async fn plans_need_an_account() {
         let mut browser = Browser::new().await;
-        let shell = "/api/plan/module/cs-shell";
+        let shell = "/api/plan/module/cs-base-shell";
         let status = browser.send("PUT", shell).await.status();
         assert_eq!(status, StatusCode::UNAUTHORIZED);
         browser.log_in("github", "ada", "").await;
         assert_eq!(browser.send("PUT", shell).await.status(), StatusCode::OK);
         let plan = browser.status().await.me.unwrap().plan;
-        assert!(plan.modules.contains("cs-shell") && plan.courses.is_empty());
-        let (path, body) = ("/api/plan/module/cs-c", r#"{"modules": ["cs-python"]}"#);
+        assert!(plan.modules.contains("cs-base-shell") && plan.courses.is_empty());
+        let (path, body) = (
+            "/api/plan/module/cs-prog-c",
+            r#"{"modules": ["cs-arch-pointers"]}"#,
+        );
         browser.send_json("PUT", path, body).await;
         let plan = browser.status().await.me.unwrap().plan;
         assert_eq!(
             Vec::from_iter(plan.modules),
-            ["cs-c", "cs-python", "cs-shell"]
+            ["cs-arch-pointers", "cs-base-shell", "cs-prog-c"]
         );
         // In the language of the page
         let unneeded = browser.send("GET", &format!("{path}/unneeded/de")).await;
@@ -1040,10 +1048,10 @@ mod tests {
             .await
             .unwrap();
         let unneeded: serde_json::Value = serde_json::from_slice(&unneeded).unwrap();
-        assert_eq!(unneeded[0]["module"]["outline"]["id"], "cs-python");
+        assert_eq!(unneeded[0]["module"]["outline"]["id"], "cs-arch-pointers");
         let url = unneeded[0]["module"]["link"]["url"].as_str().unwrap();
         assert!(url.starts_with("/de/"), "{url}");
-        for (path, also) in [(path, r#"["cs-python"]"#), (shell, "[]")] {
+        for (path, also) in [(path, r#"["cs-arch-pointers"]"#), (shell, "[]")] {
             let path = format!("{path}/unenroll");
             let status = browser.send_json("POST", &path, also).await.status();
             assert_eq!(status, StatusCode::OK);

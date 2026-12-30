@@ -7,7 +7,7 @@ from playwright.sync_api import expect
 from reader import go, heading, log_in, too_wide
 
 CARDS = "/en/profile/cards"
-PIPES = "/api/progress/cs-shell/pipes"
+PIPES = "/api/progress/cs-base-shell/pipes"
 
 
 def due(page):

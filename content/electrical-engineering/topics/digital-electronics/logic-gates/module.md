@@ -4,7 +4,6 @@ title: Logic gates
 needs: [math-boolean-algebra]
 helps:
   ee-transistors: what gates are built from
-formerly: [logic-gates]
 lessons:
   - planned: From switches to gates
   - planned: Combining gates

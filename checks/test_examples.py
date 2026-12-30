@@ -9,8 +9,8 @@ import pytest
 
 from content import MODULES, code_blocks, commands, normal, read
 
-PIPES = read("cs-shell/pipes")
-SCRIPT = read("cs-shell/first-script")
+PIPES = read("cs-base-shell/pipes")
+SCRIPT = read("cs-base-shell/first-script")
 
 # Statements that the text of the pipes lesson makes, or that its quiz asks for.
 PIPES_CLAIMS = [
@@ -139,7 +139,7 @@ class Session:
 @pytest.fixture
 def session(tmp_path):
     (tmp_path / "Downloads").mkdir()
-    log = MODULES["cs-shell"] / "files" / "server.log"
+    log = MODULES["cs-base-shell"] / "files" / "server.log"
     shutil.copy(log, tmp_path / "Downloads")
     session = Session(tmp_path)
     yield session
@@ -190,7 +190,7 @@ def test_first_script(session, tmp_path):
 
 def test_translation_listing(tmp_path):
     """The C code of the translation lesson compiles and gives the shown address."""
-    listing = "\n".join(code_blocks(read("cs-virtual-memory/translation"), "c"))
+    listing = "\n".join(code_blocks(read("cs-os-virtual-memory/translation"), "c"))
     source = tmp_path / "translation.c"
     source.write_text(
         f"""

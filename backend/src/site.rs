@@ -95,7 +95,7 @@ pub fn preferred(headers: &HeaderMap) -> &'static Language {
     language::preferred(chosen, text(header::ACCEPT_LANGUAGE).unwrap_or_default())
 }
 
-/// For `/en/module/cs-shell` or `/en/module/cs-shell/pipes`, where that is now.
+/// For `/en/module/cs-base-shell` or `/en/module/cs-base-shell/pipes`, where that is now.
 /// Also for `/en/settings`, which is part of the profile now.
 fn moved(path: &str) -> Option<String> {
     let mut parts = path.split('/').skip(1);
@@ -225,7 +225,7 @@ mod tests {
 
     #[tokio::test]
     async fn pages_are_the_same_for_everyone() {
-        let path = "/de/computer-science/programming/shell/pipes";
+        let path = "/de/computer-science/foundations/shell/pipes";
         let one = get(path, &[]).await;
         assert_eq!(one.status(), StatusCode::OK);
         assert_eq!(header(&one, "cache-control"), PAGE);
@@ -243,7 +243,7 @@ mod tests {
 
     #[tokio::test]
     async fn content_can_be_kept() {
-        let one = get("/content/de/computer-science/programming/shell/pipes", &[]).await;
+        let one = get("/content/de/computer-science/foundations/shell/pipes", &[]).await;
         assert_eq!(header(&one, "content-type"), "application/json");
         assert_eq!(header(&one, "cache-control"), PAGE);
         assert_eq!(header(&one, "cdn-tag"), "changing");
@@ -251,7 +251,7 @@ mod tests {
         assert!(one.contains("\"language\":\"de\"") && one.contains("Programme"));
         // The CDN ignores these, so they can't matter.
         let other = get(
-            "/content/de/computer-science/programming/shell/pipes?language=en",
+            "/content/de/computer-science/foundations/shell/pipes?language=en",
             &[("cookie", "language=en"), ("accept-language", "en")],
         )
         .await;
@@ -260,7 +260,7 @@ mod tests {
 
     #[tokio::test]
     async fn search_engines_list_nothing() {
-        for path in ["/", "/en", "/en/nope", "/files/cs-shell/server.log"] {
+        for path in ["/", "/en", "/en/nope", "/files/cs-base-shell/server.log"] {
             let response = get(path, &[]).await;
             assert_eq!(header(&response, "x-robots-tag"), "noindex", "{path}");
         }
@@ -281,8 +281,8 @@ mod tests {
             "/en/computer-science",
             "/en/computer-science/programming",
             "/en/computer-science/courses/learn-to-code",
-            "/en/computer-science/programming/shell",
-            "/en/computer-science/programming/shell/pipes",
+            "/en/computer-science/foundations/shell",
+            "/en/computer-science/foundations/shell/pipes",
         ] {
             let all: Vec<_> = (0..100)
                 .map(|_| tokio::spawn(async move { text(get(path, &[]).await).await }))
@@ -296,19 +296,19 @@ mod tests {
 
     #[tokio::test]
     async fn languages_dont_mix() {
-        let path = "/computer-science/programming/shell";
+        let path = "/computer-science/foundations/shell";
         let (en, de) = (format!("/en{path}"), format!("/de{path}"));
         let (en, de) = tokio::join!(get(&en, &[]), get(&de, &[]));
-        assert!(text(en).await.contains("The shell"));
-        assert!(text(de).await.contains("Die Shell"));
+        assert!(text(en).await.contains("The command line"));
+        assert!(text(de).await.contains("Die Kommandozeile"));
     }
 
     #[tokio::test]
     async fn permalinks_lead_to_the_current_path() {
-        let shell = "/de/computer-science/programming/shell";
+        let shell = "/de/computer-science/foundations/shell";
         for (from, to) in [
-            ("/de/module/cs-shell", shell.to_owned()),
-            ("/de/module/shell/pipes", format!("{shell}/pipes")),
+            ("/de/module/cs-base-shell", shell.to_owned()),
+            ("/de/module/cs-shell/pipes", format!("{shell}/pipes")),
             ("/de/settings", "/de/profile/settings".to_owned()),
         ] {
             let response = get(from, &[]).await;
@@ -323,12 +323,12 @@ mod tests {
             "/nope",
             "/en/nope",
             "/en/module/nope",
-            "/en/module/cs-shell/pipes/nope",
+            "/en/module/cs-base-shell/pipes/nope",
             "/content/en/nope",
             "/content/xx/mathematics",
             "/content/mathematics",
-            "/files/cs-shell/nope",
-            "/files/cs-shell/..%2Fmodule.md",
+            "/files/cs-base-shell/nope",
+            "/files/cs-base-shell/..%2Fmodule.md",
             "/pkg/nope.js",
         ] {
             let response = get(path, &[]).await;
@@ -339,7 +339,7 @@ mod tests {
 
     #[tokio::test]
     async fn downloads_are_there() {
-        let response = get("/files/cs-shell/server.log", &[]).await;
+        let response = get("/files/cs-base-shell/server.log", &[]).await;
         assert_eq!(header(&response, "content-disposition"), "attachment");
         assert_eq!(text(response).await.lines().count(), 400);
     }

@@ -1,7 +1,6 @@
 ---
 id: ee-circuits
 title: Voltage and current
-formerly: [circuits]
 lessons:
   - planned: Voltage, current and resistance
   - planned: Reading a circuit diagram

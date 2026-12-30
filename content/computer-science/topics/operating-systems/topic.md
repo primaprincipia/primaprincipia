@@ -4,6 +4,11 @@ modules:
   - processes
   - syscalls
   - virtual-memory
+  - concurrency
+  - scheduling
+  - file-systems
+  - building
+  - linking
 ---
 
 The software between your programs and the machine.

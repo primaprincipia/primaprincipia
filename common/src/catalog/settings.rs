@@ -93,7 +93,7 @@ pub(super) struct CourseSettings {
     pub featured: bool,
 }
 
-/// `cs-shell`, or `optional: cs-shell` with `why:` below it.
+/// `cs-base-shell`, or `optional: cs-base-shell` with `why:` below it.
 #[derive(Deserialize)]
 #[serde(
     untagged,

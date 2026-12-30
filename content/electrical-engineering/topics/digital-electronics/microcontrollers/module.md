@@ -1,10 +1,9 @@
 ---
 id: ee-microcontrollers
 title: Microcontrollers
-needs: [ee-circuits, cs-c]
+needs: [ee-circuits, cs-prog-rust]
 helps:
-  cs-processor: what happens inside the chip
-formerly: [microcontrollers]
+  cs-arch-processor: what happens inside the chip
 lessons:
   - planned: Pins, inputs and outputs
   - planned: "Practical: read a sensor"
