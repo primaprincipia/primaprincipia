@@ -24,6 +24,7 @@ Three modules with lessons, and placeholders for others. Needs
   to GHCR, and `deploy.sh` deploys it to Bunny Magic Containers.
 - `docs/production.md`: where the site runs, how deployments work, and which
   settings matter. Read it before changing any of that.
+- `docs/curriculum.md`: a draft of which modules and courses we want.
 - `common/`: what the site, its build script and the server share.
   `catalog.rs` is how the content is organised, with the rules at the top. In
   `catalog/`, `settings.rs` lists what can be set at the top of each file, in

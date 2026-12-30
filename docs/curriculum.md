@@ -1,0 +1,925 @@
+# Curriculum
+
+A draft of what we want to teach, for both of us to edit. Nothing in here is on
+the site until we change `content/`. Computer science comes first, and the other
+subjects only as far as it needs them.
+
+Steps: goals, comparing with other curricula, topics, modules, courses. Lessons
+are planned later, one module at a time.
+
+How to edit: change anything, delete what you don't want, and write `TODO` or a
+question next to what you aren't sure about.
+
+## About this plan
+
+### Decided
+
+- Practical. Universities often teach too much theory with too little practice.
+- Opinionated: few languages, and one way to do things.
+- Rust is the main language of computer science. Bash and Python come next.
+- One Linux distribution, required for all practical work. WSL2 on Windows, UTM
+  on macOS.
+- Mathematics lives in its own subject, and other modules need it from there.
+- Every computer science module has at least one practical lesson.
+- Ubuntu LTS, because it is the default in WSL2 and also runs on ARM.
+- Every topic and every module has an id, which is only used internally. That of a
+  module starts with its topic, such as `cs-base-intro`.
+
+### Suggested, not decided
+
+- C only for reading, because Linux and most libraries are described in it. No
+  Go or Zig, they add few ideas beyond Rust and C.
+- Languages and ideas are separate modules. An idea is taught in a language that
+  the reader already knows.
+
+### Open questions
+
+1. Is Rust the first language for complete beginners, or Python, with Rust right
+   after? This draft assumes Rust.
+2. Do we want a functional language, such as Haskell, or is Rust enough?
+3. Do we want object-oriented programming at all? If so, is Python enough for it?
+4. Which processor do we teach assembly for? Most PCs are x86, but Linux on newer
+   Macs runs on ARM.
+5. What about readers who already use another Linux distribution?
+6. What do we use for GPU computing? CUDA is what most people use, but only runs
+   on Nvidia cards, so not on Macs. WebGPU runs on almost any computer, even
+   within a lesson, but has fewer features.
+
+### Goals
+
+What readers can do in the end. Each could become a course.
+
+| Goal | Course |
+| -- | -- |
+| Use Linux from the command line, and write programs that solve their own problems | Learn to program |
+| Explain what happens between a line of code and the processor | How computers work |
+| Choose data structures and algorithms, and say why they are fast enough | Algorithms |
+| Build a program that talks to others over a network and stores data | Networks and data |
+| Write software that keeps working while several people change it | Reliable software |
+| Explain how systems are attacked, and protect their own | Security foundations |
+| Draw a 3D world from nothing | Computer graphics from scratch |
+| Explain how a machine learns, and train a small model from scratch | Machine learning from scratch |
+| Build a compiler for a small language of their own | Build a compiler |
+| Build up a computer from its smallest parts | From transistors to programs |
+
+### How to read the modules
+
+Each says which modules it needs, what it is for, what it teaches, and what
+readers do in its practical part. The points are a first idea, not a list of
+lessons. Apart from a few lessons, everything on the site today is only a
+placeholder.
+
+## Foundations (cs-base)
+
+### Introduction to computer science (cs-base-intro)
+
+What it is about, why it is interesting, and which questions it answers. Works
+in the browser.
+
+- What computer science is, beyond programming
+- One small question from each topic, such as how a map finds the shortest way
+- What a computer does, from a key press to the screen
+- How the modules and courses fit together
+
+### Setting up Linux (cs-base-linux)
+
+A working Linux on any computer, with an editor and Rust.
+
+- What an operating system and a distribution are
+- What a virtual machine is
+- WSL2 on Windows, UTM on macOS, nothing to do on Linux
+- Installing software with the package manager
+- An editor, and Rust
+- Practical: compile and run a first program, without understanding it yet
+
+### The command line (cs-base-shell)
+
+*Needs Setting up Linux (cs-base-linux).*
+
+Commands, files, pipes, a first script.
+
+- Terminal and shell, commands with options and arguments, getting help
+- The tree of folders, absolute and relative paths
+- Creating, copying, moving and deleting files, wildcards
+- Output, redirection, pipes
+- Variables, quoting, `PATH`
+- Practical: a first script
+
+### Version control (cs-base-git)
+
+*Needs The command line (cs-base-shell).*
+
+Commits, branches, working with others.
+
+- Commits and history
+- Branches and merging
+- Undoing mistakes
+- Practical: contribute to a project
+
+### Computer science and society (cs-base-society)
+
+What software does to people, and what those who write it are responsible for.
+
+- How we got here: a short history of computing
+- Privacy, and what data says about someone
+- When programs treat people unfairly
+- Who owns software: licences and open source
+- Technology that can be used for good and for harm
+- Making decisions when there is no right answer
+- How much energy computers use
+- Practical: find out what a website or an app stores about you
+
+## Programming (cs-prog)
+
+### Introduction to programming (cs-prog-intro)
+
+*Needs The command line (cs-base-shell).*
+
+What a program does. Values, functions, decisions, loops. In Rust.
+
+- What a program is, and what programming is for
+- Values and types
+- Names for values
+- Functions
+- Decisions and loops
+- Reading error messages
+- Practical: a small game or tool in the terminal
+
+### Rust (cs-prog-rust)
+
+*Needs Introduction to programming (cs-prog-intro).*
+
+Ownership, own types, traits, errors, collections.
+
+- Structs, enums and `match`
+- Ownership and borrowing
+- `String` and `&str`
+- Errors with `Option` and `Result`
+- Vectors and hash maps
+- Traits and generics
+- Recursion
+- Reading and writing files
+- Practical: a command-line tool
+
+### Bash scripting (cs-prog-bash)
+
+*Needs The command line (cs-base-shell), Introduction to programming
+(cs-prog-intro).*
+
+Conditions, loops, exit codes, and when to use something else.
+
+- Exit codes and conditions
+- Loops over files and lines
+- Functions and arguments
+- Common mistakes, and how to find them
+- When to use Python or Rust instead
+- Practical: automate a chore
+
+### Python (cs-prog-python)
+
+*Needs Introduction to programming (cs-prog-intro).*
+
+A second language: what is different, and what it is good for.
+
+- What is different from Rust: no compiler, types are checked while running
+- Lists, dictionaries, comprehensions
+- Packages and virtual environments
+- Practical: analyse a file of data
+
+### Functional programming (cs-prog-functional)
+
+*Needs Rust (cs-prog-rust).*
+
+Closures, iterators, pattern matching, avoiding state. In Rust.
+
+- Functions as values, closures
+- Iterators: `map`, `filter`, `fold`
+- Values that don't change, and why that helps
+- Recursion
+- Practical: rewrite a program with loops
+
+### Asynchronous programming (cs-prog-async)
+
+*Needs Concurrency (cs-os-concurrency), How networks work (cs-net-basics).*
+
+How one program handles thousands of things that mostly wait, such as network
+connections, without a thread for each.
+
+- Waiting or computing: when async helps, and when threads are better
+- Futures, `async` and `await`
+- What a runtime does: an event loop, step by step
+- Doing several things at once, timeouts and cancelling
+- Common mistakes: blocking the runtime, holding a lock while waiting
+- Practical: a chat server
+
+### Programs with an interface (cs-prog-interfaces)
+
+*Needs Rust (cs-prog-rust).*
+
+Most programs that people use wait for a click or a key, and then react.
+
+- Events, and code that reacts to them
+- State, and keeping the screen in step with it
+- Buttons, fields and layout
+- Staying responsive during slow work
+- Practical: a small app with a window
+
+### Object-oriented programming (cs-prog-objects)
+
+*Needs Python (cs-prog-python).*
+
+Classes and inheritance, and when they help. Optional, in Python.
+
+- Objects and classes
+- Inheritance, and why many avoid it
+- Interfaces, compared with traits
+- Practical: the same program with and without classes
+
+### Reading C (cs-prog-c)
+
+*Needs Rust (cs-prog-rust), Pointers (cs-arch-pointers).*
+
+Enough to read manuals, headers and small programs.
+
+- Types, functions, headers
+- Pointers and arrays
+- Strings that end with a zero
+- What Rust checks and C doesn't
+- Practical: read a manual page and use its function from Rust
+
+### Building an interpreter (cs-prog-interpreter)
+
+*Needs Rust (cs-prog-rust), Lists, trees and hash tables (cs-alg-structures).*
+
+From text to a tree to a result, for a small language of our own.
+
+- From text to tokens
+- From tokens to a tree
+- Working out the result
+- Variables and functions of our own language
+- Bytecode and just-in-time compilation
+- Practical: a small language that can run programs
+
+### Building a compiler (cs-prog-compiler)
+
+*Needs Building an interpreter (cs-prog-interpreter), Reading assembly
+(cs-arch-assembly).*
+
+Types, generating machine code, simple optimisations.
+
+- Checking types
+- A simpler form in between
+- Generating machine code
+- Where variables go: registers and the stack
+- Simple optimisations
+- Practical: compile our own language
+
+## Algorithms and theory (cs-alg)
+
+### Cost of an algorithm (cs-alg-cost)
+
+*Needs Rust (cs-prog-rust).*
+
+How work grows with the input, by measuring and by counting.
+
+- Measuring a program
+- Counting steps
+- Big O notation, and what it hides
+- Best, worst and average case
+- Practical: find out why a program is slow
+
+### Lists, trees and hash tables (cs-alg-structures)
+
+*Needs Cost of an algorithm (cs-alg-cost).*
+
+How they work, what they cost, and which to choose.
+
+- Growing arrays and linked lists
+- Stacks and queues
+- Search trees
+- Hash tables
+- Heaps and priority queues
+- Practical: write a hash table
+
+### Sorting and searching (cs-alg-sorting)
+
+*Needs Cost of an algorithm (cs-alg-cost).*
+
+Classic algorithms, and recursion.
+
+- Binary search
+- Simple sorting, and why it is slow
+- Merge sort and quicksort
+- Divide and conquer
+- Practical: compare them on real data
+
+### Designing algorithms (cs-alg-design)
+
+*Needs Sorting and searching (cs-alg-sorting).*
+
+Ways to approach a problem for which there is no ready-made algorithm.
+
+- Trying everything, and backtracking
+- Greedy algorithms, and when they fail
+- Dynamic programming
+- Good enough answers
+- Invariants: showing that a loop is right
+- Practical: solve the same problem in three ways
+
+### Graph algorithms (cs-alg-graphs)
+
+*Needs Lists, trees and hash tables (cs-alg-structures), Graphs (math-graphs).*
+
+Shortest paths, and problems that are graphs in disguise.
+
+- Storing a graph
+- Breadth-first and depth-first search
+- Shortest paths with Dijkstra's algorithm
+- Order of dependencies
+- Minimum spanning trees
+- Practical: find the way on a map
+
+### Automata and languages (cs-alg-automata)
+
+*Needs Introduction to programming (cs-prog-intro).*
+
+State machines, regular expressions, grammars.
+
+- State machines
+- Regular expressions
+- Grammars
+- What each of them can't describe
+- Practical: write a small regular expression engine
+
+### Limits of computers (cs-alg-limits)
+
+*Needs Automata and languages (cs-alg-automata), Cost of an algorithm
+(cs-alg-cost).*
+
+What can't be computed, and what takes too long.
+
+- Turing machines
+- The halting problem
+- P and NP
+- What to do about problems that are too hard
+- Practical: solve a hard puzzle with a solver
+
+## Computers (cs-arch)
+
+### Binary and hexadecimal (cs-arch-binary)
+
+Bits, bytes, masks.
+
+- Bits and bytes
+- Hexadecimal
+- Masks and flags
+- Practical: read a file byte by byte
+
+### Numbers and text (cs-arch-numbers)
+
+*Needs Binary and hexadecimal (cs-arch-binary).*
+
+Negative numbers, floating point, Unicode.
+
+- Two's complement
+- Overflow
+- Floating point, and why 0.1 + 0.2 isn't 0.3
+- Unicode and UTF-8
+- Detecting and correcting errors
+- Practical: decode UTF-8
+
+### The processor (cs-arch-processor)
+
+*Needs Binary and hexadecimal (cs-arch-binary).*
+
+Fetch, decode, execute, pipelines.
+
+- Registers and instructions
+- Fetch, decode, execute
+- Pipelines
+- Branch prediction
+- Practical: write a small simulator
+
+### Pointers (cs-arch-pointers)
+
+*Needs Rust (cs-prog-rust), Binary and hexadecimal (cs-arch-binary).*
+
+Memory as numbered bytes, and addresses in it.
+
+- Memory as numbered bytes
+- Addresses and references
+- Arrays and slices
+- What goes wrong without Rust's rules
+- Practical: look at the memory of a program with a debugger
+
+### Stack and heap (cs-arch-memory)
+
+*Needs Pointers (cs-arch-pointers).*
+
+Where a program keeps its data.
+
+- Function calls and stack frames
+- The heap
+- Who frees memory: ownership, garbage collection, or the programmer
+- Practical: write a small allocator
+
+### Reading assembly (cs-arch-assembly)
+
+*Needs The processor (cs-arch-processor), Pointers (cs-arch-pointers).*
+
+What the compiler makes of a function.
+
+- Registers and instructions of a real processor
+- Decisions and loops
+- Function calls
+- Practical: step through a program
+
+### Caches (cs-arch-caches)
+
+*Needs The processor (cs-arch-processor), Stack and heap (cs-arch-memory).*
+
+Why some programs are much faster than others.
+
+- The memory hierarchy
+- Cache lines, and how a cache finds data
+- Why the order of loops matters
+- Practical: measure your caches
+
+### Making programs fast (cs-arch-performance)
+
+*Needs Cost of an algorithm (cs-alg-cost), Caches (cs-arch-caches), Concurrency
+(cs-os-concurrency).*
+
+How to find out what makes a program slow, and what can be done about it.
+
+- Latency and throughput, and how long common things take
+- Measuring properly, and benchmarks that mislead
+- Finding the slow part with a profiler
+- Using several cores, and why that has limits
+- Working on several values at once (SIMD)
+- Practical: make a slow program ten times faster
+
+### GPU computing (cs-arch-gpu)
+
+*Needs Rust (cs-prog-rust), Caches (cs-arch-caches).*
+
+Thousands of threads, and how to keep them fed with data.
+
+- Why a GPU is fast, and at what
+- Threads in groups
+- Moving data to the GPU and back
+- Shared memory
+- Practical: speed up a program from another module
+
+## Operating systems (cs-os)
+
+### Files and processes (cs-os-processes)
+
+*Needs The command line (cs-base-shell).*
+
+What a process is, how one starts another.
+
+- What a process is
+- Fork and exec
+- File descriptors, and what a pipe really is
+- Permissions
+- Signals
+- Practical: write a small shell
+
+### System calls (cs-os-syscalls)
+
+*Needs Files and processes (cs-os-processes), Reading C (cs-prog-c).*
+
+How a program asks the kernel for something.
+
+- User mode and kernel mode
+- Crossing into the kernel
+- What the standard library does for us
+- Practical: trace a program
+
+### Virtual memory (cs-os-virtual-memory)
+
+*Needs Pointers (cs-arch-pointers), Files and processes (cs-os-processes).*
+
+Why each process has its own memory.
+
+- Translating addresses
+- Page tables
+- The TLB
+- What it makes possible: sharing, swapping, protection
+- Practical: explore the memory of a process
+
+### Concurrency (cs-os-concurrency)
+
+*Needs Rust (cs-prog-rust), Files and processes (cs-os-processes).*
+
+Threads, locks, channels, and what goes wrong.
+
+- Threads
+- Data races, and how Rust prevents them
+- Locks and deadlocks
+- Channels
+- Practical: a program that uses all cores
+
+### Scheduling (cs-os-scheduling)
+
+*Needs Files and processes (cs-os-processes), The processor (cs-arch-processor).*
+
+How hundreds of programs share a few processor cores.
+
+- Switching between processes
+- Interrupts and timers
+- Who is next: common strategies, and what is fair
+- Priorities, and what goes wrong with them
+- Practical: simulate a scheduler, and compare strategies
+
+### File systems (cs-os-files)
+
+*Needs Files and processes (cs-os-processes), Rust (cs-prog-rust), Binary and
+hexadecimal (cs-arch-binary).*
+
+How a disk full of numbered blocks turns into files and folders.
+
+- Disks, blocks and drivers
+- Where a file is stored: inodes and folders
+- What happens when the power fails
+- Files that aren't on a disk, such as those in `/proc`
+- Practical: read the files from a disk image
+
+### From source to program (cs-os-building)
+
+*Needs Rust (cs-prog-rust).*
+
+Compiling, linking, build tools.
+
+- The stages of a build
+- Object files and symbols
+- Static linking
+- What a build tool does
+- Practical: build a program by hand
+
+### Dynamic linking (cs-os-linking)
+
+*Needs From source to program (cs-os-building), Virtual memory
+(cs-os-virtual-memory).*
+
+How programs share libraries.
+
+- Shared libraries
+- Relocations and the GOT
+- How a program starts
+- Practical: replace a function of a running program
+
+## Networks and data (cs-net)
+
+### How networks work (cs-net-basics)
+
+*Needs Binary and hexadecimal (cs-arch-binary), The command line
+(cs-base-shell).*
+
+Packets, addresses, TCP, names.
+
+- Packets and layers
+- Addresses and routing
+- TCP and UDP
+- Names and DNS
+- Practical: watch your own traffic
+
+### The web (cs-net-web)
+
+*Needs How networks work (cs-net-basics), Rust (cs-prog-rust).*
+
+HTTP, servers, what a browser does.
+
+- HTTP requests and responses
+- What a server does
+- Cookies and logging in
+- What a browser does with a page
+- Practical: write a web server
+
+### Databases (cs-net-databases)
+
+*Needs Introduction to programming (cs-prog-intro).*
+
+Tables, SQL, indexes, transactions.
+
+- Tables and relations
+- SQL
+- Designing tables, and normal forms
+- Indexes, and why they are fast
+- Transactions
+- Databases without tables
+- Practical: a program that stores its data in SQLite
+
+### Distributed systems (cs-net-distributed)
+
+*Needs How networks work (cs-net-basics), Concurrency (cs-os-concurrency).*
+
+What changes when parts can fail.
+
+- What can fail, and how you notice
+- Time and order
+- Copies of data
+- Consensus
+- Practical: a key-value store on several computers
+
+## Security (cs-sec)
+
+### Cryptography basics (cs-sec-crypto)
+
+*Needs Binary and hexadecimal (cs-arch-binary).*
+
+Keys, hashes, encryption.
+
+- Secrets and keys
+- Hash functions
+- Encrypting and authenticating
+- Randomness
+- Storing passwords
+- Practical: encrypt a file with a good library
+
+### Public-key cryptography (cs-sec-public-key)
+
+*Needs Cryptography basics (cs-sec-crypto), Modular arithmetic
+(math-modular-arithmetic).*
+
+Agreeing on keys, signatures.
+
+- Agreeing on a key
+- RSA and elliptic curves
+- Signatures
+- Certificates and TLS
+- Practical: inspect a secure connection
+
+### Common vulnerabilities (cs-sec-vulnerabilities)
+
+*Needs Stack and heap (cs-arch-memory), Reading C (cs-prog-c).*
+
+Buffer overflows, untrusted input.
+
+- Buffer overflows
+- Injection
+- How to think about attackers
+- Practical: find and fix a vulnerability
+
+### Network and web security (cs-sec-web)
+
+*Needs The web (cs-net-web), Cryptography basics (cs-sec-crypto), Databases
+(cs-net-databases).*
+
+How websites and networks are attacked, and how to protect your own.
+
+- Thinking through who could attack what
+- SQL injection
+- Attacks through the browser: cross-site scripting and forged requests
+- Logging in: passwords, sessions, second factors
+- Access rights, and how they are forgotten
+- Overloading a server
+- Listening to a network, and firewalls
+- Practical: attack a small website made for that, then repair it
+
+### Post-quantum cryptography (cs-sec-post-quantum)
+
+*Needs Public-key cryptography (cs-sec-public-key), Matrices (math-matrices).*
+
+What quantum computers would break, and what replaces it.
+
+- What a quantum computer is good at, and what not
+- Shor's and Grover's algorithms, only the idea
+- Lattices, and learning with errors
+- ML-KEM and ML-DSA
+- Why to switch before there are quantum computers
+- Practical: a toy version of a lattice scheme
+
+## Software engineering (cs-swe)
+
+### Unit testing (cs-swe-unit-testing)
+
+*Needs Rust (cs-prog-rust).*
+
+What makes a good test.
+
+- What makes a good test
+- Testing code that is hard to test
+- Tests first, or later
+- What tools find without running the program
+- Practical: test an existing program
+
+### Debugging (cs-swe-debugging)
+
+*Needs Rust (cs-prog-rust).*
+
+A method for finding mistakes, instead of changing things until it works.
+
+- Reading error messages and backtraces
+- Reproducing a problem, and making it smaller
+- Guessing, checking, and ruling things out
+- Using a debugger
+- Logging
+- Practical: find the mistakes in a broken program
+
+### Property testing (cs-swe-property-testing)
+
+*Needs Unit testing (cs-swe-unit-testing).*
+
+Finding mistakes that nobody thought of.
+
+- From examples to properties
+- Shrinking a failure
+- Fuzzing
+- Practical: find a bug nobody thought of
+
+### Software architecture (cs-swe-architecture)
+
+*Needs Rust (cs-prog-rust).*
+
+Dividing a program into parts.
+
+- Modules and interfaces
+- Dependencies
+- Changing a design later
+- When to break the rules
+- Design patterns, and when they get in the way
+- Practical: restructure a program
+
+### Building software together (cs-swe-teams)
+
+*Needs Version control (cs-base-git), Unit testing (cs-swe-unit-testing), Software
+architecture (cs-swe-architecture).*
+
+How several people work on one program without getting in each other's way.
+
+- Finding out what is needed
+- Dividing up the work
+- Reviewing changes
+- Refactoring, and dealing with old code
+- Checking every change automatically
+- Writing documentation
+- Practical: plan and build a small project, best with others
+
+### Designing for people (cs-swe-design)
+
+*Needs Programs with an interface (cs-prog-interfaces).*
+
+Programs are often hard to use because nobody watched someone use them.
+
+- Finding out what people need
+- Sketches and prototypes
+- Watching people try it
+- Accessibility: programs that everyone can use
+- Practical: test an app with somebody, and improve it
+
+### Programming with AI (cs-swe-ai)
+
+*Needs Unit testing (cs-swe-unit-testing), Debugging (cs-swe-debugging), Software
+architecture (cs-swe-architecture).*
+
+AI can write code quickly, but someone still has to know whether it is right. This
+comes late, so that readers can judge that themselves.
+
+- What these tools are good at, and what not
+- Describing a task well
+- Reading and checking code that you didn't write
+- Tests as a safety net
+- Licences, secrets and private data
+- Learning with AI, without letting it do the thinking
+- Practical: build a feature with AI, and find what it got wrong
+
+## Visual computing (cs-vc)
+
+### Images and colour (cs-vc-images)
+
+*Needs Rust (cs-prog-rust), Binary and hexadecimal (cs-arch-binary).*
+
+Pixels, colour, image files.
+
+- Pixels
+- Colour and light
+- Why brightness isn't linear
+- Compression
+- Practical: write an image file
+
+### Ray tracing (cs-vc-ray-tracing)
+
+*Needs Images and colour (cs-vc-images), Vectors (math-vectors).*
+
+Following light through a scene.
+
+- Rays and spheres
+- Light and shadow
+- Reflection
+- Practical: write a ray tracer
+
+### Rasterisation (cs-vc-rasterisation)
+
+*Needs Images and colour (cs-vc-images), Matrices (math-matrices).*
+
+Drawing triangles.
+
+- From 3D to the screen
+- Filling triangles
+- Depth
+- Practical: write a small renderer
+
+### Shaders (cs-vc-shaders)
+
+*Needs Rasterisation (cs-vc-rasterisation).*
+
+Drawing with the GPU. Today called "Programming the GPU".
+
+- The stages of drawing on a GPU
+- Vertex and fragment shaders
+- Textures and light
+- Practical: an animated scene
+
+## Artificial intelligence (cs-ai)
+
+### Search and games (cs-ai-search)
+
+*Needs Graph algorithms (cs-alg-graphs).*
+
+Finding a good move by looking ahead.
+
+- Problems as states and moves
+- Looking ahead with minimax
+- Leaving out what can't matter
+- Good guesses with heuristics
+- Planning several steps to a goal
+- Practical: a program that plays a game
+
+### Learning from data (cs-ai-learning)
+
+*Needs Python (cs-prog-python), Probability (math-probability), Statistics (math-statistics).*
+
+Fitting a model, and noticing when it fools you.
+
+- Fitting a line
+- Training and test data
+- Overfitting
+- Sorting things into classes
+- Bias in the data
+- Learning from rewards
+- Practical: predict something from real data
+
+### Neural networks (cs-ai-neural-networks)
+
+*Needs Learning from data (cs-ai-learning), Matrices (math-matrices),
+Derivatives (math-derivatives).*
+
+Building and training a small one from scratch.
+
+- One neuron
+- Layers
+- Learning by following the slope
+- Backpropagation
+- Practical: recognise handwritten digits without a library
+
+### Language models (cs-ai-language-models)
+
+*Needs Neural networks (cs-ai-neural-networks).*
+
+How a machine predicts text.
+
+- Text as numbers
+- Predicting the next word
+- Attention
+- What they can't do, and why they make things up
+- Practical: train a tiny one
+
+## From other subjects
+
+- **Mathematics:** Logic and proofs, Boolean algebra, Modular arithmetic, Graphs,
+  Vectors, Matrices and Derivatives are there. Four are missing: Sets,
+  functions and proofs (math-sets), Counting (math-counting), Probability
+  (math-probability) and Statistics (math-statistics). We only add what a
+  computer science module uses, and plan the rest with the subject.
+- **Electrical engineering:** Digital logic is there, as Logic gates (up to an
+  adder) and Circuits that remember (up to registers). The next step would be a
+  module that builds a small processor from them. Embedded programming would be
+  the existing module Microcontrollers, with Rust instead of C.
+
+## Courses
+
+Filled in once the modules are settled, with modules in the order in which to
+learn them. A first example:
+
+**Learn to program:** Introduction to computer science, Setting up Linux, The
+command line, Introduction to programming, Rust, Version control (optional),
+Bash scripting (optional)
+
+## Comparing with others
+
+Which subjects they cover, never their content.
+
+- [x] TU Darmstadt, B.Sc. Informatik, module handbook of 2022. All that the
+  compulsory modules and core electives teach, and the titles of the free electives.
+  - Possible later, as optional modules: proving programs correct, simulation and
+    robotics, computer vision, distributed ledgers, and hardware description
+    languages (electrical engineering).
+  - Left out: formal proof calculi, the theory of semantics and scientific
+    writing, because they prepare for research.
+- [x] CS2023, the guidelines of ACM, IEEE and AAAI. All that they expect of every
+  graduate, and the titles of the rest.
+  - Possible later, as optional modules: mobile apps and games.
+  - Left out: logic programming, forensics and quantum hardware.
+- [ ] Open courses and textbooks, to be chosen
