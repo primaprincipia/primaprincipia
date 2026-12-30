@@ -10,8 +10,8 @@ Three modules with lessons, and placeholders for others. Needs
     just check   # everything that CI runs, `just check firefox` for one browser
     just image   # builds the container image and checks it, needs podman
 
-- `content/<subject>/`: a subject, with a `subject.md`, its `courses/` and its
-  `topics/`.
+- `content/<subject>/`: a subject, with a `subject.md`, its `courses/`, its
+  `concepts/` and its `topics/`.
 - `content/<subject>/topics/<topic>/<module>/`: a module, with a `module.md`,
   its lessons, an `exam.md` if it has one, and `files/` for download.
 - `content/**/*.de.md`: translations, next to their originals.
@@ -54,6 +54,7 @@ Three modules with lessons, and placeholders for others. Needs
   - `lesson.rs`: lesson page. Figures sit beside the text, or within it on small
     screens.
   - `exam.rs`: the exam of a module.
+  - `concept.rs`: concepts, and the box that explains them beside a link.
   - `figures/`: code, tables, terminals and interactive drawings.
   - `machine.rs`, `vm.rs`, `pipeline.rs`: the simulations behind them.
   - `pages.rs`: loads pages and shows them: landing page, subjects, topics,
@@ -162,6 +163,18 @@ yet, and those of the other subjects are placeholders.
   is no animation library.
 - Small screens have to be readable, but aren't the focus.
 
+### Concepts
+
+- A concept is one idea, explained briefly on a page of its own. Any text can link to
+  it, so that readers can look up what they have forgotten, and lessons don't have to
+  explain it again.
+- Its first paragraph is the short version, which makes sense on its own. A box shows
+  it when the pointer rests on a link or the keyboard reaches one. On touch screens
+  and without JavaScript, the link just leads to the page.
+- Lessons say which concepts they introduce. Several can introduce the same one, each
+  in its own depth, and the concept lists them in the order in which to learn them.
+- Ids are unique across all subjects. A concept doesn't need a lesson yet.
+
 ### Languages
 
 - English is the original. A missing translation falls back to it, so a
@@ -225,8 +238,8 @@ yet, and those of the other subjects are placeholders.
   only shows those in the plan.
 - URLs follow the folders: `/en/<subject>`, `/en/<subject>/<topic>`,
   `/en/<subject>/<topic>/<module>`,
-  `/en/<subject>/<topic>/<module>/<lesson>` and
-  `/en/<subject>/courses/<course>`. `/en/login`,
+  `/en/<subject>/<topic>/<module>/<lesson>`, `/en/<subject>/courses/<course>` and
+  `/en/<subject>/concepts/<concept>`. `/en/login`,
   `/en/profile` and everything below it are about the account: `settings`,
   `plan`, `schedule`, `activity` and `cards`.
 - The profile is where readers find everything that is theirs, and their name in

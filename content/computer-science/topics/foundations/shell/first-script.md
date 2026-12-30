@@ -1,6 +1,7 @@
 ---
 title: "Practical: a first script"
 minutes: 20
+introduces: [exit-status]
 license: CC BY-SA 4.0
 license_url: https://creativecommons.org/licenses/by-sa/4.0/
 ---
@@ -346,7 +347,7 @@ What happens if you run `./top-errors` without a file name? `$1` is empty then, 
 
 It's better to check first. `$#` is the number of arguments, and `-lt` means "less than". So if there is less than one argument, the script says how to use it, and ends. The spaces inside the brackets are required.
 
-Two details matter here. `>&2` sends the message to standard error, so that it doesn't end up in a file or another program with the results. And `exit 1` ends the script and reports that something went wrong.
+Two details matter here. `>&2` sends the message to [standard error](concept:standard-streams), so that it doesn't end up in a file or another program with the results. And `exit 1` ends the script and reports that something went wrong.
 
 > Add the check to your script.
 
@@ -372,7 +373,7 @@ If the shell can't find it, the folder isn't in your `PATH` yet. Add this line t
 
 ## What you have built
 
-These are only 17 lines, but they have what good command-line tools have: arguments, sensible defaults, a helpful message, and an exit status. Because the script writes plain text to standard output, you can also use it in a pipeline, like any other program.
+These are only 17 lines, but they have what good command-line tools have: arguments, sensible defaults, a helpful message, and an exit status. Because the script writes plain text to standard output, you can also use it in a [pipeline](concept:pipe), like any other program.
 
 The way we got here matters just as much. We started with a command that worked, made one small change at a time, and ran it after each. When something breaks, you then know which change caused it.
 

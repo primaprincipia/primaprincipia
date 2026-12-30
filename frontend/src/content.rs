@@ -112,6 +112,7 @@ pub enum Body {
     Topic(Topic),
     Course(Course),
     Module(Module),
+    Concept(Concept),
     Lesson(LessonPage),
     Exam(ExamPage),
     Profile(PlanPage),
@@ -276,6 +277,18 @@ pub struct Module {
     pub courses: Vec<Link>,
     /// Everything that it needs or that helps, directly or not.
     pub preparation: Vec<Outline>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Concept {
+    pub about: String,
+    /// The first paragraph of it, without links.
+    pub short: String,
+    /// Lessons that explain it, in the order in which to learn them. Those here and
+    /// below come with the title of their module, and others without one.
+    pub introduced: Vec<(Link, Option<String>)>,
+    /// Whatever else links to it.
+    pub mentions: Vec<(Link, Option<String>)>,
 }
 
 #[derive(Serialize, Deserialize)]

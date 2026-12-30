@@ -22,7 +22,8 @@
 //!
 //! Links use the ids of modules: `[text](lesson:cs-base-shell/pipes)`,
 //! `[text](module:cs-base-shell)`, and `[text](file:cs-base-shell/server.log)` for a
-//! download from the `files` folder of that module.
+//! download from the `files` folder of that module. `[text](concept:pipe)` leads to a
+//! concept, and shows a short version of it in a box.
 //!
 //! A translation, such as `pipes.de.md`, has the same figures, passages and
 //! questions in the same order. Anything it leaves out is taken from the
@@ -77,7 +78,7 @@ fn link(text: &str, kind: &str, url: impl Fn(&str) -> String) -> String {
     out
 }
 
-/// Point `lesson:`, `module:` and `file:` links to the right place.
+/// Point `lesson:`, `module:`, `concept:` and `file:` links to the right place.
 fn links(text: &str) -> String {
     let text = link(text, "lesson", |target| {
         let (module, lesson) = target.split_once('/').expect("module/lesson");
@@ -85,6 +86,10 @@ fn links(text: &str) -> String {
         lesson.expect("checked by the build").url.clone()
     });
     let text = link(&text, "module", |id| catalog().module(id).url.clone());
+    let text = link(&text, "concept", |id| {
+        let concept = catalog().concepts.get(id);
+        concept.expect("checked by the build").url.clone()
+    });
     link(&text, "file", |file| format!("/files/{file}"))
 }
 
@@ -94,6 +99,20 @@ pub fn markdown(text: &str) -> String {
     html::push_html(&mut out, Parser::new_ext(&text, Options::ENABLE_TABLES));
     // Without `download`, the router would look for a page.
     superscript(&out.replace("<a href=\"/files/", "<a download href=\"/files/"))
+}
+
+/// HTML with only the text of its links, for where nobody can follow them, and
+/// without the paragraph around it.
+pub fn without_links(html: &str) -> String {
+    let mut parts = html.split("<a ");
+    let mut out = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        out += part.split_once('>').map_or(part, |(_, text)| text);
+    }
+    let text = out.replace("</a>", "");
+    let text = text.trim();
+    let text = text.strip_prefix("<p>").unwrap_or(text);
+    text.strip_suffix("</p>").unwrap_or(text).to_owned()
 }
 
 /// `2^12` becomes 2¹² in text. Lessons need it often and Markdown lacks it.
@@ -458,9 +477,17 @@ mod tests {
     fn links_point_to_pages() {
         assert_eq!(
             links(
-                "a [b](lesson:cs-base-shell/pipes) [c](module:math-logic) [d](file:cs-base-shell/e) [f](https://g)"
+                "a [b](lesson:cs-base-shell/pipes) [c](module:math-logic) [d](file:cs-base-shell/e) [e](concept:pipe) [f](https://g)"
             ),
-            "a [b](/en/computer-science/foundations/shell/pipes) [c](/en/mathematics/logic/logic) [d](/files/cs-base-shell/e) [f](https://g)"
+            "a [b](/en/computer-science/foundations/shell/pipes) [c](/en/mathematics/logic/logic) [d](/files/cs-base-shell/e) [e](/en/computer-science/concepts/pipe) [f](https://g)"
+        );
+    }
+
+    #[test]
+    fn links_can_be_removed() {
+        assert_eq!(
+            without_links("<p>a <a href=\"/x\"><code>b</code></a>, <a href=\"/y\">c</a></p>\n"),
+            "a <code>b</code>, c"
         );
     }
 

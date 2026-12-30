@@ -9,6 +9,7 @@ pub mod activity;
 #[cfg(feature = "ssr")]
 pub mod assemble;
 pub mod cards;
+mod concept;
 pub mod content;
 pub mod exam;
 mod figures;
@@ -84,6 +85,7 @@ pub fn App() -> impl IntoView {
                     <Route path=path!("/*rest") view=pages::AnyPage />
                 </ParentRoute>
             </Routes>
+            <concept::ConceptBox />
         </Router>
     }
 }

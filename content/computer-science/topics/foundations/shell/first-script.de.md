@@ -1,6 +1,6 @@
 ---
 title: "Praxis: ein erstes Skript"
-original: "fe680ec3"
+original: "3365d66d"
 ---
 
 ::: figure goal
@@ -183,7 +183,7 @@ Was passiert, wenn du `./top-errors` ohne Dateinamen ausführst? Dann ist `$1` l
 
 Besser ist es, das vorher zu prüfen. `$#` ist die Anzahl der Argumente, und `-lt` steht für „kleiner als“ (*less than*). Wenn es also weniger als ein Argument gibt, sagt das Skript, wie man es benutzt, und endet. Die Leerzeichen innerhalb der Klammern sind Pflicht.
 
-Zwei Details sind hier wichtig. `>&2` schickt die Meldung in die Standardfehlerausgabe, damit sie nicht zusammen mit den Ergebnissen in einer Datei oder einem anderen Programm landet. Und `exit 1` beendet das Skript und meldet, dass etwas schiefgegangen ist.
+Zwei Details sind hier wichtig. `>&2` schickt die Meldung in die [Standardfehlerausgabe](concept:standard-streams), damit sie nicht zusammen mit den Ergebnissen in einer Datei oder einem anderen Programm landet. Und `exit 1` beendet das Skript und meldet, dass etwas schiefgegangen ist.
 
 > Baue die Prüfung in dein Skript ein.
 
@@ -209,7 +209,7 @@ Wenn die Shell es nicht findet, steht der Ordner noch nicht in deinem `PATH`. F�
 
 ## Was du gebaut hast
 
-Es sind nur 17 Zeilen, aber sie haben alles, was gute Programme für die Kommandozeile ausmacht: Argumente, sinnvolle Standardwerte, eine hilfreiche Meldung und einen Exit-Status. Weil das Skript einfachen Text in die Standardausgabe schreibt, kannst du es wie jedes andere Programm in einer Pipeline verwenden.
+Es sind nur 17 Zeilen, aber sie haben alles, was gute Programme für die Kommandozeile ausmacht: Argumente, sinnvolle Standardwerte, eine hilfreiche Meldung und einen Exit-Status. Weil das Skript einfachen Text in die Standardausgabe schreibt, kannst du es wie jedes andere Programm in einer [Pipeline](concept:pipe) verwenden.
 
 Genauso wichtig ist, wie wir hierhergekommen sind. Wir haben mit einem Befehl angefangen, der funktionierte, immer nur eine Kleinigkeit geändert und das Skript nach jeder Änderung ausgeführt. Wenn dann etwas kaputtgeht, weißt du, welche Änderung schuld ist.
 

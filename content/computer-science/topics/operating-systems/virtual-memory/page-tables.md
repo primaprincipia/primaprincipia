@@ -1,6 +1,7 @@
 ---
 title: Page tables in practice
 minutes: 20
+introduces: [page-table]
 license: CC BY-SA 3.0
 license_url: https://creativecommons.org/licenses/by-sa/3.0/
 source: Computer Science from the Bottom Up, chapter 6, by Ian Wienand

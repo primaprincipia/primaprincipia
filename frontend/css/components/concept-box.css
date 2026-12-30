@@ -1,0 +1,53 @@
+/* The box that explains a concept beside a link to it. */
+
+@layer components {
+  /* So that readers know which links have one */
+  a[href*="/concepts/"] {
+    text-decoration-style: dotted;
+  }
+
+  #concept-box {
+    --width: min(22rem, 100vw - 32px);
+
+    position: absolute;
+    z-index: 5;
+    top: var(--top);
+    /* Never reaches over the edge of the page */
+    left: clamp(16px, var(--left), 100vw - var(--width) - 32px);
+    width: var(--width);
+    /* A gap to the link, which still counts as the box */
+    padding: 6px 0;
+
+    &.above {
+      transform: translateY(-100%);
+    }
+
+    a {
+      display: block;
+      padding: var(--space-m) var(--space-l);
+      background: var(--background);
+      border: 1px solid var(--outline);
+      border-radius: var(--radius);
+      box-shadow: 0 4px 16px rgb(0 0 0 / .12);
+      font: var(--size-m)/1.5 var(--serif);
+      text-decoration: none;
+    }
+
+    b {
+      display: block;
+      margin-bottom: var(--space-xs);
+      color: var(--primary);
+      font-family: var(--sans);
+    }
+
+    code {
+      font-size: .9em;
+    }
+  }
+
+  @media print {
+    #concept-box {
+      display: none;
+    }
+  }
+}

@@ -12,6 +12,7 @@ use crate::{
     account::{Account, AccountLink},
     activity::ActivityView,
     cards::CardsView,
+    concept::ConceptView,
     content::{
         Body, Course, CourseRow, Entry, Landing, Link, Loaded, Module, ModuleLink, ModuleRow,
         Outline, Page, Problem, Subject, Topic, load,
@@ -147,6 +148,7 @@ fn PageView(page: &'static Page) -> impl IntoView {
         Body::Topic(topic) => view! { <TopicView page topic /> }.into_any(),
         Body::Course(course) => view! { <CourseView page course /> }.into_any(),
         Body::Module(module) => view! { <ModuleView page module /> }.into_any(),
+        Body::Concept(concept) => view! { <ConceptView page concept /> }.into_any(),
         Body::Profile(all) => view! { <ProfileView page all /> }.into_any(),
         Body::Plan(all) => view! { <PlanView page all /> }.into_any(),
         Body::Activity(all) => view! { <ActivityView page all /> }.into_any(),

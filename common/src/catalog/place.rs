@@ -9,6 +9,7 @@ pub(super) enum Place<'a> {
     Subject { subject: &'a str },
     Topic { subject: &'a str, topic: &'a str },
     Course { subject: &'a str, course: &'a str },
+    Concept { subject: &'a str, concept: &'a str },
     Module(Folder<'a>),
     Lesson { module: Folder<'a>, lesson: &'a str },
     Exam(Folder<'a>),
@@ -32,6 +33,7 @@ impl<'a> Place<'a> {
             [subject, "subject"] => Self::Subject { subject },
             [subject, "topics", topic, "topic"] => Self::Topic { subject, topic },
             [subject, "courses", course] => Self::Course { subject, course },
+            [subject, "concepts", concept] => Self::Concept { subject, concept },
             [subject, "topics", topic, folder, file] => {
                 let module = Folder {
                     subject,
@@ -84,6 +86,13 @@ mod tests {
                 Place::Course {
                     subject: "s",
                     course: "c",
+                },
+            ),
+            (
+                "s/concepts/c.md",
+                Place::Concept {
+                    subject: "s",
+                    concept: "c",
                 },
             ),
             (

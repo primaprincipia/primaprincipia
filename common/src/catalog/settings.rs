@@ -21,6 +21,9 @@ pub struct LessonSettings {
     pub original: Option<String>,
     /// How long it takes, including the quiz.
     pub minutes: Option<u32>,
+    /// Ids of the concepts that it explains.
+    #[serde(default)]
+    pub introduces: Vec<String>,
     pub license: Option<String>,
     pub license_url: Option<String>,
     /// The work this is adapted from, and what we changed.
@@ -57,6 +60,12 @@ pub(super) enum Listed {
     /// Folder within this topic.
     #[serde(untagged)]
     Here(String),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ConceptSettings {
+    pub title: String,
 }
 
 #[derive(Deserialize)]
@@ -125,7 +134,7 @@ pub(super) struct TranslatedCourseSettings {
     pub optional: IndexMap<String, String>,
 }
 
-/// Translation of a subject or topic.
+/// Translation of a subject, topic or concept.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct TranslatedSettings {
@@ -185,8 +194,11 @@ impl Lesson {
                 || s.source.is_some()
                 || s.source_url.is_some()
                 || s.minutes.is_some()
+                || !s.introduces.is_empty()
             {
-                return Err("takes its minutes, licence and source from the original".to_owned());
+                return Err(
+                    "takes its minutes, concepts, licence and source from the original".to_owned(),
+                );
             }
         } else {
             if s.license.is_none() || s.license_url.is_none() {

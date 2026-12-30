@@ -5,6 +5,7 @@
 @import "./base.css";
 @import "./typography.css";
 @import "./components/action.css";
+@import "./components/concept-box.css";
 @import "./components/controls.css";
 @import "./components/header.css";
 @import "./components/meter.css";
@@ -26,6 +27,7 @@
 @import "./pages/sheet.css";
 @import "./pages/activity.css";
 @import "./pages/cards.css";
+@import "./pages/concept.css";
 @import "./pages/enroll.css";
 @import "./pages/exam.css";
 @import "./pages/landing.css";

@@ -1,6 +1,7 @@
 ---
 title: The TLB
 minutes: 20
+introduces: [tlb]
 license: CC BY-SA 3.0
 license_url: https://creativecommons.org/licenses/by-sa/3.0/
 source: Computer Science from the Bottom Up, chapter 6, by Ian Wienand
@@ -19,7 +20,7 @@ widget: tlb
 
 [Page tables with several levels](lesson:cs-os-virtual-memory/page-tables) save space but cost time. With four of them, a single load could need four extra memory accesses just to find out where to look.
 
-Processors avoid most of this work with a small cache of recent translations, the **translation lookaside buffer**, or TLB. It is checked first, and the page table is consulted only if the translation isn't there.
+Processors avoid most of this work with a small cache of recent translations, the **translation lookaside buffer**, or TLB. It is checked first, and the [page table](concept:page-table) is consulted only if the translation isn't there.
 
 ::: show tlb step=0-2
 

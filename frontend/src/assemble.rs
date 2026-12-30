@@ -2,18 +2,18 @@
 
 use std::{collections::BTreeMap, sync::LazyLock};
 
-use common::catalog::{self, Catalog, Preparation};
+use common::catalog::{self, Catalog, Mention, Preparation};
 
 use crate::{
     activity::activity_page,
     cards::cards_page,
     content::{
-        Body, Choice, Course, CourseRow, EnrollPage, Entry, ExamPage, Landing, LessonPage, Link,
-        Module, ModuleLink, ModuleRow, Outline, Page, PlanPage, Question, Subject, SubjectCard,
-        Topic, TopicSection,
+        Body, Choice, Concept, Course, CourseRow, EnrollPage, Entry, ExamPage, Landing, LessonPage,
+        Link, Module, ModuleLink, ModuleRow, Outline, Page, PlanPage, Question, Subject,
+        SubjectCard, Topic, TopicSection,
     },
     language::{language, root, t},
-    parse::{self, markdown},
+    parse::{self, markdown, without_links},
     plan::{Unneeded, enroll_in, plan_page},
     profile::profile_page,
     schedule::schedule_page,
@@ -110,6 +110,10 @@ fn all() -> BTreeMap<String, Page> {
             let mut crumbs = crumbs;
             crumbs.push(link(t("Enroll"), &enroll_in("course", &c.id)));
             add(crumbs, Body::Enroll(enroll_in_course(c)));
+        }
+        for c in catalog.concepts.values().filter(|c| c.subject == s.id) {
+            let crumbs = vec![home.clone(), link(&c.title, &c.url)];
+            add(crumbs, Body::Concept(concept(c)));
         }
     }
     for m in catalog.modules.values() {
@@ -364,6 +368,56 @@ fn course(course: &catalog::Course) -> Course {
         builds_on: builds_on(course).map(|c| link(&c.title, &c.url)).collect(),
         earlier: earlier.map(|e| module_link(e.module)).collect(),
         modules: course.modules.iter().map(row).collect(),
+    }
+}
+
+fn concept(concept: &catalog::Concept) -> Concept {
+    let catalog = catalog();
+    let short = concept.about.full.split("\n\n").next();
+    let introduced = catalog.introducing(&concept.id);
+    let lesson = |(m, l): &(&catalog::Module, &catalog::Written)| {
+        (link(&l.title, &l.url), Some(m.title.clone()))
+    };
+    let is_introduced = |key: &str| introduced.iter().any(|(_, l)| l.key == key);
+
+    // Lessons and modules in the order in which to learn them, and then the rest.
+    let mentioned = |mention| concept.mentions.contains(&mention);
+    let mut mentions = Vec::new();
+    for m in catalog.in_order() {
+        if mentioned(Mention::Module(m.id.clone())) {
+            mentions.push((link(&m.title, &m.url), None));
+        }
+        let lessons = m.written().filter(|l| {
+            let (module, lesson) = (m.id.clone(), l.id.clone());
+            mentioned(Mention::Lesson { module, lesson }) && !is_introduced(&l.key)
+        });
+        mentions.extend(lessons.map(|l| lesson(&(m, l))));
+        if let Some(exam) = &m.exam
+            && mentioned(Mention::Exam(m.id.clone()))
+        {
+            mentions.push(lesson(&(m, exam)));
+        }
+    }
+    let others = concept.mentions.iter().filter_map(|mention| {
+        let subject = |id: &str| catalog.subjects.iter().find(|s| s.id == id);
+        let (title, url) = match mention {
+            Mention::Module(_) | Mention::Lesson { .. } | Mention::Exam(_) => return None,
+            Mention::Subject(id) => subject(id).map(|s| (&s.title, &s.url)),
+            Mention::Topic { subject: id, topic } => {
+                let mut topics = subject(id)?.topics.iter();
+                topics.find(|t| t.id == *topic).map(|t| (&t.title, &t.url))
+            }
+            Mention::Course(id) => catalog.courses.get(id).map(|c| (&c.title, &c.url)),
+            Mention::Concept(id) => catalog.concepts.get(id).map(|c| (&c.title, &c.url)),
+        }?;
+        Some((link(title, url), None))
+    });
+    mentions.extend(others);
+    Concept {
+        about: markdown(&concept.about.full),
+        short: without_links(&markdown(short.unwrap_or_default())),
+        introduced: introduced.iter().map(lesson).collect(),
+        mentions,
     }
 }
 

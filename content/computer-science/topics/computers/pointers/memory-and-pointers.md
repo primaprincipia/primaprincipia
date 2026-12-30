@@ -1,6 +1,7 @@
 ---
 title: Memory and pointers
 minutes: 20
+introduces: [pointer]
 license: CC BY-SA 4.0
 license_url: https://creativecommons.org/licenses/by-sa/4.0/
 ---

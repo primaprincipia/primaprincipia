@@ -32,6 +32,13 @@ impl Catalog {
         for c in self.courses.values() {
             self.check_course(c, problems);
         }
+        for c in self.concepts.values() {
+            if !self.subjects.iter().any(|s| s.id == c.subject) {
+                let at = format!("{}/concepts/{}.md", c.subject, c.id);
+                let problem = format!("{at}: there is no subject “{}”", c.subject);
+                problems.errors.push(problem);
+            }
+        }
         check_cards(files, &mut problems.errors);
         for (path, text) in files {
             match place::split(path) {
@@ -99,6 +106,13 @@ impl Catalog {
             if find(files, &path).is_none() {
                 errors.push(format!("{at}: there is no lesson “{}”", l.id));
             }
+            for (i, concept) in l.introduces.iter().enumerate() {
+                if !self.concepts.contains_key(concept) {
+                    errors.push(format!("{path}: there is no concept “{concept}”"));
+                } else if l.introduces[..i].contains(concept) {
+                    errors.push(format!("{path}: introduces “{concept}” twice"));
+                }
+            }
         }
     }
 
@@ -108,10 +122,12 @@ impl Catalog {
         if RESERVED.contains(&s.id.as_str()) {
             errors.push(format!("{at}: the site uses the path “{}” itself", s.id));
         }
-        if s.topics.iter().any(|t| t.id == "courses") {
-            errors.push(format!(
-                "{at}: “courses” can't be a topic, its path is taken"
-            ));
+        for taken in ["courses", "concepts"] {
+            if s.topics.iter().any(|t| t.id == taken) {
+                errors.push(format!(
+                    "{at}: “{taken}” can't be a topic, its path is taken"
+                ));
+            }
         }
         for c in &s.courses {
             if self.courses.get(c).is_none_or(|c| c.subject != s.id) {
@@ -236,7 +252,8 @@ impl Catalog {
         };
         let lessons = links(text, "lesson").filter(|l| to_lesson(l).is_none());
         let modules = links(text, "module").filter(|l| !self.modules.contains_key(*l));
-        for link in lessons.chain(modules) {
+        let concepts = links(text, "concept").filter(|l| !self.concepts.contains_key(*l));
+        for link in lessons.chain(modules).chain(concepts) {
             problems
                 .errors
                 .push(format!("{path}: links to “{link}”, which doesn't exist"));
@@ -321,7 +338,7 @@ fn check_translation(
 }
 
 /// Targets of all links such as `[text](lesson:cs-base-shell/pipes)`.
-fn links<'a>(text: &'a str, kind: &str) -> impl Iterator<Item = &'a str> {
+pub(super) fn links<'a>(text: &'a str, kind: &str) -> impl Iterator<Item = &'a str> {
     let parts: Vec<_> = text.split(&format!("]({kind}:")).skip(1).collect();
     parts.into_iter().filter_map(|l| l.split(')').next())
 }
@@ -642,6 +659,32 @@ pub(super) mod tests {
             &[WITH_COURSE, (COURSE_B.0, featured)],
             "line 4, column 11",
         );
+    }
+
+    #[test]
+    fn finds_broken_concepts() {
+        let modules = [("a", "lessons: [one]\n")];
+        let concept = ("s/concepts/c.md", "---\ntitle: C\n---\nText");
+        let lesson = |settings: &str, body: &str| {
+            lesson_file(body).replace("minutes: 5\n", &format!("minutes: 5\n{settings}"))
+        };
+        let with = |settings: &str, body: &str, expected: &str| {
+            let one = ("s/topics/t/a/one.md", &*lesson(settings, body));
+            error(&modules, &[concept, one], expected);
+        };
+        with("", "[x](concept:d)", "links to “d”, which doesn't exist");
+        with("introduces: [d]\n", "", "one.md: there is no concept “d”");
+        with("introduces: [c, c]\n", "", "introduces “c” twice");
+        let one = ("s/topics/t/a/one.md", &*lesson("introduces: [c]\n", ""));
+        let exam = ("s/topics/t/a/exam.md", one.1);
+        error(&modules, &[concept, one, exam], "can't introduce concepts");
+        let other = ("z/concepts/c.md", concept.1);
+        error(&modules, &[concept, one, other], "has a concept with this");
+        let other = ("z/concepts/d.md", concept.1);
+        error(&modules, &[concept, one, other], "there is no subject “z”");
+        let good = lesson("introduces: [c]\n", "[x](concept:c)");
+        let p = problems(&modules, &[concept, (one.0, &good)]);
+        assert!(p.errors.is_empty(), "{:?}", p.errors);
     }
 
     #[test]

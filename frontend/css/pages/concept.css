@@ -1,0 +1,31 @@
+/* The page of a concept: its text, and where it comes up. */
+
+@layer pages {
+  .concept {
+    .text {
+      font: var(--size-xl)/1.6 var(--serif);
+
+      ul, ol {
+        max-width: 40rem;
+      }
+    }
+
+    h2 {
+      margin-top: var(--space-2xl);
+    }
+
+    > ul {
+      margin: 10px 0 0;
+      padding-left: 1.4em;
+      font-family: var(--sans);
+
+      li {
+        padding: 5px 0;
+      }
+
+      .state {
+        margin-left: var(--space-m);
+      }
+    }
+  }
+}

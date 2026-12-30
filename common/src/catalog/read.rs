@@ -3,13 +3,14 @@
 use std::collections::BTreeMap;
 
 use super::{
-    Catalog, Course, CourseModule, EXAM, Entry, Lesson, Module, ORIGINAL, Problems, Subject, Topic,
-    Written,
+    Catalog, Concept, Course, CourseModule, EXAM, Entry, Lesson, Mention, Module, ORIGINAL,
+    Problems, Subject, Topic, Written,
+    check::links,
     place::{self, Folder, Place},
     settings::{
-        CourseEntry, CourseSettings, EntrySettings, Listed, ModuleSettings, SubjectSettings,
-        TopicSettings, TranslatedCourseSettings, TranslatedModuleSettings, TranslatedSettings,
-        describe,
+        ConceptSettings, CourseEntry, CourseSettings, EntrySettings, Listed, ModuleSettings,
+        SubjectSettings, TopicSettings, TranslatedCourseSettings, TranslatedModuleSettings,
+        TranslatedSettings, describe,
     },
 };
 
@@ -61,7 +62,10 @@ impl Catalog {
                     Lesson::read(path, text).map(|l| catalog.set_title(module, lesson, l))
                 }
                 Place::Exam(module) => {
-                    Lesson::read(path, text).map(|l| catalog.add_exam(module, l))
+                    Lesson::read(path, text).and_then(|l| catalog.add_exam(module, l))
+                }
+                Place::Concept { subject, concept } => {
+                    Concept::read(subject, concept, text).and_then(|c| catalog.add_concept(c))
                 }
                 Place::Subject { subject } => {
                     Subject::read(subject, text).map(|s| catalog.subjects.push(s))
@@ -96,6 +100,9 @@ impl Catalog {
             ));
         }
         catalog.set_urls(ORIGINAL);
+        for (_, place, text) in &originals {
+            catalog.add_mentions(*place, text);
+        }
         // Only look at how things connect once all of them could be read.
         if problems.errors.is_empty() {
             catalog.check(files, &mut problems);
@@ -122,6 +129,51 @@ impl Catalog {
         Ok(())
     }
 
+    fn add_concept(&mut self, concept: Concept) -> Result<(), String> {
+        if let Some(other) = self.concepts.get(&concept.id) {
+            return Err(format!(
+                "the subject “{}” has a concept with this id too",
+                other.subject
+            ));
+        }
+        self.concepts.insert(concept.id.clone(), concept);
+        Ok(())
+    }
+
+    /// Notes which concepts a text links to. Unknown ones are reported later.
+    fn add_mentions(&mut self, place: Place, text: &str) {
+        let Some(mention) = self.mention(place) else {
+            return;
+        };
+        for id in links(text, "concept") {
+            if let Some(concept) = self.concepts.get_mut(id)
+                && mention != Mention::Concept(id.to_owned())
+                && !concept.mentions.contains(&mention)
+            {
+                concept.mentions.push(mention.clone());
+            }
+        }
+    }
+
+    fn mention(&self, place: Place) -> Option<Mention> {
+        let id = |folder| self.at(folder).map(|m| m.id.clone());
+        Some(match place {
+            Place::Subject { subject } => Mention::Subject(subject.to_owned()),
+            Place::Topic { subject, topic } => Mention::Topic {
+                subject: subject.to_owned(),
+                topic: topic.to_owned(),
+            },
+            Place::Course { course, .. } => Mention::Course(course.to_owned()),
+            Place::Concept { concept, .. } => Mention::Concept(concept.to_owned()),
+            Place::Module(folder) => Mention::Module(id(folder)?),
+            Place::Exam(folder) => Mention::Exam(id(folder)?),
+            Place::Lesson { module, lesson } => Mention::Lesson {
+                module: id(module)?,
+                lesson: lesson.to_owned(),
+            },
+        })
+    }
+
     fn set_urls(&mut self, language: &str) {
         for s in &mut self.subjects {
             s.url = format!("/{language}/{}", s.id);
@@ -143,14 +195,17 @@ impl Catalog {
         for c in self.courses.values_mut() {
             c.url = format!("/{language}/{}/courses/{}", c.subject, c.id);
         }
+        for c in self.concepts.values_mut() {
+            c.url = format!("/{language}/{}/concepts/{}", c.subject, c.id);
+        }
     }
 
     fn at_mut(&mut self, folder: Folder) -> Option<&mut Module> {
         self.modules.values_mut().find(|m| m.place() == folder)
     }
 
-    /// Takes the title and the time from the file of a lesson. Lessons that no module lists
-    /// are reported later.
+    /// Takes the title and what else is needed from the file of a lesson. Lessons that
+    /// no module lists are reported later.
     fn set_title(&mut self, module: Folder, id: &str, lesson: Lesson) {
         let entries = self.at_mut(module).into_iter().flat_map(|m| &mut m.lessons);
         for entry in entries {
@@ -158,14 +213,20 @@ impl Catalog {
                 && l.id == id
             {
                 l.title.clone_from(&lesson.settings.title);
-                // Translations don't have it.
-                l.minutes = lesson.settings.minutes.unwrap_or(l.minutes);
+                // Translations have neither of them.
+                if let Some(minutes) = lesson.settings.minutes {
+                    l.minutes = minutes;
+                    l.introduces.clone_from(&lesson.settings.introduces);
+                }
             }
         }
     }
 
     /// Modules without a `module.md` are reported elsewhere.
-    fn add_exam(&mut self, folder: Folder, exam: Lesson) {
+    fn add_exam(&mut self, folder: Folder, exam: Lesson) -> Result<(), String> {
+        if !exam.settings.introduces.is_empty() {
+            return Err("an exam can't introduce concepts".to_owned());
+        }
         if let Some(module) = self.at_mut(folder) {
             module.exam = Some(Written {
                 id: EXAM.to_owned(),
@@ -173,8 +234,10 @@ impl Catalog {
                 url: String::new(),
                 title: exam.settings.title,
                 minutes: exam.settings.minutes.unwrap_or_default(),
+                introduces: Vec::new(),
             });
         }
+        Ok(())
     }
 
     /// Use the translations into a language, where there are any.
@@ -215,6 +278,11 @@ impl Catalog {
                 .subject_mut(subject)
                 .and_then(|s| s.topics.iter_mut().find(|t| t.id == topic))
                 .map(|t| (&mut t.title, &mut t.about)),
+            Place::Concept { subject, concept } => {
+                let concept = self.concepts.get_mut(concept);
+                let concept = concept.filter(|c| c.subject == subject);
+                concept.map(|c| (&mut c.title, &mut c.about))
+            }
             Place::Course { subject, course } => {
                 let course = self.courses.get_mut(course);
                 let course = course.filter(|c| c.subject == subject);
@@ -334,6 +402,20 @@ impl Module {
         self.title = settings.title;
         self.about = about;
         Ok(())
+    }
+}
+
+impl Concept {
+    fn read(subject: &str, id: &str, text: &str) -> Result<Self, String> {
+        let (settings, about): (ConceptSettings, _) = describe(text)?;
+        Ok(Self {
+            id: id.to_owned(),
+            url: String::new(),
+            subject: subject.to_owned(),
+            title: settings.title,
+            about,
+            mentions: Vec::new(),
+        })
     }
 }
 

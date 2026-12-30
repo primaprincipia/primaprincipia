@@ -1,6 +1,7 @@
 ---
 title: Connecting programs
 minutes: 20
+introduces: [standard-streams, redirection, pipe]
 license: CC BY-SA 4.0
 license_url: https://creativecommons.org/licenses/by-sa/4.0/
 ---

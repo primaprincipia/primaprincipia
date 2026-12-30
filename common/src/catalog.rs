@@ -4,6 +4,7 @@
 //! content/<subject>/
 //!   subject.md                        title, courses and topics in order
 //!   courses/<course>.md               title, modules in order, featured
+//!   concepts/<concept>.md             title
 //!   topics/<topic>/topic.md           title, modules in order
 //!   topics/<topic>/<module>/
 //!     module.md                       id, title, needs, helps, lessons
@@ -46,6 +47,11 @@
 //!     why: Tests tell you when a change breaks something.
 //! ```
 //!
+//! A concept is one idea, which any text can link to with `[text](concept:<id>)`. Its
+//! first paragraph has to make sense on its own, because a box beside such links
+//! shows it. Lessons say at `introduces:` which concepts they explain. Several can
+//! explain the same one, each in its own depth.
+//!
 //! Dependencies come in two kinds. A module `needs` another if it uses its
 //! ideas without explaining them. Another `helps` if it only leads to a deeper
 //! understanding, and says in what way.
@@ -80,6 +86,7 @@ pub struct Catalog {
     /// By id, as are courses.
     pub modules: BTreeMap<String, Module>,
     pub courses: BTreeMap<String, Course>,
+    pub concepts: BTreeMap<String, Concept>,
 }
 
 /// A description: its first paragraph for lists, and all of it as Markdown.
@@ -148,6 +155,33 @@ pub struct Written {
     pub url: String,
     pub title: String,
     pub minutes: u32,
+    /// Ids of the concepts that it explains.
+    pub introduces: Vec<String>,
+}
+
+/// One idea, which any text can link to.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Concept {
+    /// Unique across all subjects.
+    pub id: String,
+    pub url: String,
+    pub subject: String,
+    pub title: String,
+    pub about: Text,
+    /// What links to it, except for itself.
+    pub mentions: Vec<Mention>,
+}
+
+/// Something with a text, by its ids.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum Mention {
+    Subject(String),
+    Topic { subject: String, topic: String },
+    Course(String),
+    Concept(String),
+    Module(String),
+    Lesson { module: String, lesson: String },
+    Exam(String),
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -292,6 +326,15 @@ impl Catalog {
         out
     }
 
+    /// The lessons that explain a concept, in the order in which to learn them.
+    pub fn introducing(&self, concept: &str) -> Vec<(&Module, &Written)> {
+        let lessons = self.in_order().into_iter();
+        lessons
+            .flat_map(|m| m.written().map(move |l| (m, l)))
+            .filter(|(_, l)| l.introduces.iter().any(|c| c == concept))
+            .collect()
+    }
+
     /// Modules that need this one directly.
     pub fn leads_to(&self, id: &str) -> Vec<&Module> {
         self.modules
@@ -403,6 +446,58 @@ impl Subject {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn concepts_know_their_lessons() {
+        let module = |id: &str, more: &str| format!("---\nid: {id}\ntitle: T\n{more}---\nText");
+        let lesson = |settings: &str, text: &str| {
+            format!(
+                "---\ntitle: L\nminutes: 5\n{settings}license: X\nlicense_url: https://x\n---\n{text}"
+            )
+        };
+        let introduces = "introduces: [c]\n";
+        let files = [
+            (
+                "s/subject.md",
+                "---\ntitle: S\ntopics: [t]\n---\n[x](concept:c)".to_owned(),
+            ),
+            (
+                "s/topics/t/topic.md",
+                "---\ntitle: T\nmodules: [b, a]\n---\nText".to_owned(),
+            ),
+            (
+                "s/topics/t/a/module.md",
+                module("a", "lessons: [one, two]\n"),
+            ),
+            (
+                "s/topics/t/a/one.md",
+                lesson("", "[x](concept:c) [x](concept:c)"),
+            ),
+            ("s/topics/t/a/two.md", lesson(introduces, "")),
+            (
+                "s/topics/t/b/module.md",
+                module("b", "needs: [a]\nlessons: [three]\n"),
+            ),
+            ("s/topics/t/b/three.md", lesson(introduces, "")),
+            (
+                "s/concepts/c.md",
+                "---\ntitle: C\n---\nText [x](concept:c)".to_owned(),
+            ),
+        ];
+        let files: Vec<_> = files.iter().map(|(p, t)| (*p, t.as_str())).collect();
+        let (catalog, problems) = Catalog::read(&files);
+        assert!(problems.errors.is_empty(), "{:?}", problems.errors);
+        // `b` is listed first, but needs the other one.
+        let lessons = catalog.introducing("c").into_iter();
+        let lessons: Vec<_> = lessons.map(|(_, l)| l.key.as_str()).collect();
+        assert_eq!(lessons, ["a/two", "b/three"]);
+        let lesson = Mention::Lesson {
+            module: "a".to_owned(),
+            lesson: "one".to_owned(),
+        };
+        let subject = Mention::Subject("s".to_owned());
+        assert_eq!(catalog.concepts["c"].mentions, [subject, lesson]);
+    }
 
     #[test]
     fn subjects_count_modules_once() {
