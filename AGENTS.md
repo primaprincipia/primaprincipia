@@ -38,7 +38,8 @@ Three modules with lessons, and placeholders for others. Needs
   their account. `progress.rs` stores what they have finished and passed, and
   `plan.rs` what they have enrolled in. `activity.rs` works out from their dates
   what they did when, so there is no table for it. `cards.rs` stores how they
-  answered their cards, and works out when each comes next.
+  answered their cards, and works out when each comes next. `schedule.rs` stores
+  when they want to study, and works out which lessons that will be.
   `accounts_data.sql` collects everything about someone for the download.
 - `frontend/`: the pages, built both for the server and for the browser.
   `build.rs` checks the content and embeds it into the server. In `src/`:
@@ -60,6 +61,7 @@ Three modules with lessons, and placeholders for others. Needs
   - `profile.rs`: the reader's profile.
   - `activity.rs`: what they have done, as a map of the year and a list.
   - `cards.rs`: reviewing cards.
+  - `schedule.rs`: the reader's study times, and the lessons planned for them.
   - `plan.rs`: the reader's plan, and the page to enroll in something.
 - `frontend/css/`: the styles, see below. `main.css` lists the files.
 - `frontend/assets/`: fonts, icons, and the logo in the header, which CSS
@@ -121,6 +123,15 @@ What we agreed on, and why. These can change, but not by accident.
   first answer of a day counts.
 - At most 20 cards a day, so that reviewing never becomes a chore. Days are those
   of the reader's time zone.
+- The schedule only contains lessons of active modules. Readers choose when they
+  want to study each week, and each lesson gets its own time within that. We don't
+  store it, but work it out each time, so a missed lesson simply moves on.
+- Each study time is for one module, and then it's the turn of the one that they
+  haven't worked on for longest. If a module runs out, the next one fills the rest.
+- A module waits for active ones that it builds on. If something it needs isn't
+  active, the reader has decided to go without.
+- Times are those on the reader's clock, in the time zone that they saved, also
+  when they travel or the clocks change.
 - We store the answers, and not when a card is due. That is worked out each time,
   so the method can change without losing anything.
 - The browser checks quizzes and exams, so passing proves nothing to others. That
@@ -208,7 +219,7 @@ out the structure.
   `/en/<subject>/<topic>/<module>/<lesson>` and
   `/en/<subject>/courses/<course>`. `/en/login`,
   `/en/profile` and everything below it are about the account: `settings`,
-  `plan`, `activity` and `cards` for now, later also `schedule`.
+  `plan`, `schedule`, `activity` and `cards`.
 - The profile is where readers find everything that is theirs, and their name in
   the header leads there. Each part is a short version of its own page, and its
   heading leads to that.

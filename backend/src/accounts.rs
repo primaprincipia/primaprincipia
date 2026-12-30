@@ -350,6 +350,7 @@ mod tests {
                 "INSERT INTO known_module VALUES (?1, 'cs-shell', 0)",
                 "INSERT INTO passed_exam VALUES (?1, 'cs-shell', 0, 9, 10)",
                 "INSERT INTO card_answer VALUES (?1, 'shell-wc', 0, 1)",
+                "INSERT INTO study_time VALUES (?1, 1, 1080, 1140)",
                 "INSERT INTO course_enrollment VALUES (?1, 'programming', 0)",
                 "INSERT INTO module_enrollment VALUES (?1, 'cs-shell', 0, 1, 0)",
             ] {

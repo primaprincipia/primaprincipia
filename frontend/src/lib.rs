@@ -23,6 +23,7 @@ pub mod plan;
 mod profile;
 mod progress;
 mod quiz;
+pub mod schedule;
 mod vm;
 
 use leptos::prelude::*;

@@ -16,6 +16,7 @@ use crate::{
     parse::{self, markdown},
     plan::{Unneeded, enroll_in, plan_page},
     profile::profile_page,
+    schedule::schedule_page,
 };
 
 /// The catalog in each language, read and checked by the build script.
@@ -92,6 +93,8 @@ fn all() -> BTreeMap<String, Page> {
     add(crumbs, Body::Plan(plan()));
     let crumbs = vec![profile.clone(), link(t("Your activity"), &activity_page())];
     add(crumbs, Body::Activity(plan()));
+    let crumbs = vec![profile.clone(), link(t("Your schedule"), &schedule_page())];
+    add(crumbs, Body::Schedule);
     let crumbs = vec![profile, link(t("Your cards"), &cards_page())];
     add(crumbs, Body::Cards);
     for s in &catalog.subjects {

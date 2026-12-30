@@ -1,0 +1,94 @@
+/* When the reader wants to study, and what is planned for that. */
+
+@layer pages {
+  .schedule {
+    & > * {
+      max-width: 40rem;
+    }
+
+    .times {
+      margin: var(--space-l) 0;
+      padding: 0;
+      list-style: none;
+
+      li {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--space-l);
+        padding: var(--space-s) 0;
+        border-top: var(--border);
+      }
+
+      &:not(:empty) {
+        border-bottom: var(--border);
+      }
+    }
+
+    .add {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: var(--space-m);
+
+      label {
+        display: grid;
+        gap: var(--space-xs);
+        color: var(--text-soft);
+        font-size: var(--size-s);
+      }
+
+      select {
+        height: 40px;
+        padding: 0 10px;
+        background: var(--background);
+        border: 1px solid var(--outline);
+        border-radius: var(--radius);
+        color: var(--text);
+        font: var(--size-m) var(--sans);
+      }
+    }
+  }
+
+  /* The lessons of each day, also on the profile */
+  .planned {
+    max-width: 40rem;
+    margin: var(--space-l) 0 0;
+    padding: 0;
+    list-style: none;
+
+    h3 {
+      margin: var(--space-l) 0 var(--space-xs);
+      font-size: var(--size-l);
+    }
+
+    ol {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    ol li {
+      display: flex;
+      gap: var(--space-l);
+      padding: var(--space-s) 0;
+      border-top: var(--border);
+    }
+
+    /* Moves to the next line as a whole */
+    .state {
+      display: inline-block;
+    }
+
+    time {
+      flex: none;
+      width: 3em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    a {
+      margin-right: var(--space-m);
+      font-weight: 600;
+      text-decoration: none;
+    }
+  }
+}

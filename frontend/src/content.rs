@@ -117,8 +117,9 @@ pub enum Body {
     Profile(PlanPage),
     Plan(PlanPage),
     Activity(PlanPage),
-    /// The cards themselves depend on the reader.
+    // What these two show depends on the reader.
     Cards,
+    Schedule,
     Enroll(EnrollPage),
 }
 

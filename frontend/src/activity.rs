@@ -338,6 +338,17 @@ pub fn day_name(day: Day) -> String {
     format(day * DAY, "dateStyle", "long", true)
 }
 
+/// With the weekday.
+pub fn full_day_name(day: Day) -> String {
+    format(day * DAY, "dateStyle", "full", true)
+}
+
+/// From 1 for Monday to 7 for Sunday.
+pub fn weekday_name(weekday: u8) -> String {
+    // The first Sunday of 1970 was the fourth of January.
+    format((3 + i64::from(weekday)) * DAY, "weekday", "long", true)
+}
+
 /// A date in the language of the page and the reader's time zone.
 pub fn date(time: i64) -> String {
     format(time, "dateStyle", "long", false)

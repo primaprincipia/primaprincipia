@@ -23,6 +23,8 @@ HARMLESS = (
     "The `integrity` attribute is currently ignored for preload",
     "was preloaded using link preload but not used",
     "scroll-linked positioning effect",
+    # Firefox, when a page is left while it still loads a font
+    "status=2152398850",
 )
 
 

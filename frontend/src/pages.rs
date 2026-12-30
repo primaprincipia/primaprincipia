@@ -22,6 +22,7 @@ use crate::{
     plan::{Activate, Enroll, EnrollView, Item, PlanView},
     profile::ProfileView,
     progress::{Progress, State, Unsaved},
+    schedule::ScheduleView,
 };
 
 const NAME: &str = "Prima Principia";
@@ -149,6 +150,7 @@ fn PageView(page: &'static Page) -> impl IntoView {
         Body::Profile(all) => view! { <ProfileView page all /> }.into_any(),
         Body::Plan(all) => view! { <PlanView page all /> }.into_any(),
         Body::Activity(all) => view! { <ActivityView page all /> }.into_any(),
+        Body::Schedule => view! { <ScheduleView page /> }.into_any(),
         Body::Cards => view! { <CardsView page /> }.into_any(),
         Body::Enroll(this) => view! { <EnrollView page this /> }.into_any(),
         Body::Lesson(this) => view! { <LessonView page this /> }.into_any(),

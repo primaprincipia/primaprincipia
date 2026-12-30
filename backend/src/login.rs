@@ -30,7 +30,7 @@ use crate::{
     accounts::{self, Entry, Identity},
     activity, cards,
     database::{self, Database},
-    plan, progress,
+    plan, progress, schedule,
     site::preferred,
 };
 
@@ -156,6 +156,7 @@ impl Logins {
             .merge(cards::routes())
             .merge(progress::routes())
             .merge(plan::routes())
+            .merge(schedule::routes())
             .layer(timeout)
             .with_state(self)
     }
@@ -982,6 +983,38 @@ mod tests {
         let status = browser.send_json("POST", "/api/cards/nope", "true").await;
         assert_eq!(status.status(), StatusCode::NOT_FOUND);
         assert_eq!(browser.send("GET", due).await.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn schedules_are_checked() {
+        let mut browser = Browser::new().await;
+        let path = "/api/schedule/en";
+        let settings = |zone, from, to| {
+            format!(
+                r#"{{"time_zone": "{zone}", "times": [{{"weekday": 1, "from": {from}, "to": {to}}}]}}"#
+            )
+        };
+        let good = settings("Europe/Berlin", 1080, 1140);
+        let status = browser.send_json("PUT", path, &good).await.status();
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        browser.log_in("github", "ada", "").await;
+        for (path, body, expected) in [
+            (path, good.clone(), StatusCode::OK),
+            (
+                path,
+                settings("Europe/Nowhere", 1080, 1140),
+                StatusCode::UNPROCESSABLE_ENTITY,
+            ),
+            (
+                path,
+                settings("Europe/Berlin", 1140, 1080),
+                StatusCode::UNPROCESSABLE_ENTITY,
+            ),
+            ("/api/schedule/xx", good, StatusCode::NOT_FOUND),
+        ] {
+            let status = browser.send_json("PUT", path, &body).await.status();
+            assert_eq!(status, expected, "{path} {body}");
+        }
     }
 
     #[tokio::test]

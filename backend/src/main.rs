@@ -13,6 +13,7 @@ mod database;
 mod login;
 mod plan;
 mod progress;
+mod schedule;
 mod site;
 
 use database::Database;

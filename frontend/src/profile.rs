@@ -16,6 +16,7 @@ use crate::{
     pages::{Bar, Courses, Rows},
     plan::{Learning, Plan, in_plan, plan_page},
     progress::{Progress, State, Unsaved},
+    schedule::{Week, schedule_page},
 };
 
 /// Path of the reader's profile.
@@ -37,8 +38,8 @@ pub fn ProfileView(page: &'static Page, all: &'static PlanPage) -> impl IntoView
                 <A href=settings()>{t("Settings")}</A>
             </p>
             <Numbers all />
-            <h2 class="more">{t("Schedule")}</h2>
-            <p class="soft">{t("You haven't scheduled any lessons yet.")}</p>
+            <h2 class="more"><A href=schedule_page()>{t("Schedule")}</A></h2>
+            <Week />
             <h2 class="more"><A href=cards_page()>{t("Cards")}</A></h2>
             <CardsToday />
             {move || plan.get().map(|plan| view! { <Mine all plan /> })}

@@ -6,6 +6,7 @@ SELECT json_object(
     'name', name,
     'email', email,
     'language', language,
+    'time_zone', time_zone,
     'created_at', strftime('%Y-%m-%dT%H:%M:%SZ', created_at, 'unixepoch'),
     'login', (
         SELECT json_group_array(json_object(
@@ -53,6 +54,14 @@ SELECT json_object(
             'correct', correct
         ))
         FROM (SELECT * FROM card_answer WHERE user = ?1 ORDER BY at)
+    ),
+    'study_time', (
+        SELECT json_group_array(json_object(
+            'weekday', weekday,
+            'starts', printf('%02d:%02d', starts / 60, starts % 60),
+            'ends', printf('%02d:%02d', ends / 60, ends % 60)
+        ))
+        FROM (SELECT * FROM study_time WHERE user = ?1 ORDER BY weekday, starts)
     ),
     'course_enrollment', (
         SELECT json_group_array(json_object(
