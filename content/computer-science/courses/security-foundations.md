@@ -9,7 +9,7 @@ modules:
   - cs-sec-vulnerabilities
   - cs-net-basics
   - cs-net-databases
-  - cs-net-web
+  - cs-web-http
   - cs-sec-web
   - optional: math-vectors
     why: Only needed for post-quantum cryptography.

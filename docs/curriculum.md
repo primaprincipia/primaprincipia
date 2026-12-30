@@ -22,6 +22,9 @@ question next to what you aren't sure about.
   it. It also shows what Python hides, above all types. Python comes second.
   Ownership waits until the second module. We test the first lessons with a
   beginner before writing more, and could still start with Python after that.
+- JavaScript only for the web, where nothing replaces it.
+- We teach what all cloud providers have in common, not one of them. Practical work
+  runs on the reader's own computer where possible.
 - One Linux distribution, required for all practical work. WSL2 on Windows, UTM
   on macOS.
 - Mathematics lives in its own subject, and other modules need it from there.
@@ -547,7 +550,20 @@ How programs share libraries.
 - How a program starts
 - Practical: replace a function of a running program
 
-## Networks and data (cs-net)
+### Containers (cs-os-containers)
+
+*Needs Files and processes (cs-os-processes).*
+
+How a program can have a system to itself, without a computer of its own.
+
+- What a container is, and how it differs from a virtual machine
+- Namespaces: what a process can see
+- Control groups: what it may use
+- Images and their layers
+- Networks and storage
+- Practical: build a container by hand, then with Podman
+
+## Networks, data and cloud (cs-net)
 
 ### How networks work (cs-net-basics)
 
@@ -561,18 +577,6 @@ Packets, addresses, TCP, names.
 - TCP and UDP
 - Names and DNS
 - Practical: watch your own traffic
-
-### The web (cs-net-web)
-
-*Needs How networks work (cs-net-basics), Rust (cs-prog-rust).*
-
-HTTP, servers, what a browser does.
-
-- HTTP requests and responses
-- What a server does
-- Cookies and logging in
-- What a browser does with a page
-- Practical: write a web server
 
 ### Databases (cs-net-databases)
 
@@ -599,6 +603,89 @@ What changes when parts can fail.
 - Copies of data
 - Consensus
 - Practical: a key-value store on several computers
+
+### Running a service (cs-net-services)
+
+*Needs Containers (cs-os-containers), How the web works (cs-web-http).*
+
+Put a program online, and keep it running while you sleep.
+
+- A server of your own, and logging in from afar
+- Domains and certificates
+- Updating without an interruption
+- Logs and measurements, and noticing that something is wrong
+- Backups, and trying to restore them
+- Practical: put a program online
+
+### Cloud computing (cs-net-cloud)
+
+*Needs Running a service (cs-net-services).*
+
+Other people's computers: what you can rent, what it costs, and how to describe
+it in files.
+
+- What providers rent out, from machines to single functions
+- What it costs, and what ties you to one provider
+- More readers, more servers: scaling and sharing the load
+- Infrastructure as code
+- What Kubernetes is for, and when you don't need it
+- Practical: describe a whole setup in files, on your own computer
+
+## Web (cs-web)
+
+### Web pages (cs-web-pages)
+
+*Needs The command line (cs-base-shell).*
+
+Write a page that anyone can open in a browser, and see each change at once.
+
+- HTML: what the parts of a page mean
+- CSS: how it looks, and which rule wins
+- Layout, from large screens to phones
+- Images, fonts and colours
+- Pages that everyone can use
+- Practical: a page about something you like
+
+### How the web works (cs-web-http)
+
+*Needs How networks work (cs-net-basics), Rust (cs-prog-rust).*
+
+What happens between a click on a link and the new page.
+
+- HTTP requests and responses
+- What a server does
+- Cookies and logging in
+- What a browser does with a page
+- Caches, and why a site is fast far away too
+- Practical: write a web server
+
+### JavaScript (cs-web-javascript)
+
+*Needs Web pages (cs-web-pages), Introduction to programming (cs-prog-intro).*
+
+The language that every browser speaks, and how it brings a page to life.
+
+- What is different from Rust
+- Reading and changing a page
+- Events, and code that waits
+- Loading data without a new page
+- TypeScript, and why large projects want types
+- Practical: a small game in the browser
+
+### Web applications (cs-web-apps)
+
+*Needs JavaScript (cs-web-javascript), How the web works (cs-web-http),
+Databases (cs-net-databases).*
+
+Programs that run in the browser and on a server at the same time.
+
+- Pages made on the server, in the browser, or both
+- An interface between the two (API)
+- Forms, and why the server checks everything again
+- Accounts and sessions
+- What frameworks do for you
+- Rust in the browser, with WebAssembly
+- Practical: an app with accounts
 
 ## Security (cs-sec)
 
@@ -641,7 +728,7 @@ Buffer overflows, untrusted input.
 
 ### Network and web security (cs-sec-web)
 
-*Needs The web (cs-net-web), Cryptography basics (cs-sec-crypto), Databases
+*Needs How the web works (cs-web-http), Cryptography basics (cs-sec-crypto), Databases
 (cs-net-databases).*
 
 How websites and networks are attacked, and how to protect your own.
@@ -988,7 +1075,7 @@ Build a program that talks to others over a network and stores data.
 
 1. Binary and hexadecimal (cs-arch-binary)
 2. How networks work (cs-net-basics)
-3. The web (cs-net-web)
+3. How the web works (cs-web-http)
 4. Databases (cs-net-databases)
 5. Files and processes (cs-os-processes)
 6. Concurrency (cs-os-concurrency)
@@ -997,6 +1084,36 @@ Build a program that talks to others over a network and stores data.
 
 Optional: Cryptography basics (cs-sec-crypto), Network and web security
 (cs-sec-web).
+
+### Build for the web
+
+*Builds on Learn to program.*
+
+Build a web application, from the first page to accounts and a database.
+
+1. Web pages (cs-web-pages)
+2. JavaScript (cs-web-javascript)
+3. Binary and hexadecimal (cs-arch-binary)
+4. How networks work (cs-net-basics)
+5. How the web works (cs-web-http)
+6. Databases (cs-net-databases)
+7. Web applications (cs-web-apps)
+
+Optional: Cryptography basics (cs-sec-crypto), Network and web security
+(cs-sec-web), Files and processes (cs-os-processes), Containers
+(cs-os-containers), Running a service (cs-net-services).
+
+### Run software in the cloud
+
+*Builds on Networked programs.*
+
+Put programs online, and keep them running for many people.
+
+1. Containers (cs-os-containers)
+2. Running a service (cs-net-services)
+3. Cloud computing (cs-net-cloud)
+
+Optional: Version control (cs-swe-vcs), Code hosting (cs-swe-hosting).
 
 ### Reliable software
 
@@ -1027,7 +1144,7 @@ Explain how systems are attacked, and protect your own.
 5. Common vulnerabilities (cs-sec-vulnerabilities)
 6. How networks work (cs-net-basics)
 7. Databases (cs-net-databases)
-8. The web (cs-net-web)
+8. How the web works (cs-web-http)
 9. Network and web security (cs-sec-web)
 
 Optional: Vectors (math-vectors), Matrices (math-matrices), Post-quantum

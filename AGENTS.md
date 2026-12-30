@@ -82,6 +82,7 @@ What we agreed on, and why. These can change, but not by accident.
 - Finished lessons go into as much detail as a good textbook. Prototypes may
   leave things out.
 - Practical work uses assembly, C, Rust, Bash and possibly Python.
+  JavaScript is only for the web, where nothing replaces it.
 
 ### Structure
 
@@ -97,7 +98,7 @@ What we agreed on, and why. These can change, but not by accident.
   uses without explaining, `helps` for what only deepens the understanding.
   Nothing is locked: readers can skip what they know.
 - Topics are the library, courses are guided selections from it. Topics stay
-  broad and few, about 5 to 10 per subject. A course belongs to one subject,
+  broad and few, about 5 to 12 per subject. A course belongs to one subject,
   but can use modules from any.
 - A course lists its modules in the order in which to learn them, also what the
   main ones need. Optional ones are part of that list, and say why to take them.

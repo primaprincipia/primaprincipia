@@ -1,10 +1,12 @@
 ---
-title: Networks and data
+title: Networks, data and cloud
 modules:
   - basics
-  - web
   - databases
   - distributed-systems
+  - services
+  - cloud
 ---
 
-How computers talk to each other, and where they keep what they know.
+How computers talk to each other, where they keep what they know, and how to run
+programs on them for others.

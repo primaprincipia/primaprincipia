@@ -6,6 +6,8 @@ courses:
   - operating-systems
   - algorithms
   - networked-programs
+  - build-for-the-web
+  - run-software-in-the-cloud
   - reliable-software
   - security-foundations
   - graphics-from-scratch
@@ -19,6 +21,7 @@ topics:
   - computers
   - operating-systems
   - networks
+  - web
   - security
   - software-engineering
   - visual-computing
