@@ -75,13 +75,13 @@ def test_course(home):
     follow(home, "How computers work")
     assert path(home) == "/en/computer-science/courses/how-computers-work"
     names = home.locator(".row b").all_text_contents()
-    order = [names.index(n) for n in ("Pointers", "Caches", "Virtual memory")]
+    order = [names.index(n) for n in ("Pointers", "Caches", "From source to program")]
     assert order == sorted(order)
     # Optional modules are part of the list, and say what they are good for.
-    expect(row(home, "Caches")).to_contain_text("Optional")
-    expect(row(home, "Caches").locator(".why")).to_contain_text("much faster")
+    expect(row(home, "Reading C")).to_contain_text("Optional")
+    expect(row(home, "Reading C").locator(".why")).to_contain_text("operating systems")
     expect(row(home, "Pointers")).not_to_contain_text("Optional")
-    expect(home.locator(".meter")).to_contain_text("10 modules")
+    expect(home.locator(".meter")).to_contain_text("8 modules")
     # What another course has isn't repeated.
     before = home.locator(".before")
     expect(before).to_contain_text("Builds on: Learn to program")
@@ -93,6 +93,11 @@ def test_course(home):
     before.get_by_role("link", name="Learn to program").click()
     heading(home, "Learn to program")
     expect(home.locator(".before")).to_have_count(0)
+
+
+def test_optional_from_another_subject(visit):
+    page = visit("/en/computer-science/courses/security-foundations")
+    expect(row(page, "Vectors").locator(".state").first).to_have_text("Mathematics · Optional")
 
 
 def test_finishing_a_course(home):

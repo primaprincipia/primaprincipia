@@ -4,7 +4,7 @@ modules:
   - introduction
   - linux
   - shell
-  - version-control
+  - also: cs-swe-vcs
   - society
 ---
 

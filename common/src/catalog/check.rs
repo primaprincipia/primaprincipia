@@ -118,12 +118,14 @@ impl Catalog {
                 errors.push(format!("{at}: there is no course “{c}”"));
             }
         }
-        let mut seen = BTreeSet::new();
-        for id in s.modules() {
-            if !self.modules.contains_key(id) {
-                errors.push(format!("{at}: a topic lists “{id}”, which doesn't exist"));
-            } else if !seen.insert(id) {
-                errors.push(format!("{at}: “{id}” is in several topics"));
+        for t in &s.topics {
+            let at = format!("{}/topics/{}/topic.md", s.id, t.id);
+            for (i, id) in t.modules.iter().enumerate() {
+                if !self.modules.contains_key(id) {
+                    errors.push(format!("{at}: lists “{id}”, which doesn't exist"));
+                } else if t.modules[..i].contains(id) {
+                    errors.push(format!("{at}: lists “{id}” twice"));
+                }
             }
         }
     }
@@ -525,7 +527,7 @@ pub(super) mod tests {
         error(
             &[("a", "")],
             &[("s/topics/t/topic.md", &topic.replace("[a]", "[a, also: a]"))],
-            "“a” is in several topics",
+            "topic.md: lists “a” twice",
         );
         error(&[("a", "")], &[("s.md", "")], "doesn't belong here");
     }

@@ -91,17 +91,6 @@ Commands, files, pipes, a first script.
 - Variables, quoting, `PATH`
 - Practical: a first script
 
-### Version control (cs-base-git)
-
-*Needs The command line (cs-base-shell).*
-
-Commits, branches, working with others.
-
-- Commits and history
-- Branches and merging
-- Undoing mistakes
-- Practical: contribute to a project
-
 ### Computer science and society (cs-base-society)
 
 What software does to people, and what those who write it are responsible for.
@@ -681,6 +670,50 @@ What quantum computers would break, and what replaces it.
 
 ## Software engineering (cs-swe)
 
+### Version control (cs-swe-vcs)
+
+*Needs The command line (cs-base-shell).*
+
+Keep a history of your work, go back when something breaks, and keep a copy
+elsewhere.
+
+- Why keep a history, and what a commit is
+- Seeing what changed, and going back
+- Branches and merging, and resolving a conflict
+- Local and remote copies
+- Practical: create a GitHub account, make some commits and push them
+
+Foundations lists it too, since beginners can take it right after the command line.
+
+### Git in depth (cs-swe-git)
+
+*Needs Version control (cs-swe-vcs).*
+
+How Git works inside, so that you can clean up a history and get out of any
+trouble.
+
+- What Git stores: blobs, trees, commits and references
+- The staging area
+- Merge or rebase, and cleaning up a history
+- Getting lost work back with the reflog
+- Finding the commit that broke something with bisect
+- Signing commits
+- Practical: build a commit by hand, without `git commit`
+
+### Code hosting (cs-swe-hosting)
+
+*Needs Version control (cs-swe-vcs).*
+
+Work on a project with people you have never met, on GitHub and services like it.
+
+- What a hosting service adds to Git
+- Issues, forks and pull requests
+- Reviewing changes
+- Checking every change automatically (CI)
+- Releases, and protecting branches
+- How GitLab and others differ
+- Practical: contribute to a project
+
 ### Software testing (cs-swe-testing)
 
 *Needs Rust (cs-prog-rust).*
@@ -725,16 +758,15 @@ Dividing a program into parts.
 
 ### Building software together (cs-swe-teams)
 
-*Needs Version control (cs-base-git), Software testing (cs-swe-testing),
+*Needs Code hosting (cs-swe-hosting), Software testing (cs-swe-testing),
 Software architecture (cs-swe-architecture).*
 
 How several people work on one program without getting in each other's way.
 
 - Finding out what is needed
 - Dividing up the work
-- Reviewing changes
+- Giving and taking a good review
 - Refactoring, and dealing with old code
-- Checking every change automatically
 - Writing documentation
 - Practical: plan and build a small project, best with others
 
@@ -895,7 +927,7 @@ Use Linux from the command line, and write programs that solve your own problems
 5. Rust (cs-prog-rust)
 6. Debugging (cs-swe-debugging)
 
-Optional: Version control (cs-base-git), Bash scripting (cs-prog-bash), Python
+Optional: Version control (cs-swe-vcs), Bash scripting (cs-prog-bash), Python
 (cs-prog-python), Computer science and society (cs-base-society).
 
 ### How computers work
@@ -972,14 +1004,15 @@ Optional: Cryptography basics (cs-sec-crypto), Network and web security
 
 Write software that keeps working while several people change it.
 
-1. Version control (cs-base-git)
+1. Version control (cs-swe-vcs)
 2. Software testing (cs-swe-testing)
-3. Software architecture (cs-swe-architecture)
-4. Building software together (cs-swe-teams)
+3. Code hosting (cs-swe-hosting)
+4. Software architecture (cs-swe-architecture)
+5. Building software together (cs-swe-teams)
 
-Optional: Programming with AI (cs-swe-ai), Programs with an interface
-(cs-prog-interfaces), Designing for people (cs-swe-design), Python
-(cs-prog-python), Object-oriented programming (cs-prog-objects).
+Optional: Git in depth (cs-swe-git), Programming with AI (cs-swe-ai), Programs
+with an interface (cs-prog-interfaces), Designing for people (cs-swe-design),
+Python (cs-prog-python), Object-oriented programming (cs-prog-objects).
 
 ### Security foundations
 

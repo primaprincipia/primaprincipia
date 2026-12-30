@@ -3,9 +3,15 @@ title: Computer Science
 courses:
   - learn-to-program
   - how-computers-work
+  - operating-systems
+  - algorithms
+  - networked-programs
   - reliable-software
   - security-foundations
   - graphics-from-scratch
+  - machine-learning-from-scratch
+  - build-a-compiler
+  - fast-programs
 topics:
   - foundations
   - programming

@@ -87,7 +87,7 @@ mod tests {
             // Once with the former id
             "INSERT INTO finished_lesson (user, module, lesson, at) VALUES
                 (1, 'cs-shell', 'pipes', 20), (1, 'cs-base-shell', 'pipes', 40), (2, 'cs-base-shell', 'pipes', 5)",
-            "INSERT INTO course_enrollment (user, course, at) VALUES (1, 'learn-to-code', 10)",
+            "INSERT INTO course_enrollment (user, course, at) VALUES (1, 'learn-to-program', 10)",
             "INSERT INTO module_enrollment (user, module, at, explicit) VALUES
                 (1, 'cs-base-shell', 10, 0), (1, 'cs-prog-c', 10, 1), (1, 'cs-arch-binary', 30, 1)",
             "INSERT INTO passed_exam VALUES (1, 'cs-shell', 50, 9, 10)",
@@ -103,7 +103,7 @@ mod tests {
                 (50, What::Exam(id("cs-base-shell"))),
                 (30, What::Module(id("cs-arch-binary"))),
                 (20, What::Lesson(id("cs-base-shell/pipes"))),
-                (10, What::Course(id("learn-to-code"))),
+                (10, What::Course(id("learn-to-program"))),
                 (10, What::Module(id("cs-prog-c"))),
             ]
         );

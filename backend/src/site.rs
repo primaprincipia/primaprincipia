@@ -280,7 +280,7 @@ mod tests {
             "/en",
             "/en/computer-science",
             "/en/computer-science/programming",
-            "/en/computer-science/courses/learn-to-code",
+            "/en/computer-science/courses/learn-to-program",
             "/en/computer-science/foundations/shell",
             "/en/computer-science/foundations/shell/pipes",
         ] {

@@ -1,10 +1,9 @@
 ---
 title: Wie Computer funktionieren
-original: "fc71fcc9"
+original: "af1d6a90"
 optional:
-  cs-arch-caches: Programme funktionieren auch, ohne dass du Caches kennst. Hier erfährst du, warum manche viel schneller sind als andere.
-  cs-os-linking: Ein Detail beim Start von Programmen, falls du wissen willst, woher Bibliotheksfunktionen kommen.
+  cs-prog-c: Dieser Kurs kommt mit Rust aus. Aber die meisten Betriebssysteme sind in C geschrieben, und es versteckt noch weniger.
 ---
 
-Von einer Zeile Code bis hinunter zum Prozessor, und was das Betriebssystem
-dazwischen macht.
+Was zwischen einer Zeile Code und dem Prozessor passiert, bis hinunter zum
+letzten Byte.

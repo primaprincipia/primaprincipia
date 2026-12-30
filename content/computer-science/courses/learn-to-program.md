@@ -4,7 +4,7 @@ modules:
   - cs-base-intro
   - cs-base-linux
   - cs-base-shell
-  - optional: cs-base-git
+  - optional: cs-swe-vcs
     why: Not part of programming itself, but almost everyone who writes code uses it every day.
   - cs-prog-intro
   - cs-prog-rust

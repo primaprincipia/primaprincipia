@@ -392,14 +392,37 @@ impl Course {
 }
 
 impl Subject {
+    /// Each only once, even if several topics list it.
     pub fn modules(&self) -> impl Iterator<Item = &String> {
-        self.topics.iter().flat_map(|t| &t.modules)
+        let mut seen = BTreeSet::new();
+        let all = self.topics.iter().flat_map(|t| &t.modules);
+        all.filter(move |id| seen.insert(*id))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn subjects_count_modules_once() {
+        let module = |id: &str| format!("---\nid: {id}\ntitle: T\n---\nText");
+        let topic = |list: &str| format!("---\ntitle: T\nmodules: [{list}]\n---\nText");
+        let subject = "---\ntitle: S\ntopics: [t, u]\n---\nText".to_owned();
+        let files = [
+            ("s/subject.md", subject),
+            ("s/topics/t/topic.md", topic("a, also: b")),
+            ("s/topics/t/a/module.md", module("a")),
+            ("s/topics/u/topic.md", topic("b")),
+            ("s/topics/u/b/module.md", module("b")),
+        ];
+        let files: Vec<_> = files.iter().map(|(p, t)| (*p, t.as_str())).collect();
+        let (catalog, problems) = Catalog::read(&files);
+        assert!(problems.errors.is_empty(), "{:?}", problems.errors);
+        assert_eq!(Vec::from_iter(catalog.subjects[0].modules()), ["a", "b"]);
+        let home = catalog.home(catalog.module("b")).1;
+        assert_eq!(home.id, "u");
+    }
 
     #[test]
     fn courses_need_modules_of_others() {

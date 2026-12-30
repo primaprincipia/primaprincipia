@@ -151,7 +151,7 @@ def test_a_course_that_builds_on_another(visit):
     expect(planned(page, "Courses")).to_have_text(["How computers work"])
     expect(planned(page).nth(0)).to_have_text("The command line")
     expect(planned(page).nth(2)).to_have_text("Rust")
-    expect(planned(page)).to_have_count(13)
+    expect(planned(page)).to_have_count(11)
     expect(planned(page, "Skipped")).to_have_text(["Setting up Linux"])
 
     go(page, course)

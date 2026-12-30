@@ -461,13 +461,14 @@ pub fn Rows(rows: Vec<&'static ModuleRow>, #[prop(optional)] numbered: bool) -> 
         <div class="rows">
             {rows.into_iter().enumerate().map(|(i, row)| {
                 let ModuleLink { link, outline } = &row.module;
+                let optional = row.optional.as_ref().map(|_| t("Optional"));
+                let notes: Vec<_> = row.subject.as_deref().into_iter().chain(optional).collect();
                 view! {
                     <A href=link.url.as_str() attr:class="row">
                         <Mark module=outline number=numbered.then_some(i + 1) />
                         <span>
                             <b>{link.title.as_str()}</b>
-                            {row.subject.as_deref().map(|title| view! { <span class="state">{title}</span> })}
-                            {row.optional.is_some().then(|| view! { <span class="state">{t("Optional")}</span> })}
+                            {(!notes.is_empty()).then(|| view! { <span class="state">{notes.join(" · ")}</span> })}
                             <span class="about">{row.summary.as_str()}</span>
                             {row.optional.as_deref().map(|why| view! { <span class="about why">{why}</span> })}
                         </span>

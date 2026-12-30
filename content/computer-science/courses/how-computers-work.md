@@ -3,21 +3,16 @@ title: How computers work
 builds_on: [learn-to-program]
 modules:
   - cs-arch-binary
+  - cs-arch-numbers
   - cs-arch-processor
   - cs-arch-pointers
   - cs-arch-memory
   - cs-arch-assembly
-  - optional: cs-arch-caches
-    why: Programs work the same without knowing about caches. This explains why some are much faster than others.
+  - cs-arch-caches
   - cs-os-building
-  - cs-os-processes
-  - cs-prog-c
-  - cs-os-syscalls
-  - cs-os-virtual-memory
-  - optional: cs-os-linking
-    why: A detail of how programs start, for those who want to know where library functions come from.
+  - optional: cs-prog-c
+    why: This course works with Rust alone. But most operating systems are written in C, and it hides even less.
 featured: true
 ---
 
-From a line of code down to the processor, and what the operating system does in
-between.
+What happens between a line of code and the processor, down to the last byte.

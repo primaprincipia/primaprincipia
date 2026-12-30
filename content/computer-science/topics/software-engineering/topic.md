@@ -1,6 +1,9 @@
 ---
 title: Software engineering
 modules:
+  - version-control
+  - git
+  - code-hosting
   - testing
   - debugging
   - architecture
