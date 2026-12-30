@@ -131,6 +131,36 @@ impl Catalog {
     fn check_course(&self, c: &Course, problems: &mut Problems) {
         let Problems { errors, warnings } = problems;
         let at = format!("{}/courses/{}.md", c.subject, c.id);
+        for (i, id) in c.builds_on.iter().enumerate() {
+            let Some(other) = self.courses.get(id) else {
+                errors.push(format!("{at}: there is no course “{id}”"));
+                continue;
+            };
+            if *id == c.id || self.courses_before(other).iter().any(|o| o.id == c.id) {
+                errors.push(format!("{at}: builds on itself, by way of “{id}”"));
+                return;
+            }
+            if c.builds_on[..i].contains(id) {
+                errors.push(format!("{at}: lists “{id}” twice"));
+            }
+            let mut others = c.builds_on.iter().filter_map(|o| self.courses.get(o));
+            let via = others.find(|o| self.courses_before(o).iter().any(|b| b.id == *id));
+            if let Some(via) = via {
+                warnings.push(format!(
+                    "{at}: “{id}” is redundant, since “{}” builds on it already",
+                    via.id
+                ));
+            }
+            let foundations = c.modules.iter().map(|m| self.foundations(&m.id));
+            let foundations: BTreeSet<_> = foundations.flatten().collect();
+            if !other.required().any(|m| foundations.contains(m)) {
+                errors.push(format!(
+                    "{at}: builds on “{id}”, but needs none of its modules"
+                ));
+            }
+        }
+        let before = self.courses_before(c);
+        let from = |id: &str| before.iter().find(|o| o.required().any(|m| m == id));
         for (i, module) in c.modules.iter().enumerate() {
             let id = &module.id;
             let (before, after) = (&c.modules[..i], &c.modules[i + 1..]);
@@ -141,9 +171,17 @@ impl Catalog {
             if before.iter().any(|m| m.id == *id) {
                 errors.push(format!("{at}: lists “{id}” twice"));
             }
+            if let Some(other) = from(id) {
+                warnings.push(format!(
+                    "{at}: repeats “{id}”, which is part of “{}”",
+                    other.id
+                ));
+            }
             for need in needs {
-                if !c.modules.iter().any(|m| m.id == *need) {
-                    warnings.push(format!("{at}: “{id}” needs “{need}”, which isn't listed"));
+                if !c.modules.iter().any(|m| m.id == *need) && from(need).is_none() {
+                    errors.push(format!(
+                        "{at}: “{id}” needs “{need}”, which isn't part of it or of a course that it builds on"
+                    ));
                 }
             }
             let foundations = self.foundations(id);
@@ -591,13 +629,70 @@ pub(super) mod tests {
             assert!(p.warnings[0].contains(expected), "{:?}", p.warnings);
         };
         warning("  - b\n  - a\n", "“b” comes before “a”, which it needs");
-        warning("  - b\n", "“b” needs “a”, which isn't listed");
+        error(
+            &modules,
+            &[WITH_COURSE, (COURSE_B.0, &course("  - b\n"))],
+            "“b” needs “a”, which isn't part of it",
+        );
         let featured = "---\ntitle: K\nmodules: [b]\nfeatured: maybe\n---\nText";
         error(
             &[("b", "")],
             &[WITH_COURSE, (COURSE_B.0, featured)],
             "line 4, column 11",
         );
+    }
+
+    #[test]
+    fn courses_build_on_each_other() {
+        let modules = [
+            ("a", ""),
+            ("b", "needs: [a]\n"),
+            ("c", "needs: [b]\n"),
+            ("d", ""),
+            ("e", "needs: [d]\n"),
+        ];
+        let subject = "---\ntitle: S\ncourses: [k, l, m]\ntopics: [t]\n---\nText";
+        let read = |k: &str, l: &str, m: &str| {
+            let course = |settings: &str| format!("---\ntitle: K\n{settings}---\nText");
+            let (k, l, m) = (course(k), course(l), course(m));
+            let files = [
+                ("s/subject.md", subject),
+                ("s/courses/k.md", &*k),
+                ("s/courses/l.md", &*l),
+                ("s/courses/m.md", &*m),
+            ];
+            problems(&modules, &files)
+        };
+        let k = "modules: [a, {optional: d, why: fun}]\n";
+        let l = "builds_on: [k]\nmodules: [b]\n";
+        let m = "builds_on: [l]\nmodules: [c]\n";
+        let p = read(k, l, m);
+        assert!(p.errors.is_empty(), "{:?}", p.errors);
+        assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+
+        let error = |k: &str, l: &str, m: &str, expected: &str| {
+            let errors = read(k, l, m).errors;
+            assert!(errors.iter().any(|e| e.contains(expected)), "{errors:?}");
+        };
+        error(k, "builds_on: [x]\nmodules: [a]\n", m, "no course “x”");
+        let circle = "builds_on: [m]\nmodules: [a]\n";
+        error(circle, l, m, "k.md: builds on itself, by way of “m”");
+        let useless = "builds_on: [k]\nmodules: [d]\n";
+        error(k, useless, "modules: [a]\n", "needs none of its modules");
+        // Nobody has to take what is optional there.
+        let optional = "builds_on: [k]\nmodules: [b, e]\n";
+        error(k, optional, m, "“e” needs “d”, which isn't part of it");
+
+        let warning = |l: &str, m: &str, expected: &str| {
+            let p = read(k, l, m);
+            assert!(p.errors.is_empty(), "{:?}", p.errors);
+            assert_eq!(p.warnings.len(), 1, "{:?}", p.warnings);
+            assert!(p.warnings[0].contains(expected), "{:?}", p.warnings);
+        };
+        let both = "builds_on: [k, l]\nmodules: [c]\n";
+        warning(l, both, "“k” is redundant, since “l” builds on it");
+        let again = "builds_on: [k]\nmodules: [a, b]\n";
+        warning(again, m, "l.md: repeats “a”, which is part of “k”");
     }
 
     #[test]

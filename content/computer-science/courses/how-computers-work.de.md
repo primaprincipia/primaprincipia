@@ -1,6 +1,6 @@
 ---
 title: Wie Computer funktionieren
-original: "e10e65d7"
+original: "fc71fcc9"
 optional:
   cs-arch-caches: Programme funktionieren auch, ohne dass du Caches kennst. Hier erfährst du, warum manche viel schneller sind als andere.
   cs-os-linking: Ein Detail beim Start von Programmen, falls du wissen willst, woher Bibliotheksfunktionen kommen.

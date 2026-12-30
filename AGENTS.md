@@ -99,9 +99,12 @@ What we agreed on, and why. These can change, but not by accident.
 - Topics are the library, courses are guided selections from it. Topics stay
   broad and few, about 5 to 10 per subject. A course belongs to one subject,
   but can use modules from any.
-- A course lists all of its modules in the order in which to learn them, also
-  what the main ones need. Optional ones are part of that list, and say why to
-  take them. The build warns about a wrong order and about missing modules.
+- A course lists its modules in the order in which to learn them, also what the
+  main ones need. Optional ones are part of that list, and say why to take them.
+  The build warns about a wrong order.
+- A course can build on others, and then doesn't repeat what is required there.
+  Everything that its modules need has to be in it or in one of these, or the build
+  fails. So no course grows without anyone noticing.
 - Each lesson says how many minutes it takes, including the quiz.
 - Practical lessons belong to the module they practise, not to a separate
   section.
@@ -211,6 +214,8 @@ yet, and those of the other subjects are placeholders.
 - Enrolling in a course or a module puts it into the reader's plan. A page shows
   all modules in the order in which to learn them, where required ones can be
   skipped and optional ones added. Nothing is saved before the reader confirms.
+- If a course builds on others, enrolling in it only adds the modules that it
+  needs from them, and not these courses.
 - Unenrolling asks which modules to remove too, if they are only in the plan
   because of that. Active ones stay unless the reader ticks them, and those that
   the reader picked or that something else needs aren't up for removal.

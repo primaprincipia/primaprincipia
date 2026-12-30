@@ -1,12 +1,9 @@
 ---
 title: How computers work
+builds_on: [learn-to-program]
 modules:
   - cs-arch-binary
   - cs-arch-processor
-  - cs-base-linux
-  - cs-base-shell
-  - cs-prog-intro
-  - cs-prog-rust
   - cs-arch-pointers
   - cs-arch-memory
   - cs-arch-assembly

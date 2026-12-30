@@ -120,6 +120,48 @@ def test_enroll_in_a_course(visit):
     expect(planned(page)).to_have_text(["Setting up Linux", "The command line", "Version control"])
 
 
+def test_a_course_that_builds_on_another(visit):
+    course = "/en/computer-science/courses/how-computers-work"
+    page = visit(module_path("cs-base-linux"))
+    log_in(page, "Ada Builds")
+    page.get_by_text("Skip this module", exact=True).click()
+    page.get_by_text("Don't skip this module").wait_for()
+    go(page, course)
+    needed = page.locator(".before p").nth(1)
+    expect(needed).to_have_text(
+        "What you need from there: The command line, Introduction to programming, Rust"
+    )
+    page.get_by_role("link", name="Enroll").click()
+    heading(page, "Enroll in “How computers work”")
+    expect(page.locator("main")).to_contain_text("The course builds on “Learn to program”")
+    lists = page.locator(".enrolling ol")
+    expect(lists).to_have_count(2)
+    expect(lists.first.locator("h2")).to_have_text(
+        ["Setting up Linux", "The command line", "Introduction to programming", "Rust"]
+    )
+    expect(choice(page, "Setting up Linux")).to_contain_text("Skipped")
+    # It isn't part of this course, but its modules need it.
+    rust = choice(page, "Rust")
+    rust.get_by_role("button", name="Skip").click()
+    expect(rust.get_by_role("alert")).not_to_contain_text("part of the course")
+    expect(rust.get_by_role("alert")).to_contain_text("These build on it: Pointers")
+    rust.get_by_role("button", name="Keep it").click()
+    enroll(page)
+    # Only the modules, and before those of the course itself
+    expect(planned(page, "Courses")).to_have_text(["How computers work"])
+    expect(planned(page).nth(0)).to_have_text("The command line")
+    expect(planned(page).nth(2)).to_have_text("Rust")
+    expect(planned(page)).to_have_count(13)
+    expect(planned(page, "Skipped")).to_have_text(["Setting up Linux"])
+
+    go(page, course)
+    question = unenroll(page)
+    expect(question.get_by_label("Rust")).to_be_checked()
+    leave(question)
+    go(page, PLAN)
+    expect(page.locator("main")).not_to_contain_text("The command line")
+
+
 def test_skip_a_module(visit):
     page = visit(ENROLL)
     log_in(page, "Ada Skips")

@@ -172,6 +172,10 @@ pub struct EnrollPage {
     /// Id of the course, or none for the last module of the list.
     pub course: Option<String>,
     pub title: String,
+    /// Titles of the courses that it builds on.
+    pub builds_on: Vec<String>,
+    /// How many modules come from these. They are the first ones.
+    pub earlier: usize,
     /// In the order in which to learn them.
     pub modules: Vec<Choice>,
 }
@@ -239,7 +243,8 @@ pub struct Topic {
 /// profile and the activity. The browser picks what the reader has.
 #[derive(Serialize, Deserialize)]
 pub struct PlanPage {
-    /// With the ids of all modules, in the order in which to learn them.
+    /// With the ids of all modules, in the order in which to learn them, also of
+    /// those that it needs from other courses.
     pub courses: Vec<(CourseRow, Vec<String>)>,
     /// With what [`Outline::steps`] leads to. Each after those that it needs.
     pub modules: Vec<(ModuleRow, Vec<Link>)>,
@@ -249,6 +254,9 @@ pub struct PlanPage {
 pub struct Course {
     pub id: String,
     pub about: String,
+    pub builds_on: Vec<Link>,
+    /// What it needs from these.
+    pub earlier: Vec<ModuleLink>,
     /// In the order in which to learn them.
     pub modules: Vec<ModuleRow>,
 }

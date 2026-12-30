@@ -81,7 +81,18 @@ def test_course(home):
     expect(row(home, "Caches")).to_contain_text("Optional")
     expect(row(home, "Caches").locator(".why")).to_contain_text("much faster")
     expect(row(home, "Pointers")).not_to_contain_text("Optional")
-    expect(home.locator(".meter")).to_contain_text("14 modules")
+    expect(home.locator(".meter")).to_contain_text("10 modules")
+    # What another course has isn't repeated.
+    before = home.locator(".before")
+    expect(before).to_contain_text("Builds on: Learn to program")
+    expect(before.locator("p").nth(1)).to_have_text(
+        "What you need from there: "
+        "Setting up Linux, The command line, Introduction to programming, Rust"
+    )
+    expect(row(home, "Rust")).to_have_count(0)
+    before.get_by_role("link", name="Learn to program").click()
+    heading(home, "Learn to program")
+    expect(home.locator(".before")).to_have_count(0)
 
 
 def test_finishing_a_course(home):

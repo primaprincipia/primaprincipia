@@ -61,6 +61,17 @@
       }
     }
 
+    /* What a course builds on */
+    .before {
+      margin: var(--space-l) 0;
+
+      p {
+        margin: 0;
+        font-family: var(--sans);
+        font-size: var(--size-m);
+      }
+    }
+
     /* Adding something to the plan */
     .enroll {
       display: flex;

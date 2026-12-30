@@ -8,6 +8,11 @@
       padding: 0;
       border-bottom: var(--border);
       list-style: none;
+
+      /* The modules of the course itself, after those of others */
+      & + p {
+        margin-top: var(--space-2xl);
+      }
     }
 
     li {

@@ -213,6 +213,11 @@ fn choice(module: &catalog::Module, optional: bool, why: Option<&String>) -> Cho
 }
 
 fn enroll_in_course(course: &catalog::Course) -> EnrollPage {
+    let earlier = catalog().earlier(course);
+    let count = earlier.len();
+    let earlier = earlier
+        .into_iter()
+        .map(|e| choice(e.module, e.optional, None));
     let modules = course.modules.iter().map(|m| {
         let why = m.optional.as_ref();
         choice(catalog().module(&m.id), why.is_some(), why)
@@ -220,7 +225,9 @@ fn enroll_in_course(course: &catalog::Course) -> EnrollPage {
     EnrollPage {
         course: Some(course.id.clone()),
         title: course.title.clone(),
-        modules: modules.collect(),
+        builds_on: builds_on(course).map(|c| c.title.clone()).collect(),
+        earlier: count,
+        modules: earlier.chain(modules).collect(),
     }
 }
 
@@ -236,6 +243,8 @@ fn enroll_in_module(module: &catalog::Module) -> EnrollPage {
     EnrollPage {
         course: None,
         title: module.title.clone(),
+        builds_on: Vec::new(),
+        earlier: 0,
         modules: required.chain(optional).chain([this]).collect(),
     }
 }
@@ -243,6 +252,11 @@ fn enroll_in_module(module: &catalog::Module) -> EnrollPage {
 /// The courses of a subject, in its order.
 fn courses(subject: &catalog::Subject) -> impl Iterator<Item = &'static catalog::Course> {
     subject.courses.iter().map(|id| &catalog().courses[id])
+}
+
+/// Those that a course names itself.
+fn builds_on(course: &catalog::Course) -> impl Iterator<Item = &'static catalog::Course> {
+    course.builds_on.iter().map(|id| &catalog().courses[id])
 }
 
 fn course_row(course: &catalog::Course, subject: Option<&catalog::Subject>) -> CourseRow {
@@ -261,7 +275,8 @@ fn course_row(course: &catalog::Course, subject: Option<&catalog::Subject>) -> C
 fn plan() -> PlanPage {
     let subjects = &catalog().subjects;
     let course = |c: &catalog::Course, s| {
-        let order = c.modules.iter().map(|m| m.id.clone());
+        let earlier = catalog().earlier(c).into_iter().map(|e| &e.module.id);
+        let order = earlier.chain(c.modules.iter().map(|m| &m.id)).cloned();
         (course_row(c, Some(s)), order.collect())
     };
     let courses = subjects
@@ -341,9 +356,13 @@ fn course(course: &catalog::Course) -> Course {
         optional: m.optional.clone(),
         ..module_row(catalog().module(&m.id), &course.subject)
     };
+    let earlier = catalog().earlier(course).into_iter();
+    let earlier = earlier.filter(|e| !e.optional);
     Course {
         id: course.id.clone(),
         about: markdown(&course.about.full),
+        builds_on: builds_on(course).map(|c| link(&c.title, &c.url)).collect(),
+        earlier: earlier.map(|e| module_link(e.module)).collect(),
         modules: course.modules.iter().map(row).collect(),
     }
 }

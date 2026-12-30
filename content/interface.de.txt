@@ -38,6 +38,8 @@ How this module connects to others = Wie dieses Modul mit anderen zusammenhängt
 Helpful = Hilfreich
 Builds on = Baut auf
 Leads to = Führt zu
+“{}” = „{}“
+What you need from there: = Das brauchst du daraus:
 Figures = Abbildungen
 Figures beside text = Abbildungen neben dem Text
 In text = Im Text
@@ -101,6 +103,7 @@ When you start learning a module, make it active. Then you'll find its next less
 Skip this module = Dieses Modul überspringen
 Don't skip this module = Dieses Modul doch nicht überspringen
 The course consists of the following modules, in the order in which we recommend learning them. You can look through them, and skip individual ones. = Der Kurs besteht aus den folgenden Modulen, in der Reihenfolge, die wir empfehlen. Du kannst sie dir ansehen und einzelne überspringen.
+The course builds on {}, and needs these modules from there: = Der Kurs baut auf {} auf, und braucht daraus diese Module:
 The module builds on others. This is the order in which we recommend learning them. You can look through them, and skip individual ones. = Das Modul baut auf anderen auf. In dieser Reihenfolge empfehlen wir sie dir. Du kannst sie dir ansehen und einzelne überspringen.
 Modules marked as optional aren't required, but we recommend them. = Module, bei denen „Optional“ steht, sind nicht nötig, aber wir empfehlen sie.
 Enroll in this course = In diesen Kurs einschreiben

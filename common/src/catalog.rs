@@ -33,11 +33,13 @@
 //! A topic lists the modules in its folder by folder name, and those of other
 //! topics as `- also: <id>`.
 //!
-//! A course lists all of its modules, in the order in which to learn them. The
-//! build warns if one comes before another that it needs, or if one that it needs
-//! is missing. An optional module says what it is good for:
+//! A course lists its modules in the order in which to learn them, and the build
+//! warns if one comes before another that it needs. It can build on other courses,
+//! and then doesn't repeat what is required there. Everything else that its modules
+//! need has to be part of it. An optional module says what it is good for:
 //!
 //! ```yaml
+//! builds_on: [learn-to-program]
 //! modules:
 //!   - cs-prog-python
 //!   - optional: cs-swe-testing
@@ -156,6 +158,8 @@ pub struct Course {
     pub subject: String,
     pub title: String,
     pub about: Text,
+    /// Ids of the courses to take before this one.
+    pub builds_on: Vec<String>,
     /// In the order in which to learn them.
     pub modules: Vec<CourseModule>,
     /// Whether the landing page shows it.
@@ -173,6 +177,13 @@ pub struct CourseModule {
 pub struct Preparation<'a> {
     pub required: Vec<&'a Module>,
     pub optional: Vec<&'a Module>,
+}
+
+/// A module that a course needs, from one that it builds on.
+pub struct Earlier<'a> {
+    pub module: &'a Module,
+    /// Whether only optional modules of the course need it.
+    pub optional: bool,
 }
 
 #[derive(Default)]
@@ -223,6 +234,59 @@ impl Catalog {
                 if out.insert(need.as_str()) {
                     todo.extend(self.modules.get(need));
                 }
+            }
+        }
+        out
+    }
+
+    /// All courses that this one builds on, directly or not, each after those that
+    /// it builds on itself.
+    pub fn courses_before(&self, course: &Course) -> Vec<&Course> {
+        fn add<'a>(
+            catalog: &'a Catalog,
+            ids: &[String],
+            seen: &mut BTreeSet<String>,
+            out: &mut Vec<&'a Course>,
+        ) {
+            for course in ids.iter().filter_map(|id| catalog.courses.get(id)) {
+                if seen.insert(course.id.clone()) {
+                    add(catalog, &course.builds_on, seen, out);
+                    out.push(course);
+                }
+            }
+        }
+        let mut out = Vec::new();
+        add(self, &course.builds_on, &mut BTreeSet::new(), &mut out);
+        out
+    }
+
+    /// Everything that the required modules of a course need, and these modules.
+    pub fn needed_for(&self, course: &Course) -> BTreeSet<&str> {
+        let modules = course.required().filter_map(|id| self.modules.get(id));
+        modules
+            .flat_map(|m| {
+                let mut all = self.foundations(&m.id);
+                all.insert(&m.id);
+                all
+            })
+            .collect()
+    }
+
+    /// What a course needs from those that it builds on, in the order in which to
+    /// learn it.
+    pub fn earlier(&self, course: &Course) -> Vec<Earlier<'_>> {
+        let needed = self.needed_for(course);
+        let all = course.modules.iter().map(|m| self.foundations(&m.id));
+        let all: BTreeSet<_> = all.flatten().collect();
+        let mut out: Vec<Earlier> = Vec::new();
+        let before = self.courses_before(course);
+        for id in before.iter().flat_map(|c| c.required()) {
+            let known = course.modules.iter().any(|m| m.id == id);
+            if all.contains(id) && !known && !out.iter().any(|e| e.module.id == id) {
+                out.push(Earlier {
+                    module: self.module(id),
+                    optional: !needed.contains(id),
+                });
             }
         }
         out
@@ -336,6 +400,36 @@ impl Subject {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn courses_need_modules_of_others() {
+        let module = |id: &str, more: &str| format!("---\nid: {id}\ntitle: T\n{more}---\nText");
+        let course = |settings: &str| format!("---\ntitle: K\n{settings}---\nText");
+        let files = [
+            ("s/topics/t/a/module.md", module("a", "")),
+            ("s/topics/t/b/module.md", module("b", "needs: [a]\n")),
+            ("s/topics/t/c/module.md", module("c", "")),
+            ("s/topics/t/d/module.md", module("d", "")),
+            ("s/topics/t/e/module.md", module("e", "needs: [b]\n")),
+            ("s/topics/t/f/module.md", module("f", "needs: [c]\n")),
+            // `d` isn't needed for anything.
+            ("s/courses/z.md", course("modules: [d, c, a]\n")),
+            ("s/courses/y.md", course("builds_on: [z]\nmodules: [b]\n")),
+            (
+                "s/courses/x.md",
+                course("builds_on: [y]\nmodules: [e, {optional: f, why: fun}]\n"),
+            ),
+        ];
+        let files: Vec<_> = files.iter().map(|(p, t)| (*p, t.as_str())).collect();
+        let catalog = Catalog::read(&files).0;
+        let x = &catalog.courses["x"];
+        let before = catalog.courses_before(x).into_iter();
+        assert_eq!(before.map(|c| &*c.id).collect::<String>(), "zy");
+        let earlier = catalog.earlier(x).into_iter();
+        let earlier: Vec<_> = earlier.map(|e| (&*e.module.id, e.optional)).collect();
+        assert_eq!(earlier, [("c", true), ("a", false), ("b", false)]);
+        assert_eq!(Vec::from_iter(catalog.needed_for(x)), ["a", "b", "e"]);
+    }
 
     #[test]
     fn preparation_is_in_order() {

@@ -882,8 +882,7 @@ How a machine predicts text.
 ## Courses
 
 What readers can do in the end, and the modules in the order in which to learn
-them. A course can build on another, and then doesn't repeat its modules. The site
-can't do that yet, see EDU-36.
+them. A course can build on another, and then doesn't repeat its modules.
 
 ### Learn to program
 

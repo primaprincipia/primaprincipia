@@ -1,11 +1,8 @@
 ---
 title: Computer graphics from scratch
+builds_on: [learn-to-program]
 modules:
   - cs-arch-binary
-  - cs-base-linux
-  - cs-base-shell
-  - cs-prog-intro
-  - cs-prog-rust
   - cs-vc-images
   - math-vectors
   - cs-vc-ray-tracing

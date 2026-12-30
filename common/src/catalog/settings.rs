@@ -88,6 +88,9 @@ pub(super) enum EntrySettings {
 #[serde(deny_unknown_fields)]
 pub(super) struct CourseSettings {
     pub title: String,
+    /// Ids of other courses.
+    #[serde(default)]
+    pub builds_on: Vec<String>,
     pub modules: Vec<CourseEntry>,
     #[serde(default)]
     pub featured: bool,

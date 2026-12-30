@@ -259,7 +259,7 @@ async fn add(
         .flat_map(|id| catalog.foundations(id))
         .collect();
     match item {
-        Item::Course(course) => needed.extend(course.required()),
+        Item::Course(course) => needed.extend(catalog.needed_for(course)),
         Item::Module(module) => {
             needed.remove(module.id.as_str());
         }
@@ -381,7 +381,7 @@ fn unneeded<'a>(
         .iter()
         .filter(|id| !matches!(without, Left::Course(c) if c == *id));
     for course in others.filter_map(|id| catalog.courses.get(id)) {
-        needed.extend(course.required());
+        needed.extend(catalog.needed_for(course));
     }
     for module in with(true) {
         needed.insert(module.id.as_str());
@@ -465,7 +465,7 @@ mod tests {
     use crate::database::Database;
 
     /// The course `k` has `a`, `b` and `c`, which build on each other. `d` needs
-    /// `b`, and `e` needs nothing.
+    /// `b`, and `e` needs nothing. The course `l` builds on `k`, and has `d`.
     fn example() -> Catalog {
         let module = |id: &str, more: &str| {
             let path = format!("s/topics/t/{id}/module.md");
@@ -480,6 +480,10 @@ mod tests {
             (
                 "s/courses/k.md".to_owned(),
                 "---\ntitle: K\nmodules: [a, b, c]\n---\nText".to_owned(),
+            ),
+            (
+                "s/courses/l.md".to_owned(),
+                "---\ntitle: L\nbuilds_on: [k]\nmodules: [d]\n---\nText".to_owned(),
             ),
         ];
         let files: Vec<_> = files
@@ -582,6 +586,26 @@ mod tests {
         // Part of a course, but the reader doesn't want it.
         leave_all(&db, 2, &catalog, gone("a")).await.unwrap();
         assert_eq!(modules(&db, 2).await, "bc");
+    }
+
+    #[tokio::test]
+    async fn courses_keep_what_they_build_on() {
+        let folder = TempDir::new().unwrap();
+        let (db, catalog) = (open(&folder).await, example());
+        let course = |id: &str| Item::Course(&catalog.courses[id]);
+        let abc = select(&["a", "b", "c"], &[]);
+        add(&db, 1, &catalog, course("k"), &abc).await.unwrap();
+        let abd = select(&["a", "b", "d"], &[]);
+        add(&db, 1, &catalog, course("l"), &abd).await.unwrap();
+        leave_all(&db, 1, &catalog, Left::Course("k"))
+            .await
+            .unwrap();
+        assert_eq!(modules(&db, 1).await, "abd");
+        // They are only there because of the course.
+        leave_all(&db, 1, &catalog, Left::Course("l"))
+            .await
+            .unwrap();
+        assert_eq!(modules(&db, 1).await, "");
     }
 
     #[tokio::test]

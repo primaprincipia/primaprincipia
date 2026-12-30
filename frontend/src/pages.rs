@@ -325,6 +325,7 @@ fn CourseView(page: &'static Page, course: &'static Course) -> impl IntoView {
             <div class="intro">
                 <h1>{page.title()}</h1>
                 <div class="lead" inner_html=course.about.as_str()></div>
+                <BuildsOn course />
                 <Meter modules=modules.get_value().into_iter().map(|m| &m.outline).collect() />
                 {move || match next() {
                     Some(m) => Either::Left(view! { <Action link=&m.link started=started() /> }),
@@ -337,6 +338,34 @@ fn CourseView(page: &'static Page, course: &'static Course) -> impl IntoView {
             <Rows rows=course.modules.iter().collect() numbered=true />
         </main>
     }
+}
+
+/// The courses to take before this one, and what the reader still needs from them.
+#[component]
+fn BuildsOn(course: &'static Course) -> impl IntoView {
+    let progress = expect_context::<Progress>();
+    let links = |links: Vec<&'static Link>| {
+        let last = links.len().saturating_sub(1);
+        let link = |(i, l): (usize, &'static Link)| {
+            view! { <A href=l.url.as_str()>{l.title.as_str()}</A> {(i < last).then_some(", ")} }
+        };
+        links.into_iter().enumerate().map(link).collect_view()
+    };
+    let missing = move || {
+        let missing = course.earlier.iter();
+        let missing = missing.filter(|m| !progress.settled(&m.outline));
+        let missing: Vec<_> = missing.map(|m| &m.link).collect();
+        (!missing.is_empty())
+            .then(|| view! { <p>{t("What you need from there:")} " " {links(missing)}</p> })
+    };
+    (!course.builds_on.is_empty()).then(|| {
+        view! {
+            <div class="before">
+                <p>{t("Builds on")} ": " {links(course.builds_on.iter().collect())}</p>
+                {missing}
+            </div>
+        }
+    })
 }
 
 /// The link to what comes next.

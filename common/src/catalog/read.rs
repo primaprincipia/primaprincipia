@@ -353,6 +353,7 @@ impl Course {
             subject: subject.to_owned(),
             title: settings.title,
             about,
+            builds_on: settings.builds_on,
             modules: modules.collect(),
             featured: settings.featured,
         })

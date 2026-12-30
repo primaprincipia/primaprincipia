@@ -298,6 +298,13 @@ impl Choosing {
             && last.is_some_and(|l| l.module.outline.id == choice.module.outline.id)
     }
 
+    /// Whether it is part of the course, and not of one that this builds on.
+    fn is_in_course(self, choice: &Choice) -> bool {
+        let mut own = self.all.modules.iter().skip(self.all.earlier);
+        let id = &choice.module.outline.id;
+        self.all.course.is_some() && own.any(|c| c.module.outline.id == *id)
+    }
+
     /// Modules that are done or in the plan stay what they are.
     fn is_open(self, choice: &Choice) -> bool {
         let state = self.progress.state(&choice.module.outline);
@@ -409,10 +416,20 @@ pub fn EnrollView(page: &'static Page, this: &'static EnrollPage) -> impl IntoVi
             ().into_any()
         }
     };
+    let (earlier, own) = this.modules.split_at(this.earlier);
+    let list = move |choices: &'static [Choice]| {
+        let row = |(i, choice)| view! { <ChoiceRow choosing choice number=i + 1 /> };
+        view! { <ol>{choices.iter().enumerate().map(row).collect_view()}</ol> }
+    };
+    let titles: Vec<_> = this.builds_on.iter().map(|t| tf("“{}”", &[t])).collect();
     view! {
         <Bar crumbs=page.crumbs.clone() />
         <main class="sheet enrolling">
             <h1>{tf("Enroll in “{}”", &[&this.title])}</h1>
+            {(!earlier.is_empty()).then(|| view! {
+                <p>{tf("The course builds on {}, and needs these modules from there:", &[&titles.join(", ")])}</p>
+                {list(earlier)}
+            })}
             {if is_course {
                 Some(t("The course consists of the following modules, in the order in which we recommend learning them. You can look through them, and skip individual ones."))
             } else if only {
@@ -423,11 +440,7 @@ pub fn EnrollView(page: &'static Page, this: &'static EnrollPage) -> impl IntoVi
             {this.modules.iter().any(|c| c.optional).then(|| view! {
                 <p>{t("Modules marked as optional aren't required, but we recommend them.")}</p>
             })}
-            <ol>
-                {this.modules.iter().enumerate().map(|(i, choice)| view! {
-                    <ChoiceRow choosing choice number=i + 1 />
-                }).collect_view()}
-            </ol>
+            {list(own)}
             <div class="confirm">{confirm}</div>
             <noscript><p>{t("Logging in needs JavaScript.")}</p></noscript>
         </main>
@@ -507,11 +520,10 @@ fn ChoiceRow(choosing: Choosing, choice: &'static Choice, number: usize) -> impl
     let warning = move || {
         asked().then(|| {
             let others = choosing.built_on(id);
-            let is_course = choosing.all.course.is_some();
             view! {
                 <div class="warning" role="alert">
                     <p>
-                        {if is_course {
+                        {if choosing.is_in_course(choice) {
                             t("This module is part of the course, and we don't recommend skipping it.")
                         } else {
                             t("We don't recommend skipping this module.")
