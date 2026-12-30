@@ -22,6 +22,8 @@ topics:
   - operating-systems
   - networks
   - web
+  - databases
+  - linux-and-cloud
   - security
   - software-engineering
   - visual-computing

@@ -4,8 +4,9 @@ builds_on: [learn-to-program]
 modules:
   - cs-arch-binary
   - cs-net-basics
+  - cs-net-programming
   - cs-web-http
-  - cs-net-databases
+  - cs-db-basics
   - cs-os-processes
   - cs-os-concurrency
   - cs-prog-async

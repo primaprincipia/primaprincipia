@@ -2,9 +2,11 @@
 title: Run software in the cloud
 builds_on: [networked-programs]
 modules:
-  - cs-os-containers
-  - cs-net-services
-  - cs-net-cloud
+  - cs-ops-linux
+  - cs-os-isolation
+  - cs-ops-containers
+  - cs-ops-services
+  - cs-ops-cloud
   - optional: cs-swe-vcs
     why: A setup described in files deserves a history, just like code.
   - optional: cs-swe-hosting

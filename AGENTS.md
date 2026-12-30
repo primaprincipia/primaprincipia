@@ -98,8 +98,9 @@ What we agreed on, and why. These can change, but not by accident.
   uses without explaining, `helps` for what only deepens the understanding.
   Nothing is locked: readers can skip what they know.
 - Topics are the library, courses are guided selections from it. Topics stay
-  broad and few, about 5 to 12 per subject. A course belongs to one subject,
-  but can use modules from any.
+  broad and few enough to see at a glance where to look. One with only one or two
+  modules is rarely worth it. A course belongs to one subject, but can use modules
+  from any.
 - A course lists its modules in the order in which to learn them, also what the
   main ones need. Optional ones are part of that list, and say why to take them.
   The build warns about a wrong order.

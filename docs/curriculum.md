@@ -180,7 +180,8 @@ Closures, iterators, pattern matching, avoiding state. In Rust.
 
 ### Asynchronous programming (cs-prog-async)
 
-*Needs Concurrency (cs-os-concurrency), How networks work (cs-net-basics).*
+*Needs Concurrency (cs-os-concurrency), Network programming
+(cs-net-programming).*
 
 How one program handles thousands of things that mostly wait, such as network
 connections, without a thread for each.
@@ -190,7 +191,7 @@ connections, without a thread for each.
 - What a runtime does: an event loop, step by step
 - Doing several things at once, timeouts and cancelling
 - Common mistakes: blocking the runtime, holding a lock while waiting
-- Practical: a chat server
+- Practical: the chat again, now for thousands of people
 
 ### Programs with an interface (cs-prog-interfaces)
 
@@ -550,20 +551,21 @@ How programs share libraries.
 - How a program starts
 - Practical: replace a function of a running program
 
-### Containers (cs-os-containers)
+### Isolation (cs-os-isolation)
 
 *Needs Files and processes (cs-os-processes).*
 
-How a program can have a system to itself, without a computer of its own.
+How the kernel gives a program a system of its own, and limits what it can do
+there.
 
-- What a container is, and how it differs from a virtual machine
+- Users and permissions, and what they don't protect
 - Namespaces: what a process can see
 - Control groups: what it may use
-- Images and their layers
-- Networks and storage
-- Practical: build a container by hand, then with Podman
+- Capabilities, and filters for system calls
+- How this differs from a virtual machine
+- Practical: build a container by hand
 
-## Networks, data and cloud (cs-net)
+## Networks (cs-net)
 
 ### How networks work (cs-net-basics)
 
@@ -578,23 +580,23 @@ Packets, addresses, TCP, names.
 - Names and DNS
 - Practical: watch your own traffic
 
-### Databases (cs-net-databases)
+### Network programming (cs-net-programming)
 
-*Needs Introduction to programming (cs-prog-intro).*
+*Needs How networks work (cs-net-basics), Rust (cs-prog-rust).*
 
-Tables, SQL, indexes, transactions.
+Write programs that talk to each other, in a language that you design.
 
-- Tables and relations
-- SQL
-- Designing tables, and normal forms
-- Indexes, and why they are fast
-- Transactions
-- Databases without tables
-- Practical: a program that stores its data in SQLite
+- Sockets: a connection as a program sees it
+- Client and server
+- Designing a protocol: where does a message end?
+- Turning data into bytes, and back
+- Slow, broken and hostile connections
+- Practical: a chat for several people
 
 ### Distributed systems (cs-net-distributed)
 
-*Needs How networks work (cs-net-basics), Concurrency (cs-os-concurrency).*
+*Needs Network programming (cs-net-programming), Concurrency
+(cs-os-concurrency).*
 
 What changes when parts can fail.
 
@@ -603,33 +605,6 @@ What changes when parts can fail.
 - Copies of data
 - Consensus
 - Practical: a key-value store on several computers
-
-### Running a service (cs-net-services)
-
-*Needs Containers (cs-os-containers), How the web works (cs-web-http).*
-
-Put a program online, and keep it running while you sleep.
-
-- A server of your own, and logging in from afar
-- Domains and certificates
-- Updating without an interruption
-- Logs and measurements, and noticing that something is wrong
-- Backups, and trying to restore them
-- Practical: put a program online
-
-### Cloud computing (cs-net-cloud)
-
-*Needs Running a service (cs-net-services).*
-
-Other people's computers: what you can rent, what it costs, and how to describe
-it in files.
-
-- What providers rent out, from machines to single functions
-- What it costs, and what ties you to one provider
-- More readers, more servers: scaling and sharing the load
-- Infrastructure as code
-- What Kubernetes is for, and when you don't need it
-- Practical: describe a whole setup in files, on your own computer
 
 ## Web (cs-web)
 
@@ -675,7 +650,7 @@ The language that every browser speaks, and how it brings a page to life.
 ### Web applications (cs-web-apps)
 
 *Needs JavaScript (cs-web-javascript), How the web works (cs-web-http),
-Databases (cs-net-databases).*
+Databases (cs-db-basics).*
 
 Programs that run in the browser and on a server at the same time.
 
@@ -686,6 +661,96 @@ Programs that run in the browser and on a server at the same time.
 - What frameworks do for you
 - Rust in the browser, with WebAssembly
 - Practical: an app with accounts
+
+## Databases (cs-db)
+
+### Databases (cs-db-basics)
+
+*Needs Introduction to programming (cs-prog-intro).*
+
+Tables, SQL, indexes, transactions.
+
+- Tables and relations
+- SQL
+- Designing tables, and normal forms
+- Indexes, and why they are fast
+- Transactions
+- Databases without tables
+- Practical: a program that stores its data in SQLite
+
+### How databases work (cs-db-internals)
+
+*Needs Databases (cs-db-basics), Lists, trees and hash tables
+(cs-alg-structures).*
+
+What happens between a query and the disk, and why nothing is lost when the
+power fails.
+
+- Tables as pages on a disk
+- B-trees, and what an index really is
+- Surviving a crash with a log
+- Several transactions at once
+- How a query is planned
+- Practical: build a small database
+
+## Linux and cloud (cs-ops)
+
+`cs-os` explains how an operating system works, and this is about running one.
+
+### Linux administration (cs-ops-linux)
+
+*Needs Files and processes (cs-os-processes).*
+
+Look after a Linux system, and find out what is wrong when it misbehaves.
+
+- Users, groups and permissions
+- Installing and updating software
+- Services, and starting them with systemd
+- Reading logs
+- Working on another computer with SSH
+- Disks, and what to do when one is full
+- Practical: set up a server in a virtual machine
+
+### Containers (cs-ops-containers)
+
+*Needs Isolation (cs-os-isolation).*
+
+Pack a program with everything it needs, so that it runs the same everywhere.
+
+- What a container is made of
+- Images and their layers
+- Writing a Containerfile
+- Networks and storage
+- Several containers that belong together
+- Practical: pack a program of your own with Podman
+
+### Running a service (cs-ops-services)
+
+*Needs Linux administration (cs-ops-linux), Containers (cs-ops-containers), How
+the web works (cs-web-http).*
+
+Put a program online, and keep it running while you sleep.
+
+- Renting a server, and what to do first
+- Domains and certificates
+- Updating without an interruption
+- Logs and measurements, and noticing that something is wrong
+- Backups, and trying to restore them
+- Practical: put a program online
+
+### Cloud computing (cs-ops-cloud)
+
+*Needs Running a service (cs-ops-services).*
+
+Other people's computers: what you can rent, what it costs, and how to describe
+it in files.
+
+- What providers rent out, from machines to single functions
+- What it costs, and what ties you to one provider
+- More readers, more servers: scaling and sharing the load
+- Infrastructure as code
+- What Kubernetes is for, and when you don't need it
+- Practical: describe a whole setup in files, on your own computer
 
 ## Security (cs-sec)
 
@@ -729,7 +794,7 @@ Buffer overflows, untrusted input.
 ### Network and web security (cs-sec-web)
 
 *Needs How the web works (cs-web-http), Cryptography basics (cs-sec-crypto), Databases
-(cs-net-databases).*
+(cs-db-basics).*
 
 How websites and networks are attacked, and how to protect your own.
 
@@ -1047,6 +1112,7 @@ Explain how one computer runs hundreds of programs at once, and keeps them apart
 5. Scheduling (cs-os-scheduling)
 6. File systems (cs-os-files)
 7. Concurrency (cs-os-concurrency)
+8. Isolation (cs-os-isolation)
 
 Optional: Dynamic linking (cs-os-linking).
 
@@ -1075,12 +1141,13 @@ Build a program that talks to others over a network and stores data.
 
 1. Binary and hexadecimal (cs-arch-binary)
 2. How networks work (cs-net-basics)
-3. How the web works (cs-web-http)
-4. Databases (cs-net-databases)
-5. Files and processes (cs-os-processes)
-6. Concurrency (cs-os-concurrency)
-7. Asynchronous programming (cs-prog-async)
-8. Distributed systems (cs-net-distributed)
+3. Network programming (cs-net-programming)
+4. How the web works (cs-web-http)
+5. Databases (cs-db-basics)
+6. Files and processes (cs-os-processes)
+7. Concurrency (cs-os-concurrency)
+8. Asynchronous programming (cs-prog-async)
+9. Distributed systems (cs-net-distributed)
 
 Optional: Cryptography basics (cs-sec-crypto), Network and web security
 (cs-sec-web).
@@ -1096,12 +1163,11 @@ Build a web application, from the first page to accounts and a database.
 3. Binary and hexadecimal (cs-arch-binary)
 4. How networks work (cs-net-basics)
 5. How the web works (cs-web-http)
-6. Databases (cs-net-databases)
+6. Databases (cs-db-basics)
 7. Web applications (cs-web-apps)
 
 Optional: Cryptography basics (cs-sec-crypto), Network and web security
-(cs-sec-web), Files and processes (cs-os-processes), Containers
-(cs-os-containers), Running a service (cs-net-services).
+(cs-sec-web).
 
 ### Run software in the cloud
 
@@ -1109,9 +1175,11 @@ Optional: Cryptography basics (cs-sec-crypto), Network and web security
 
 Put programs online, and keep them running for many people.
 
-1. Containers (cs-os-containers)
-2. Running a service (cs-net-services)
-3. Cloud computing (cs-net-cloud)
+1. Linux administration (cs-ops-linux)
+2. Isolation (cs-os-isolation)
+3. Containers (cs-ops-containers)
+4. Running a service (cs-ops-services)
+5. Cloud computing (cs-ops-cloud)
 
 Optional: Version control (cs-swe-vcs), Code hosting (cs-swe-hosting).
 
@@ -1143,7 +1211,7 @@ Explain how systems are attacked, and protect your own.
 4. Reading C (cs-prog-c)
 5. Common vulnerabilities (cs-sec-vulnerabilities)
 6. How networks work (cs-net-basics)
-7. Databases (cs-net-databases)
+7. Databases (cs-db-basics)
 8. How the web works (cs-web-http)
 9. Network and web security (cs-sec-web)
 

@@ -1,7 +1,7 @@
 ---
 id: cs-web-apps
 title: Web applications
-needs: [cs-web-javascript, cs-web-http, cs-net-databases]
+needs: [cs-web-javascript, cs-web-http, cs-db-basics]
 helps:
   cs-prog-interfaces: keeping the screen in step with the state
 ---

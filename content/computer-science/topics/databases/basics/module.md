@@ -1,5 +1,5 @@
 ---
-id: cs-net-databases
+id: cs-db-basics
 title: Databases
 needs: [cs-prog-intro]
 ---

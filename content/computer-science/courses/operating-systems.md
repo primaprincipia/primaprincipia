@@ -11,6 +11,7 @@ modules:
   - cs-os-scheduling
   - cs-os-files
   - cs-os-concurrency
+  - cs-os-isolation
 ---
 
 How one computer runs hundreds of programs at once, and keeps them apart.

@@ -1,7 +1,7 @@
 ---
 id: cs-net-distributed
 title: Distributed systems
-needs: [cs-net-basics, cs-os-concurrency]
+needs: [cs-net-programming, cs-os-concurrency]
 ---
 
 What changes when parts can fail.

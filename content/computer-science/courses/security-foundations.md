@@ -8,7 +8,7 @@ modules:
   - cs-prog-c
   - cs-sec-vulnerabilities
   - cs-net-basics
-  - cs-net-databases
+  - cs-db-basics
   - cs-web-http
   - cs-sec-web
   - optional: math-vectors

@@ -1,7 +1,7 @@
 ---
 id: cs-sec-web
 title: Network and web security
-needs: [cs-web-http, cs-sec-crypto, cs-net-databases]
+needs: [cs-web-http, cs-sec-crypto, cs-db-basics]
 ---
 
 How websites and networks are attacked, and how to protect your own.

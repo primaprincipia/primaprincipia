@@ -1,7 +1,7 @@
 ---
-id: cs-net-cloud
+id: cs-ops-cloud
 title: Cloud computing
-needs: [cs-net-services]
+needs: [cs-ops-services]
 helps:
   cs-net-distributed: what happens when one of many computers fails
 ---

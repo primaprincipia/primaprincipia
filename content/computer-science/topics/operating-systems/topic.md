@@ -9,7 +9,7 @@ modules:
   - file-systems
   - building
   - linking
-  - containers
+  - isolation
 ---
 
 The software between your programs and the machine.

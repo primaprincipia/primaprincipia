@@ -2,6 +2,8 @@
 id: cs-web-http
 title: How the web works
 needs: [cs-net-basics, cs-prog-rust]
+helps:
+  cs-net-programming: how a server gets hold of a request
 ---
 
 What happens between a click on a link and the new page.
